@@ -1542,6 +1542,20 @@ function syncStalls() {
     const g = makeStall(i); g.position.set(sp[0] + 1, sp[1], sp[2] + 1); g.rotation.y = sp[3]; grid.add(g); stalls.set(key, g);
   }
 }
+// ---- streetlamps: a dark iron post with a lantern that glows after dusk
+const streetLamps = new Map(), ironMat = new THREE.MeshLambertMaterial({ color: 0x2c2a2e, flatShading: true }), glassOff = new THREE.MeshLambertMaterial({ color: 0xd8c89a, flatShading: true });
+function syncStreetLamps() {
+  const want = new Set(); for (const v of critters.villages) for (const l of v.lamps || []) want.add(l.join(','));
+  for (const [k, g] of streetLamps) if (!want.has(k)) { grid.remove(g); streetLamps.delete(k); }
+  for (const v of critters.villages) for (const l of v.lamps || []) {
+    const key = l.join(','); if (streetLamps.has(key)) continue;
+    const g = new THREE.Group(), post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 2.1, 6), ironMat); post.position.y = 1.05; post.castShadow = true;
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.16, 4), ironMat); cap.position.y = 2.42; cap.rotation.y = Math.PI / 4;
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.26, 0.22), glassOff); glass.position.y = 2.22;
+    g.add(post, cap, glass); g.userData.glass = glass; g.position.set(l[0] + 0.5, l[1], l[2] + 0.5); grid.add(g); streetLamps.set(key, g);
+  }
+}
+function lightStreetLamps() { const lit = night > 0.35; for (const g of streetLamps.values()) g.userData.glass.material = lit ? lanternMat : glassOff; }
 // ---- clock faces: each clock tower shows the time of day on all four sides
 const clockFaces = new Map(), faceMat = new THREE.MeshBasicMaterial({ color: 0xf4ecd8 }), handMat = new THREE.MeshBasicMaterial({ color: 0x2a2420 }), rimMat = new THREE.MeshLambertMaterial({ color: 0x6a4a2e });
 function syncClocks() {
@@ -2785,7 +2799,7 @@ function frame(now) {
 
   statT += dt;
   if (statT > 0.5) {
-    statT = 0; if (selected || selectedVillage >= 0) syncCard(); banners.sync(); syncClocks(); syncStalls();
+    statT = 0; if (selected || selectedVillage >= 0) syncCard(); banners.sync(); syncClocks(); syncStalls(); syncStreetLamps(); lightStreetLamps();
     critters.villages.forEach((v, i) => { // hamlets grow into villages and villages into towns
       const pop = critters.population(i), tier = pop >= 20 && v.hall ? 3 : pop >= 15 ? 2 : pop >= 6 ? 1 : 0;
       if (v.tier === undefined) v.tier = tier;
@@ -2806,6 +2820,15 @@ function frame(now) {
       }
       if (v.tier >= 1 && !v.mill && rnd() < 0.12) { // a village with fields puts up a windmill
         for (let k = 0; k < 12 && !v.mill; k++) { const a = rnd() * 6.283, r = 6 + rnd() * 5, at = buildMill(Math.round(v.x + Math.cos(a) * r), Math.round(v.z + Math.sin(a) * r)); if (at) { v.mill = true; chronicle(`${v.name} built a windmill`); } }
+      }
+      if (v.tier >= 3 && !v.lamps && rnd() < 0.3) {   // a city lights its lanes: a ring of streetlamps round the fire
+        const lamps = [];
+        for (let k = 0; k < 60 && lamps.length < 7; k++) {
+          const a = rnd() * 6.283, r = 6 + rnd() * 5, x = Math.round(v.x + Math.cos(a) * r), z = Math.round(v.z + Math.sin(a) * r), y = world.groundY(x, z), m = world.get(x, y, z), under = world.get(x, y - 1, z);
+          if (x < 2 || z < 2 || x > W - 3 || z > D - 3 || world.wet(x, y, z) || (m !== 0 && m !== TUFT && m !== SNOW) || (under !== TURF && under !== SOIL && under !== 26 && under !== SAND) || lamps.some((q) => Math.hypot(q[0] - x, q[2] - z) < 3.5)) continue;
+          lamps.push([x, y, z]);
+        }
+        if (lamps.length >= 3) v.lamps = lamps;
       }
       if (v.tier >= 3 && !v.market && rnd() < 0.35) {   // a city sets up market stalls round its fire
         const spots = [];
@@ -2870,4 +2893,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
