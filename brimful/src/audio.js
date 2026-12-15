@@ -100,6 +100,15 @@ export class Sound {
     }
   }
 
+  // a short filtered-noise swoosh: an oar dipping, skates on ice
+  swish(vol = 0.04, freq = 900, dur = 0.25) {
+    const ctx = this.ctx; if (!ctx || vol < 0.002) return;
+    const t = ctx.currentTime, s = ctx.createBufferSource(); s.buffer = this.noise;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(freq * 0.6, t + dur); f.Q.value = 1.2;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + dur * 0.3); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+    s.connect(f).connect(g).connect(this.master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+  }
+
   // a low rumble: thunder, impacts, quakes
   boom(vol = 0.5, dur = 1.4, freq = 180) {
     const ctx = this.ctx; if (!ctx) return;

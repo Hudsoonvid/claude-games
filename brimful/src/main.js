@@ -1190,7 +1190,8 @@ function boatTick(dt) {
         let want = Math.atan2(dx, dz), turn = ((want - b.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; b.yaw += Math.max(-dt * 1.6, Math.min(dt * 1.6, turn));
         const sp = 1.5 * dt * (Math.abs(turn) < 1 ? 1 : 0.3), nx = b.x + Math.sin(b.yaw) * sp, nz = b.z + Math.cos(b.yaw) * sp;
         if (world.depthAt(nx, nz) > 0.35) { b.x = nx; b.z = nz; } else { b.yaw += 0.8; if (b.t <= 0) { b.target = b.mode === 'out' ? deepCell(b.home[0], b.home[1], 4, 18, 1.0) : b.home; b.t = 6; if (!b.target) { b.mode = 'moored'; b.t = 20; } } }
-        b.row += dt * 5; if (Math.random() < dt * 1.5) world.ripple(b.x - Math.sin(b.yaw) * 0.7, b.z - Math.cos(b.yaw) * 0.7, 0.05);
+        const was = Math.sin(b.row); b.row += dt * 5; if (Math.random() < dt * 1.5) world.ripple(b.x - Math.sin(b.yaw) * 0.7, b.z - Math.cos(b.yaw) * 0.7, 0.05);
+        if (was < 0 && Math.sin(b.row) >= 0) { const d = Math.hypot(b.x - W / 2 - cam.tx, b.z - D / 2 - cam.tz); sound.swish(0.05 * Math.max(0, 1 - d / 22), 700 + Math.random() * 300, 0.3); }   // the oars dip
       }
     }
     const rowing = b.mode === 'out' || b.mode === 'home', fishing = b.mode === 'fish';
@@ -1364,6 +1365,12 @@ function snowballTick(dt) {
     if (!b.dead && Math.random() < 0.6) snowCd = Math.min(snowCd, 0.6);   // the target throws one back
     return true;
   });
+}
+let skateT = 0;
+function skateSounds(dt) {   // now and then a skater near the camera swishes across the ice
+  if ((skateT -= dt) > 0) return; skateT = 0.4 + Math.random() * 0.8;
+  const cx = cam.tx + W / 2, cz = cam.tz + D / 2;
+  for (const c of critters.list) if (c.onIce && c.kind === 'villager' && Math.hypot(c.vx || 0, c.vz || 0) > 0.8) { const d = Math.hypot(c.x - cx, c.z - cz); if (d < 18) { sound.swish(0.03 * (1 - d / 18), 2400 + Math.random() * 800, 0.35); return; } }
 }
 // ---- geese: in autumn a V of geese crosses the sky now and then, flapping, heading south
 const GEESE = 11, gooseGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.55, 0, 0.1), new THREE.Vector3(0, 0, 0.35), new THREE.Vector3(0.55, 0, 0.1), new THREE.Vector3(0, 0, -0.35), new THREE.Vector3(0, 0, 0.35), new THREE.Vector3(0.55, 0, 0.1)]);
@@ -2351,7 +2358,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); } rainRings(dt);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); } rainRings(dt);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
