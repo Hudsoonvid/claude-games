@@ -219,6 +219,10 @@ export const PRESETS = [
   P('fishcoves', 'Fishing coves', 'Water', 'Hamlets round sheltered coves full of fish', [0, 37, 18, 9], (c, x, z) => 2 + (z / D) * 15 + c.n(x, z) * 6 + c.nn(x, z, 9, 31) * 4 + c.hp(c, x, z), { hp: hillsAndPonds(6, 12), pondN: 3, pondR: [4, 7], villages: 1.7, trees: 0.9 }),
   P('autumnhollow', 'Autumn hollows', 'Gentle', 'Maple and aspen round still pools, leaves on the wind', [29, 31, 2, 29], (c, x, z) => 12.5 + c.n(x, z) * 7 + c.hp(c, x, z), { hp: hillsAndPonds(8, 12), pondN: 3, trees: 1.5, villages: 1.1 }),
   P('blossomlakes', 'Blossom lakes', 'Water', 'Cherry and wisteria around lily lakes', [36, 45, 3, 36], (c, x, z) => 11.5 + c.n(x, z) * 5 + c.hp(c, x, z), { hp: hillsAndPonds(5, 12), pondN: 4, pondR: [5, 9], trees: 1.3, villages: 1.2 }),
+  P('bluebells', 'Bluebell woods', 'Gentle', 'A carpet of blue under the spring trees', [56, 56, 9, 0], (c, x, z) => 12.5 + c.n(x, z) * 6 + c.hp(c, x, z), { hp: hillsAndPonds(5, 10), trees: 1.3, villages: 1 }),
+  P('tulips', 'Tulip polders', 'Water', 'Stripes of tulips between canals', [57, 57, 0, 46], (c, x, z) => 11.2 + Math.max(0, Math.sin(x * 0.55) * 1.4) + c.n(x, z) * 0.8 - (Math.abs(Math.sin(x * 0.275)) < 0.12 ? 2.2 : 0), { trees: 0.3, villages: 1.4, wl: 10.6 }),
+  P('jacaranda', 'Jacaranda hills', 'Gentle', 'Purple-blossomed trees over warm hills', [58, 58, 30, 0], (c, x, z) => 12.5 + c.n(x, z) * 8 + c.hp(c, x, z), { hp: hillsAndPonds(6, 11), trees: 1.1, villages: 1.1 }),
+  P('ginkgo', 'Ginkgo temple hills', 'Gentle', 'Golden fan-leaved groves on terraced slopes', [59, 59, 36, 29], (c, x, z) => Math.round((12 + c.n(x, z) * 9 + c.hp(c, x, z)) / 1.6) * 1.6, { hp: hillsAndPonds(6, 12), trees: 1.2, villages: 1.2 }),
   // ---------------------------------------------------------------- special
   P('random', 'Surprise me', 'Special', 'Any of the above, with mixed-up biomes', [0], null),
   P('flat', 'Flat sandbox', 'Special', 'Level ground, nothing else', [0], () => 12, { wl: 0, trees: 0, tufts: 0.2, villages: 0 }),
