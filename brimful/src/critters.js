@@ -712,13 +712,13 @@ export class Critters {
         c.skateTo = null;
         if (rnd() < 0.85) for (let k = 0; k < 12; k++) {
           const x = Math.floor(c.x) + ri(11) - 5, z = Math.floor(c.z) + ri(11) - 5, y = w.groundY(x, z) - 1;
-          if (w.get(x, y, z) === ICE && w.depthAt(x + 0.5, z + 0.5) < 0.05 && Math.hypot(x - c.x, z - c.z) > 2) { c.walk = true; c.retarget = 1 + rnd(); return Math.atan2(x + 0.5 - c.x, z + 0.5 - c.z); }
+          if (w.get(x, y, z) === ICE && w.surfAt(x + 0.5, z + 0.5) < y + 1.05 && Math.hypot(x - c.x, z - c.z) > 2) { c.walk = true; c.retarget = 1 + rnd(); return Math.atan2(x + 0.5 - c.x, z + 0.5 - c.z); }
         }
       }
       else {
         if (!c.skateTo && rnd() < 0.25) for (let k = 0; k < 14 && !c.skateTo; k++) {
           const x = Math.floor(c.x) + ri(25) - 12, z = Math.floor(c.z) + ri(25) - 12, y = w.groundY(x, z) - 1;
-          if (w.get(x, y, z) === ICE && w.get(x, y + 1, z) === AIR && w.depthAt(x + 0.5, z + 0.5) < 0.05) c.skateTo = [x + 0.5, z + 0.5, 30];
+          if (w.get(x, y, z) === ICE && w.get(x, y + 1, z) === AIR && w.surfAt(x + 0.5, z + 0.5) < y + 1.05) c.skateTo = [x + 0.5, z + 0.5, 30];
         }
         if (c.skateTo && (c.skateTo[2] -= 3) > 0) { const d = Math.hypot(c.skateTo[0] - c.x, c.skateTo[1] - c.z); c.walk = true; c.retarget = Math.max(0.3, Math.min(3, d / 1.7)); return Math.atan2(c.skateTo[0] - c.x, c.skateTo[1] - c.z); }
         c.skateTo = null;

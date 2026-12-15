@@ -845,7 +845,7 @@ export class World {
     const c = x + z * W, n = Math.min(6, Math.round(this.cd[c]));
     if (n < 1) return;
     const b = this.bed[c] | 0;
-    this.takeWater(x, z, n * 0.5);
+    this.takeWater(x, z, this.cd[c] + 0.5);   // the whole column turns to ice, so no film of water is left lying on top
     for (let k = 0; k < n; k++) if (this.get(x, b + k, z) === AIR || this.get(x, b + k, z) === WEED) this.set(x, b + k, z, ICE);
   }
 
