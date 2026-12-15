@@ -1385,6 +1385,24 @@ function snowballTick(dt) {
     return true;
   });
 }
+// ---- waterfall spray: where water tumbles off a ledge into the pool below, a fine mist drifts up
+function fallSpray() {
+  if (!gfx.motes || world.snowing) return;
+  const cx = cam.tx + W / 2, cz = cam.tz + D / 2, r = Math.min(28, Math.max(10, cam.dist * 0.35));
+  for (let k = 0; k < 24; k++) {
+    const x = Math.floor(cx + (Math.random() * 2 - 1) * r), z = Math.floor(cz + (Math.random() * 2 - 1) * r);
+    if (x < 2 || z < 2 || x > W - 3 || z > D - 3) continue;
+    const s = world.surfAt(x + 0.5, z + 0.5); if (s < 0 || world.depthAt(x + 0.5, z + 0.5) < 0.02) continue;   // even a thin sheet running off the edge
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const s2 = world.surfAt(x + dx + 0.5, z + dz + 0.5);
+      if (s2 > 0 && s - s2 > 1.4) {   // a drop of over a block into water: spray at the foot of it
+        const px = x + 0.5 + dx * 0.9, pz = z + 0.5 + dz * 0.9;
+        for (let j = 0; j < 2; j++) fx.emit(px + (Math.random() - 0.5) * 0.8, s2 + 0.1, pz + (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.6 + dx * 0.4, 0.5 + Math.random() * 0.6, (Math.random() - 0.5) * 0.6 + dz * 0.4, 0xeef6fa, 1.2 + Math.random() * 0.8, -0.04);
+        break;
+      }
+    }
+  }
+}
 let skateT = 0;
 function skateSounds(dt) {   // now and then a skater near the camera swishes across the ice
   if ((skateT -= dt) > 0) return; skateT = 0.4 + Math.random() * 0.8;
@@ -2490,7 +2508,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); batTick(dt); } rainRings(dt);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); batTick(dt); fallSpray(); } rainRings(dt);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
