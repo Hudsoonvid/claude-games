@@ -83,6 +83,12 @@ const CLOUDS = /* glsl */ `
     float mixv = 0.55 + 0.45 * h31(floor(vWPos * 0.5));
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(gl * 1.55, gl * 0.82, gl * 0.18), veg * uAutumn * 0.8 * mixv);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(gl * 0.9, gl * 0.8, gl * 0.5), veg * uWinter * 0.7);
+    if (uWinter > 0.05) {   // frost settles on the tops of leaves and grass, patchy at first and white by midwinter
+      vec3 fn = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
+      float up = smoothstep(0.6, 0.9, abs(fn.y));
+      float frostAmt = smoothstep(0.25, 0.75, h31(floor(vWPos * 2.0)) * 0.6 + uWinter * 0.7);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.95, 1.0), veg * up * frostAmt * uWinter * 0.85);
+    }
   }
   if (uCloud > 0.01 && uDetail > 0.5) {
     float cl = fbm(vWPos.xz * 0.032 + uTime * vec2(0.014, 0.009));
