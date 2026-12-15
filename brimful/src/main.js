@@ -450,7 +450,8 @@ function renderCensus() {
   $('censusPetsWrap').style.display = pets.length ? '' : 'none';
   const petHtml = pets.map((c) => `<div class="row pet" data-i="${critters.list.indexOf(c)}" style="cursor:pointer" title="Follow"><label>♥ ${c.name} <small style="opacity:.55">${c.young ? 'young ' : ''}${c.kind}</small></label><span style="opacity:.6">${describe(c, world, night)}</span></div>`).join('');
   if ($('censusPets').innerHTML !== petHtml) $('censusPets').innerHTML = petHtml;   // only rebuild when it changed, so a click lands
-  $('censusVillages').innerHTML = critters.villages.length ? critters.villages.map((v, i) => `<div class="row"><label><i class="swatch" style="background:${hex(v.colour)}"></i>${v.name} <small style="opacity:.55">${TIERS[v.tier ?? 0]}</small></label><span>${critters.population(i)}</span></div>`).join('') : '<div class="row zero"><label>No villages yet</label></div>';
+  const vilHtml = critters.villages.length ? critters.villages.map((v, i) => `<div class="row vil" data-i="${i}" style="cursor:pointer" title="Go there"><label><i class="swatch" style="background:${hex(v.colour)}"></i>${v.name} <small style="opacity:.55">${TIERS[v.tier ?? 0]}</small></label><span>${critters.population(i)}</span></div>`).join('') : '<div class="row zero"><label>No villages yet</label></div>';
+  if ($('censusVillages').innerHTML !== vilHtml) $('censusVillages').innerHTML = vilHtml;
   $('censusDate').textContent = dateLabel(); drawGraph(); renderMilestones();
   $('censusChron').innerHTML = state.chron.length ? state.chron.slice(-8).reverse().map((e) => `<li><small>${e.d}</small>${e.t}${e.n > 1 ? ` <b>×${e.n}</b>` : ''}</li>`).join('') : '<li class="zero">Nothing has happened yet.</li>';
   $('censusWorld').innerHTML = (state.seasons ? row('Season', SEASONS[Math.floor(state.year * 4)]) : '') + row('Type', (WORLD_TYPES.find((t) => t[0] === state.preset) || [0, state.preset])[1]) + row('Seed', state.seed || '—') + row('Size', `${W} × ${D}`) + row('Water', Math.round(world.totalWater())) + row('Trees', Math.round(world.count(WOOD) / 5)) + row('Huts', Math.round(world.count(19)));
@@ -2167,6 +2168,11 @@ $('cardName').addEventListener('blur', () => {
   const v = critters.villages[selectedVillage];
   if (v && name && name !== v.name) { const old = v.name; v.name = name; chronicle(`${old} was renamed ${name}`); toast(`Renamed to ${name}`); }
   if (selectedVillage >= 0) villageCard(selectedVillage);
+});
+$('censusVillages').addEventListener('pointerdown', (e) => {   // a village in the list: fly there and open its card
+  const row = e.target.closest('.vil'); if (!row) return;
+  const v = critters.villages[+row.dataset.i]; if (!v) return;
+  unfollow(); camGoal.tx = v.x + 0.5 - W / 2; camGoal.tz = v.z + 0.5 - D / 2; if (camGoal.dist > 60) camGoal.dist = 45; inspectVillage(+row.dataset.i);
 });
 $('censusPets').addEventListener('pointerdown', (e) => {
   const row = e.target.closest('.pet'); if (!row) return;
