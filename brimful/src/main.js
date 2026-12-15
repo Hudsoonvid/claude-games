@@ -300,6 +300,7 @@ const TOOLS = [
   { id: 'volcano', tab: 'powers', label: 'Volcano', type: 'landform', form: 'volcano', color: '#4a3a3e', glyph: '⛰', gc: '#ff8a3a' },
   { id: 'sinkhole', tab: 'powers', label: 'Sinkhole', type: 'landform', form: 'sinkhole', color: '#6a5a4a', glyph: '◡', gc: '#fff' },
   { id: 'rainbow', tab: 'powers', label: 'Rainbow', type: 'rainbow', color: '#f6c0d8', glyph: '⌒' },
+  { id: 'comet', tab: 'powers', label: 'Comet', type: 'comet', color: '#1e2448', glyph: '☄', gc: '#bfe4ff' },
   { id: 'starfall', tab: 'powers', label: 'Starfall', type: 'starfall', color: '#2a3058', glyph: '☆', gc: '#ffe9a0' },
   { id: 'aurora', tab: 'powers', label: 'Aurora', type: 'aurora', color: '#6fd8a8', glyph: '≈', gc: '#fff' },
   { id: 'forest', tab: 'powers', label: 'Forest', type: 'forest', color: '#4f9f4c', glyph: '♣', gc: '#fff' },
@@ -315,6 +316,7 @@ const TABS = [['earth', 'Earth'], ['life', 'Life'], ['build', 'Build'], ['powers
 
 const TIPS = {
   rainbow: 'Paint a rainbow across the daytime sky (clears any rain)',
+  comet: 'Call a comet that hangs in the night sky for a couple of days',
   starfall: 'Half a minute of shooting stars across a clear night sky',
   aurora: 'Call the northern lights into the night sky for a couple of minutes',
   pier: 'Click dry shore beside water: planks reach out over it', boat: 'Click open water: the nearest village gets a rowboat to fish from',
@@ -1852,7 +1854,7 @@ function useTool(first) {
     return;
   }
   let hit = pick();
-  if (!hit && (type === 'aurora' || type === 'rainbow' || type === 'starfall')) { const x = Math.round(camGoal.tx + W / 2), z = Math.round(camGoal.tz + D / 2); hit = { p: { x, y: world.groundY(x, z), z } }; }   // a sky power works even when you click the sky
+  if (!hit && (type === 'aurora' || type === 'rainbow' || type === 'starfall' || type === 'comet')) { const x = Math.round(camGoal.tx + W / 2), z = Math.round(camGoal.tz + D / 2); hit = { p: { x, y: world.groundY(x, z), z } }; }   // a sky power works even when you click the sky
   if (!hit) return;
   toolTick++;
   const R = state.size * 0.75, Ri = Math.ceil(R), p = hit.p, at = hit.c || p;
@@ -2090,6 +2092,11 @@ function useTool(first) {
       if (night > 0.4) { toast('A rainbow needs the sun: try this by day'); break; }
       state.rainbow = 1; if (world.raining) setRain(false); [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => sound.blip(f, 0.6, 'sine', 0.035), i * 160));
       chronicle('A rainbow was painted across the sky');
+      break;
+    case 'comet':
+      if (!first) break;
+      state.comet = { from: state.day + state.tod - 1.2, dir: [rnd() - 0.5, 0.13 + rnd() * 0.12, rnd() - 0.5] };   // already near its brightest; it fades over the next two days
+      toast(night > 0.5 ? 'A comet hangs in the sky' : 'A comet will show once it is dark'); chronicle('A comet was called into the sky'); sound.blip(440, 1.2, 'sine', 0.04);
       break;
     case 'starfall':
       if (!first) break;
