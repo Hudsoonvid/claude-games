@@ -802,6 +802,24 @@ export class World {
     return [x, y + 11, z];
   }
 
+  // a plank pier from a dry shore cell straight out over the water, just above the surface (it does not dam the water beneath)
+  pier(x, z, dx, dz, len = 6) {
+    const y0 = this.groundY(x, z);
+    if (this.wet(x, y0, z)) return 0;
+    let laid = 0, top = -1;
+    for (let k = 1; k <= len; k++) {
+      const px = x + dx * k, pz = z + dz * k;
+      if (px < 1 || pz < 1 || px > W - 2 || pz > D - 2) break;
+      const s = this.surfAt(px + 0.5, pz + 0.5);
+      if (s < 0) { if (laid) break; else continue; }
+      if (top < 0) top = Math.max(y0 - 1, Math.ceil(s));
+      if (top <= s || this.get(px, top, pz) !== AIR) break;
+      this.set(px, top, pz, PLANK); laid++;
+      if (k === len || laid === len) { this.set(px, top + 1, pz, LAMP); }
+    }
+    return laid;
+  }
+
   // a tall plank lookout with a lantern on top
   tower(x, y, z) {
     if (!this.clearFor(x, y, z, 8)) return false;

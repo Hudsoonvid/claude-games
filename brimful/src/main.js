@@ -398,6 +398,7 @@ const MILESTONES = [
   ['hall', 'A town hall is raised', () => critters.villages.some((v) => v.hall)],
   ['three', 'Three villages at once', () => critters.villages.length >= 3],
   ['ruin', 'A village is abandoned', () => critters.villages.some((v) => v.ruin)],
+  ['pier', 'A pier reaches over the water', () => critters.villages.some((v) => v.pier === true)],
   ['road', 'A road joins two villages', () => critters.villages.some((v) => v.roadTo != null)],
   ['bridge', 'A bridge crosses water', () => bridges.length > 0],
   ['mill', 'A windmill turns', () => mills.length > 0],
@@ -2059,6 +2060,14 @@ function frame(now) {
         if (lit) { v.light = true; chronicle(`${v.name} lit a lighthouse`); } else if (v.lightTries >= 4) v.light = true;   // an inland town stops looking
       }
       if (i === 0) { snowmanTick(); pumpkinTick(); }
+      if (v.tier >= 1 && !v.pier && rnd() < 0.1) { // a village by the water builds a pier to fish from
+        v.pierTries = (v.pierTries || 0) + 1;
+        for (let k = 0; k < 60 && !v.pier; k++) {
+          const a = rnd() * 6.283, r = 3 + rnd() * 12, x = Math.round(v.x + Math.cos(a) * r), z = Math.round(v.z + Math.sin(a) * r);
+          for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!v.pier && world.depthAt(x + dx * 2 + 0.5, z + dz * 2 + 0.5) > 1 && world.pier(x, z, dx, dz, 5 + ri(3)) >= 3) { v.pier = true; chronicle(`${v.name} built a pier`); }
+        }
+        if (!v.pier && v.pierTries >= 4) v.pier = 'none';   // an inland village stops looking
+      }
       if (v.tier >= 1 && !v.road) { // a growing village lays a road to its nearest neighbour
         v.road = true; let best = null, bd = Math.max(W, D) * 0.9;
         critters.villages.forEach((o, j) => { const d = Math.hypot(o.x - v.x, o.z - v.z); if (j !== i && d < bd && !(o.roadTo === i)) { bd = d; best = j; } });
