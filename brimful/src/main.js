@@ -1070,6 +1070,82 @@ function whaleTick(dt) {
     grid.remove(g); live.delete(g); return true;
   });
 }
+// ---- fishing boats: a lakeside village keeps a rowboat; by day a fisher rows out, casts a line, and rows home at dusk
+const boats = [];
+const hullMat = new THREE.MeshLambertMaterial({ color: 0x8a5a34, flatShading: true }), trimMat = new THREE.MeshLambertMaterial({ color: 0xd8c8a0, flatShading: true }),
+  coatMat = new THREE.MeshLambertMaterial({ color: 0x3a6a8a, flatShading: true }), skinMat = new THREE.MeshLambertMaterial({ color: 0xe0b090, flatShading: true }),
+  lineMat = new THREE.LineBasicMaterial({ color: 0xf0f0e0, transparent: true, opacity: 0.7 });
+function makeBoat() {
+  const g = new THREE.Group(), hull = new THREE.BoxGeometry(0.62, 0.22, 1.3), pos = hull.attributes.position;
+  for (let i = 0; i < pos.count; i++) { const y = pos.getY(i), z = pos.getZ(i); if (y < 0) pos.setX(i, pos.getX(i) * 0.55); if (z > 0.5) pos.setX(i, pos.getX(i) * (y < 0 ? 0.1 : 0.25)); }   // a narrow keel and a pointed bow
+  hull.computeVertexNormals();
+  const h = new THREE.Mesh(hull, hullMat); h.castShadow = true; g.add(h);
+  const rim = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, 0.08), trimMat); rim.position.set(0, 0.06, -0.1); g.add(rim);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.3, 7), coatMat); body.position.set(0, 0.26, -0.15); body.castShadow = true;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), skinMat); head.position.set(0, 0.48, -0.15);
+  const hat = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), hatMat(0xe8c020)); hat.position.set(0, 0.52, -0.16);
+  g.add(body, head, hat);
+  const oars = [];
+  for (const sd of [-1, 1]) { const o = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.8).translate(0, 0, 0.0), trimMat); o.position.set(sd * 0.3, 0.12, -0.1); o.rotation.y = sd * 1.2; g.add(o); oars.push(o); }
+  const rodGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0.05, 0.3, -0.1), new THREE.Vector3(0.5, 0.75, 0.6)]);
+  const rod = new THREE.Line(rodGeo, lineMat); rod.visible = false; g.add(rod);
+  const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0.5, 0.75, 0.6), new THREE.Vector3(0.55, -0.4, 0.75)]);
+  const fline = new THREE.Line(lineGeo, lineMat); fline.visible = false; g.add(fline);
+  const bob = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 4), hatMat(0xe03020)); bob.position.set(0.55, 0.0, 0.75); bob.visible = false; g.add(bob);
+  g.scale.setScalar(1.35); g.userData = { oars, rod, fline, bob }; return g;
+}
+function deepCell(x0, z0, rMin, rMax, need = 0.7) {   // a random spot of open water in a ring around (x0, z0)
+  for (let k = 0; k < 60; k++) {
+    const a = Math.random() * 6.283, r = rMin + Math.random() * (rMax - rMin), x = x0 + Math.cos(a) * r, z = z0 + Math.sin(a) * r;
+    if (x < 2 || z < 2 || x > W - 2 || z > D - 2) continue;
+    if (world.depthAt(x, z) > need && world.depthAt(x + 0.6, z) > need * 0.6 && world.depthAt(x - 0.6, z) > need * 0.6 && world.depthAt(x, z + 0.6) > need * 0.6 && world.depthAt(x, z - 0.6) > need * 0.6) return [x, z];
+  }
+  return null;
+}
+let boatScan = 0;
+function boatTick(dt) {
+  for (let i = boats.length - 1; i >= 0; i--) { const b = boats[i]; if (!critters.villages.includes(b.v) || !b.g.parent) { if (b.g.parent) grid.remove(b.g); live.delete(b.g); boats.splice(i, 1); } }
+  if ((boatScan -= dt) <= 0) {   // now and then a village by deep water gets a boat
+    boatScan = 6;
+    for (const v of critters.villages) {
+      if (v.ruin || boats.some((b) => b.v === v) || boats.length >= 8 || (v.tier || 0) < 1 && Math.random() < 0.5) continue;
+      const home = deepCell(v.x + 0.5, v.z + 0.5, 3, 16, 0.8); if (!home) continue;
+      const g = makeBoat(); grid.add(g); live.add(g);
+      boats.push({ v, g, home, x: home[0], z: home[1], yaw: Math.random() * 6.283, mode: 'moored', t: 5 + Math.random() * 20, target: null, row: 0, roll: 0, pitch: 0 });
+    }
+  }
+  for (const b of boats) {
+    const { oars, rod, fline, bob } = b.g.userData, s = world.surfAt(b.x, b.z);
+    b.t -= dt;
+    if (b.mode === 'moored') {
+      if (b.t <= 0 && night < 0.35 && !state.storm) { b.target = deepCell(b.home[0], b.home[1], 5, 22, 1.0); b.t = 6; if (b.target) { b.mode = 'out'; if (Math.random() < 0.15) chronicle(`A fisher from ${b.v.name} rowed out`); } }
+    } else if (b.mode === 'fish') {
+      if (Math.random() < dt * 0.06) {   // a bite
+        fx.burst(b.x + Math.sin(b.yaw) * 0.6, Math.max(s, 0) + 0.1, b.z + Math.cos(b.yaw) * 0.6, 8, 0xc8d8e0, 1.6); sound.blip(880, 0.12, 'triangle', 0.02);
+        b.v.fish = (b.v.fish || 0) + 1; if (b.v.fish % 25 === 0) chronicle(`The fishers of ${b.v.name} have landed ${b.v.fish} fish`);
+      }
+      if (b.t <= 0 || night > 0.55 || state.storm) { b.mode = 'home'; b.target = b.home; }
+    }
+    if ((b.mode === 'out' || b.mode === 'home') && b.target) {
+      const dx = b.target[0] - b.x, dz = b.target[1] - b.z, dist = Math.hypot(dx, dz);
+      if (dist < 0.4) { if (b.mode === 'out') { b.mode = 'fish'; b.t = 25 + Math.random() * 40; } else { b.mode = 'moored'; b.t = 30 + Math.random() * 60; } }
+      else {
+        let want = Math.atan2(dx, dz), turn = ((want - b.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; b.yaw += Math.max(-dt * 1.6, Math.min(dt * 1.6, turn));
+        const sp = 1.5 * dt * (Math.abs(turn) < 1 ? 1 : 0.3), nx = b.x + Math.sin(b.yaw) * sp, nz = b.z + Math.cos(b.yaw) * sp;
+        if (world.depthAt(nx, nz) > 0.35) { b.x = nx; b.z = nz; } else { b.yaw += 0.8; if (b.t <= 0) { b.target = b.mode === 'out' ? deepCell(b.home[0], b.home[1], 4, 18, 1.0) : b.home; b.t = 6; if (!b.target) { b.mode = 'moored'; b.t = 20; } } }
+        b.row += dt * 5; if (Math.random() < dt * 1.5) world.ripple(b.x - Math.sin(b.yaw) * 0.7, b.z - Math.cos(b.yaw) * 0.7, 0.05);
+      }
+    }
+    const rowing = b.mode === 'out' || b.mode === 'home', fishing = b.mode === 'fish';
+    oars.forEach((o, k) => { const sd = k ? 1 : -1; o.rotation.y = sd * (rowing ? 1.2 + Math.sin(b.row) * 0.45 : 1.5); o.rotation.z = sd * (rowing ? 0.25 + Math.cos(b.row) * 0.2 : 0.1); });
+    rod.visible = fline.visible = bob.visible = fishing; if (fishing) bob.position.y = -0.05 + Math.sin(performance.now() / 400) * 0.03;
+    if (s < 0) { b.g.position.set(b.x, world.groundY(Math.floor(b.x), Math.floor(b.z)) + 0.05, b.z); b.g.rotation.set(0.1, b.yaw, 0.15); continue; }   // the water drained away: it sits beached
+    const fwd2 = world.surfAt(b.x + Math.sin(b.yaw) * 0.6, b.z + Math.cos(b.yaw) * 0.6), side = world.surfAt(b.x + Math.cos(b.yaw) * 0.4, b.z - Math.sin(b.yaw) * 0.4);
+    b.pitch += ((fwd2 > 0 ? Math.atan2(s - fwd2, 0.6) : 0) - b.pitch) * Math.min(1, dt * 4);
+    b.roll += ((side > 0 ? Math.atan2(side - s, 0.4) : 0) + Math.sin(performance.now() / 900 + b.home[0]) * 0.04 - b.roll) * Math.min(1, dt * 4);
+    b.g.position.set(b.x, s + 0.02, b.z); b.g.rotation.set(b.pitch, b.yaw, b.roll, 'YXZ');
+  }
+}
 // ---- geese: in autumn a V of geese crosses the sky now and then, flapping, heading south
 const GEESE = 11, gooseGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.55, 0, 0.1), new THREE.Vector3(0, 0, 0.35), new THREE.Vector3(0.55, 0, 0.1), new THREE.Vector3(0, 0, -0.35), new THREE.Vector3(0, 0, 0.35), new THREE.Vector3(0.55, 0, 0.1)]);
 gooseGeo.setIndex([0, 1, 3, 1, 2, 3]); gooseGeo.computeVertexNormals();
@@ -2015,7 +2091,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) wearHats(); if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); }
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) wearHats(); if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); }
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
@@ -2250,4 +2326,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, get frames() { return frames; } };
+window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, boats, boatScan: () => { boatScan = 0; }, get frames() { return frames; } };

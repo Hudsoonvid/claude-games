@@ -59,7 +59,7 @@ Then open the printed local URL. `npm run build` produces a single self-containe
   footpaths into the grass, and settlers who build far from home found new villages. The menu under the title lists
   each village and its population. Ride along with any of them in
   third or first person. Villages grow from hamlet to village to town, raise town halls, windmills, lighthouses and
-  piers, lay roads with walkable bridges to their neighbours, send traders along them, hold fireworks festivals each
+  piers, keep rowboats that fish by day, lay roads with walkable bridges to their neighbours, send traders along them, hold fireworks festivals each
   season, carry lanterns after dark, build snowmen in winter and grow pumpkins in autumn. A village left empty is
   abandoned and falls to ruin until someone resettles it. Click a village's flag with the Look tool to see its card.
 - **Build**: huts, wells, lookout towers, windmills, lighthouses, town halls, footpaths that stay, crop fields, planks, thatch, fence posts and lanterns,
