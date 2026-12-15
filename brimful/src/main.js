@@ -310,6 +310,8 @@ const TOOLS = [
   { id: 'scarecrow', tab: 'build', label: 'Scarecrow', type: 'decor', decor: 'crow', color: '#c99a4a', glyph: '✝', gc: '#fff' },
   { id: 'beehive', tab: 'build', label: 'Beehive', type: 'decor', decor: 'hive', color: '#e0b850', glyph: '⌓' },
   { id: 'streetlamp', tab: 'build', label: 'Streetlamp', type: 'decor', decor: 'lamp', color: '#3a3840', glyph: '⍿', gc: '#ffd27a' },
+  { id: 'bench', tab: 'build', label: 'Bench', type: 'decor', decor: 'bench', color: '#a0784a', glyph: '⎍', gc: '#fff' },
+  { id: 'tub', tab: 'build', label: 'Flower tub', type: 'decor', decor: 'tub', color: '#f0a0c0', glyph: '✿' },
   { id: 'stall', tab: 'build', label: 'Market stall', type: 'decor', decor: 'stall', color: '#e86a5a', glyph: '⛺', gc: '#fff' },
   { id: 'pier', tab: 'build', label: 'Pier', type: 'pier', color: '#b08a5a', glyph: '⊏', gc: '#fff' },
   { id: 'boat', tab: 'build', label: 'Boat', type: 'boat', color: '#8a5a34', glyph: '⛵', gc: '#fff' },
@@ -319,6 +321,7 @@ const toolById = Object.fromEntries(TOOLS.map((t) => [t.id, t]));
 const TABS = [['earth', 'Earth'], ['life', 'Life'], ['build', 'Build'], ['powers', 'Powers']];
 
 const TIPS = {
+  bench: 'Set down a wooden bench', tub: 'Set down a tub of flowers',
   scarecrow: 'Put up a scarecrow', beehive: 'Set down a straw beehive with its bees', streetlamp: 'Put up a streetlamp that lights at dusk', stall: 'Set up a striped market stall',
   rainbow: 'Paint a rainbow across the daytime sky (clears any rain)',
   comet: 'Call a comet that hangs in the night sky for a couple of days',
@@ -1719,7 +1722,22 @@ function buzz(t) {
   for (const g of [...hives.values(), ...[...decorMeshes.values()].filter((o) => o.userData.type === 'hive')]) g.userData.bees.forEach((b, i) => { b.visible = out; if (out) { const a = t * (1.6 + i * 0.3) + i * 1.7; b.position.set(Math.cos(a) * (0.5 + (i % 2) * 0.3), 0.6 + Math.sin(t * 3 + i) * 0.2, Math.sin(a * 1.3) * (0.5 + (i % 2) * 0.3)); } });
 }
 // ---- decor you place yourself from the Build tab: scarecrows, beehives, streetlamps and market stalls
-const decorMeshes = new Map(), DECOR = { crow: () => makeCrowMesh(), hive: () => makeHiveMesh(), lamp: () => makeLampMesh(), stall: (i) => makeStall(i) };
+const flowerCols = [0xe84a6a, 0xf0c030, 0xffffff, 0xb070e0, 0xff8a3a].map((c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true })), leafGreen = new THREE.MeshLambertMaterial({ color: 0x4a9a44, flatShading: true });
+function makeBench() {
+  const g = new THREE.Group(), seat = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.07, 0.36), crowMats.pole); seat.position.y = 0.42;
+  const back = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.3, 0.06), crowMats.pole); back.position.set(0, 0.68, -0.17); back.rotation.x = -0.15;
+  for (const x of [-0.55, 0.55]) for (const z of [-0.13, 0.13]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.42, 0.07), ironMat); leg.position.set(x, 0.21, z); g.add(leg); }
+  g.add(seat, back); g.traverse((o) => { o.castShadow = true; }); return g;
+}
+function makeTub(i) {
+  const g = new THREE.Group(), tub = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.32, 0.36, 10), crowMats.pole); tub.position.y = 0.18; tub.castShadow = true;
+  const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.04, 10), new THREE.MeshLambertMaterial({ color: 0x5a3e28 })); soil.position.y = 0.36; g.add(tub, soil);
+  for (let k = 0; k < 9; k++) { const a = k * 2.4, r = 0.08 + (k % 3) * 0.09, x = Math.cos(a) * r, z = Math.sin(a) * r, h = 0.16 + (k % 4) * 0.05;
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, h, 4), leafGreen); stem.position.set(x, 0.38 + h / 2, z);
+    const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 4), flowerCols[(i + k) % flowerCols.length]); bloom.position.set(x, 0.4 + h, z); g.add(stem, bloom); }
+  return g;
+}
+const decorMeshes = new Map(), DECOR = { crow: () => makeCrowMesh(), hive: () => makeHiveMesh(), lamp: () => makeLampMesh(), stall: (i) => makeStall(i), bench: () => makeBench(), tub: (i) => makeTub(i) };
 function syncDecor() {
   const list = state.decor || [], want = new Set(list.map((d) => d.join(',')));
   for (const [k, g] of decorMeshes) if (!want.has(k)) { grid.remove(g); decorMeshes.delete(k); }
