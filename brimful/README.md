@@ -39,6 +39,7 @@ Then open the printed local URL. `npm run build` produces a single self-containe
 | Pause, rain, help | P, R, H | Top bar |
 | Cinematic orbit that drops in on fishers, villages and animals with a caption (also starts after two idle minutes) | C, any input to stop | — |
 | Undo / redo a stroke or power | Ctrl/Cmd + Z, Shift + Ctrl/Cmd + Z | ↶ ↷ in the top bar |
+| Follow: the camera trails a creature you clicked (pan or close the card to let go) | Follow button on its card | Follow button |
 | Ride along: steer a creature | WASD, Space, Shift, V first person, Esc | Stick and ▲ ▼ |
 
 ## What's in it

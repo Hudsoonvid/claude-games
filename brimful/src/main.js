@@ -685,6 +685,7 @@ const SEED_A = ['amber', 'birch', 'clover', 'dusk', 'ember', 'fern', 'glade', 'h
 const SEED_B = ['brook', 'cove', 'dell', 'fen', 'glen', 'hill', 'isle', 'knoll', 'lake', 'marsh', 'moor', 'pond', 'ridge', 'shore', 'vale', 'wood'];
 const randomSeed = () => `${SEED_A[(Math.random() * SEED_A.length) | 0]}-${SEED_B[(Math.random() * SEED_B.length) | 0]}-${10 + ((Math.random() * 90) | 0)}`;
 function newWorld(preset, w = W, d = D, seedText = randomSeed()) {
+  try { unfollow(); } catch { /* not set up yet */ }
   state.seed = seedText;
   release(); resetScene();
   state.preset = preset; state.name = ''; state.day = 1; state.yearN = 1; state.chron = []; state.hist = []; state.festival = null; state.away = {}; state.rainbow = 0; state.comet = null; state.ms = []; state.msQuiet = 2; state.dust = false; state.dustV = 0; state.dry = undefined; vents = []; ventT = 0; eruptT = 0; eruptCd = 90 + rnd() * 90; syncMills([]); syncLights([]); if (balloon) { grid.remove(balloon.g); balloon = null; } syncBridges([]); syncSnowmen([]); syncPumpkins([]);
@@ -1993,10 +1994,13 @@ canvas.addEventListener('pointermove', (e) => {
 let downAt = null, selected = null;
 canvas.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY, t: performance.now() }; });
 let selectedVillage = -1;   // a village picked by clicking its banner
+let follow = null;   // a creature the camera trails without steering it; panning or closing the card lets go
+function unfollow() { if (!follow) return; follow = null; $('cardFollow').textContent = 'Follow'; }
 function inspect(c) {
   selected = c && !c.dead ? c : null; if (selected) selectedVillage = -1;
   $('card').classList.toggle('on', !!selected || selectedVillage >= 0);
-  $('cardRide').style.display = selectedVillage >= 0 && !selected ? 'none' : '';
+  $('cardRide').style.display = $('cardFollow').style.display = selectedVillage >= 0 && !selected ? 'none' : '';
+  $('cardFollow').textContent = follow && follow === selected ? 'Following' : 'Follow';
   if (selected || selectedVillage >= 0) syncCard();
 }
 function inspectVillage(i) { selected = null; selectedVillage = i; inspect(null); }
@@ -2020,8 +2024,9 @@ function syncCard() {
   $('cardName').textContent = selected.name ? `${selected.name} of ${vil ? vil.name : 'nowhere yet'}${craft ? ', ' + craft : ''}` : an + k;
   $('cardWhat').textContent = describe(selected, world, night);
 }
-$('cardRide').onclick = () => { if (selected && !selected.dead) { const c = selected; inspect(null); possess(c); } };
-$('cardClose').onclick = () => { selectedVillage = -1; inspect(null); };
+$('cardRide').onclick = () => { if (selected && !selected.dead) { const c = selected; unfollow(); inspect(null); possess(c); } };
+$('cardFollow').onclick = () => { if (follow) { unfollow(); return; } if (selected && !selected.dead) { follow = selected; $('cardFollow').textContent = 'Following'; if (camGoal.dist > 40) camGoal.dist = 30; } };
+$('cardClose').onclick = () => { selectedVillage = -1; unfollow(); inspect(null); };
 
 const endPointer = (e) => {
   if (downAt && state.tool === 'look' && !critters.possessed && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6 && performance.now() - downAt.t < 500) {
@@ -2060,7 +2065,7 @@ function orbit(dx, dy) {
   camGoal.yaw -= dx * 0.006; camGoal.pitch = Math.max(critters.possessed ? -1.2 : 0.06, Math.min(1.5, camGoal.pitch + dy * 0.006 * s));
 }
 function pan(dx, dy) {
-  if (critters.possessed) return;
+  if (critters.possessed) return; unfollow();
   const k = camGoal.dist * 0.0013, cy = Math.cos(camGoal.yaw), sy = Math.sin(camGoal.yaw);
   camGoal.tx = Math.max(-W * 0.6, Math.min(W * 0.6, camGoal.tx - dx * k * cy - dy * k * sy * 0.8));
   camGoal.tz = Math.max(-D * 0.6, Math.min(D * 0.6, camGoal.tz + dx * k * sy - dy * k * cy * 0.8));
@@ -2145,7 +2150,7 @@ function keyCamera(dt) {
   const has = (...k) => k.some((q) => keys.has(q));
   const f = (has('w', 'ArrowUp') ? 1 : 0) - (has('s', 'ArrowDown') ? 1 : 0), s = (has('d', 'ArrowRight') ? 1 : 0) - (has('a', 'ArrowLeft') ? 1 : 0);
   if (f || s) {
-    const k = camGoal.dist * 0.6 * dt, sy = Math.sin(camGoal.yaw), cy = Math.cos(camGoal.yaw);
+    unfollow(); const k = camGoal.dist * 0.6 * dt, sy = Math.sin(camGoal.yaw), cy = Math.cos(camGoal.yaw);
     camGoal.tx = Math.max(-W * 0.6, Math.min(W * 0.6, camGoal.tx + (-sy * f + cy * s) * k));
     camGoal.tz = Math.max(-D * 0.6, Math.min(D * 0.6, camGoal.tz + (-cy * f - sy * s) * k));
   }
@@ -2372,7 +2377,9 @@ function frame(now) {
 
   // camera
   const ride = critters.possessed;
+  if (follow && (follow.dead || ride)) unfollow();
   if (ride) { camGoal.tx = ride.x - W / 2; camGoal.ty = ride.y + (ride.kind === 'villager' ? 1.0 : 0.5); camGoal.tz = ride.z - D / 2; }
+  else if (follow) { camGoal.tx = follow.x - W / 2; camGoal.ty = follow.y + 0.5; camGoal.tz = follow.z - D / 2; }
   else if (!cine.shot) camGoal.ty = 10;
   const k = Math.min(1, dt * 9);
   for (const p of ['yaw', 'pitch', 'dist', 'tx', 'ty', 'tz']) cam[p] += (camGoal[p] - cam[p]) * k;
@@ -2513,4 +2520,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, fallen, get frames() { return frames; } };
