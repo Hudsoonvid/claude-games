@@ -31,7 +31,7 @@ renderer.toneMappingExposure = 1.05;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(34, 1, 1, 5000);
-const cam = { yaw: 0.7, pitch: 0.52, dist: 128, tx: 0, ty: 10, tz: 0 };
+const cam = { yaw: 0.7, pitch: 0.52, dist: 128, tx: 0, ty: 10, tz: 0, look: 0 };
 const camGoal = { ...cam };
 
 const hemi = new THREE.HemisphereLight(0xdcefff, 0x8a7a66, 1);
@@ -2158,8 +2158,14 @@ canvas.addEventListener('wheel', (e) => {
 
 const clampDist = (d) => Math.max(critters.possessed ? 3 : 24, Math.min(300 * SF, d));
 function orbit(dx, dy) {
-  const s = state.fp ? -1 : 1;
-  camGoal.yaw -= dx * 0.006; camGoal.pitch = Math.max(critters.possessed ? -1.2 : 0.06, Math.min(1.5, camGoal.pitch + dy * 0.006 * s));
+  const s = state.fp ? -1 : 1, lo = critters.possessed ? -1.2 : 0.06;
+  camGoal.yaw -= dx * 0.006;
+  let p = camGoal.pitch + dy * 0.006 * s;
+  if (!critters.possessed) {   // past the lowest orbit, keep dragging to tilt the gaze up at the sky; drag back to bring it down first
+    if (p < lo) { camGoal.look = Math.min(1.1, camGoal.look + (lo - p)); p = lo; }
+    else if (camGoal.look > 0 && p > camGoal.pitch) { const back = Math.min(camGoal.look, p - camGoal.pitch); camGoal.look -= back; p -= back; }
+  }
+  camGoal.pitch = Math.max(lo, Math.min(1.5, p));
 }
 function pan(dx, dy) {
   if (critters.possessed) return; unfollow();
@@ -2480,7 +2486,8 @@ function frame(now) {
   else if (follow) { camGoal.tx = follow.x - W / 2; camGoal.ty = follow.y + 0.5; camGoal.tz = follow.z - D / 2; }
   else if (!cine.shot) camGoal.ty = 10;
   const k = Math.min(1, dt * 9);
-  for (const p of ['yaw', 'pitch', 'dist', 'tx', 'ty', 'tz']) cam[p] += (camGoal[p] - cam[p]) * k;
+  if (critters.possessed || cine.on) camGoal.look = 0;
+  for (const p of ['yaw', 'pitch', 'dist', 'tx', 'ty', 'tz', 'look']) cam[p] += (camGoal[p] - cam[p]) * k;
   const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
   state.shake = Math.max(0, state.shake - dt * 1.6);
   const shx = (Math.random() - 0.5) * state.shake * 2.5, shy = (Math.random() - 0.5) * state.shake * 2.5;
@@ -2490,7 +2497,7 @@ function frame(now) {
     ride.yaw = Math.atan2(-sy, -cy);
   } else {
     camera.position.set(cam.tx + cam.dist * cp * sy + shx, cam.ty + cam.dist * sp + shy, cam.tz + cam.dist * cp * cy);
-    camera.lookAt(cam.tx + shx, cam.ty + shy, cam.tz);
+    camera.lookAt(cam.tx + shx, cam.ty + shy + cam.dist * Math.tan(cam.look), cam.tz);
   }
 
   // brush preview

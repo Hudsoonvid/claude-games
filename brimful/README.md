@@ -32,7 +32,7 @@ Then open the printed local URL. `npm run build` produces a single self-containe
 | Action | Mouse / keyboard | Touch |
 | --- | --- | --- |
 | Use the selected tool | Hold left button | One finger |
-| Orbit | Right-drag (or the Look tool) | Two fingers (or the Look tool) |
+| Orbit (tilt on past the lowest angle to look up at the sky) | Right-drag (or the Look tool) | Two fingers (or the Look tool) |
 | Zoom / pan | Scroll / Shift-drag | Pinch |
 | Pick a tool | Earth / Life / Build / Powers tabs, 1–9 | Tap |
 | Brush size | `[` `]` | + / − |
