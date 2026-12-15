@@ -2497,6 +2497,8 @@ function frame(now) {
     ride.yaw = Math.atan2(-sy, -cy);
   } else {
     camera.position.set(cam.tx + cam.dist * cp * sy + shx, cam.ty + cam.dist * sp + shy, cam.tz + cam.dist * cp * cy);
+    { const gx = Math.floor(camera.position.x + W / 2), gz = Math.floor(camera.position.z + D / 2);   // never sink into a hillside
+      if (gx >= 0 && gz >= 0 && gx < W && gz < D) { const floor = Math.max(world.groundY(gx, gz), world.surfAt(gx + 0.5, gz + 0.5)) + 1.2; if (camera.position.y < floor) camera.position.y = floor; } }
     camera.lookAt(cam.tx + shx, cam.ty + shy + cam.dist * Math.tan(cam.look), cam.tz);
   }
 
