@@ -1612,6 +1612,7 @@ function firework(x, y, z) {
 function festivals(dt) {
   if (state.festival === 'due' && night > 0.6) {
     state.festival = 22; chronicle(`The villages held a${state.seasons ? ' ' + SEASONS[Math.floor(state.year * 4)].toLowerCase() : ''} festival`);
+    if (state.seasons && Math.floor(state.year * 4) === 3) skyCd = 3;   // a winter festival ends with lanterns rising
   }
   if (typeof state.festival !== 'number') return;
   state.festival -= dt;
@@ -2544,7 +2545,7 @@ function frame(now) {
   for (let i = transients.length - 1; i >= 0; i--) if (transients[i](dt)) transients.splice(i, 1);
 
   readInput(); keyCamera(dt); cine.update(dt);
-  critters.tod = state.tod; critters.winter = world.winter = state.seasons && Math.floor(state.year * 4) === 3; if (!state.paused) critters.update(dt * Math.min(3, state.speed), input, night);
+  critters.tod = state.tod; critters.festive = typeof state.festival === 'number'; critters.winter = world.winter = state.seasons && Math.floor(state.year * 4) === 3; if (!state.paused) critters.update(dt * Math.min(3, state.speed), input, night);
   fx.update(dt);
   remesh(gfx.level === 0 ? 3 : 6);
   water.update(world);
