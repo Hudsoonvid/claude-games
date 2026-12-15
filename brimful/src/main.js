@@ -1555,7 +1555,10 @@ function syncStreetLamps() {
     g.add(post, cap, glass); g.userData.glass = glass; g.position.set(l[0] + 0.5, l[1], l[2] + 0.5); grid.add(g); streetLamps.set(key, g);
   }
 }
-function lightStreetLamps() { const lit = night > 0.35; for (const g of streetLamps.values()) g.userData.glass.material = lit ? lanternMat : glassOff; }
+function lightStreetLamps() {   // lit after dusk, unless the town has been abandoned
+  const dark = new Set(); for (const v of critters.villages) if (v.ruin) for (const l of v.lamps || []) dark.add(l.join(','));
+  for (const [k, g] of streetLamps) g.userData.glass.material = night > 0.35 && !dark.has(k) ? lanternMat : glassOff;
+}
 // ---- clock faces: each clock tower shows the time of day on all four sides
 const clockFaces = new Map(), faceMat = new THREE.MeshBasicMaterial({ color: 0xf4ecd8 }), handMat = new THREE.MeshBasicMaterial({ color: 0x2a2420 }), rimMat = new THREE.MeshLambertMaterial({ color: 0x6a4a2e });
 function syncClocks() {
