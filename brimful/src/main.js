@@ -2110,7 +2110,7 @@ addEventListener('keydown', (e) => {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   keys.add(k);
   if (e.repeat) return;
-  if (k === 'Escape') { if ($('help').classList.contains('open')) showHelp(false); else release(); return; }
+  if (k === 'Escape') { if ($('help').classList.contains('open')) showHelp(false); else if (follow) unfollow(); else release(); return; }
   if (critters.possessed) { if (k === ' ' || k.startsWith('Arrow')) e.preventDefault(); if (k === 'e') release(); if (k === 'v') setFP(!state.fp); return; }
   if (k >= '1' && k <= '9') { const ids = TOOLS.filter((t) => t.tab === state.tab).map((t) => t.id); if (ids[+k - 1]) setTool(ids[+k - 1]); }
   else if (k === '0') setTool('look');
@@ -2119,6 +2119,7 @@ addEventListener('keydown', (e) => {
   else if (k === 'p' || k === ' ') { e.preventDefault(); setPaused(!state.paused); }
   else if (k === 'r') setRain(!world.raining);
   else if (k === 'c') cine.start(false);
+  else if (k === 'f') { if (follow) unfollow(); else if (selected && !selected.dead) $('cardFollow').click(); else toast('Click a creature with Look first, then F follows it'); }
   else if (k === 'u') { document.body.classList.toggle('hideui'); if (document.body.classList.contains('hideui')) toast('Photo mode: press U to bring the controls back'); }
   else if (k === 'k') photoDue = true;
   else if (k === 'h' || k === '?') showHelp(!$('help').classList.contains('open'));
