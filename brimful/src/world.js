@@ -775,6 +775,20 @@ export class World {
     return true;
   }
 
+  // a city's clock tower: a tall 3x3 stone shaft with windows, a plank belfry and a thatched spire; returns the shaft's top centre or null
+  clocktower(x, z) {
+    const y = this.footing(x, z, 1, 14); if (y < 0) return null;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      const mid = dx === 0 || dz === 0, centre = !dx && !dz;
+      for (let dy = 0; dy < 9; dy++) this.set(x + dx, y + dy, z + dz, centre ? AIR : mid && (dy === 3 || dy === 6) ? PLANK : STONE);
+      this.set(x + dx, y + 9, z + dz, mid ? (centre ? LAMP : AIR) : PLANK);   // open belfry with a lantern bell
+      this.set(x + dx, y + 10, z + dz, THATCH);
+      if (this.get(x + dx, y - 1, z + dz) === TURF) this.set(x + dx, y - 1, z + dz, SOIL);
+    }
+    this.set(x, y + 11, z, THATCH); this.set(x, y + 12, z, THATCH);
+    return [x, y, z];
+  }
+
   // find a building spot of (2r+1)^2 on uneven ground: sit on the highest column and fill dips of up to two with stone; returns y or -1
   footing(x, z, r, h, dip = 2) {
     if (x < r + 1 || z < r + 1 || x > W - r - 2 || z > D - r - 2) return -1;

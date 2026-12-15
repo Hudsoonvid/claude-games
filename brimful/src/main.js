@@ -407,6 +407,8 @@ const MILESTONES = [
   ['firstvillage', 'A village stands', () => critters.villages.length > 0],
   ['village', 'A hamlet grows to a village', () => critters.villages.some((v) => v.tier >= 1)],
   ['town', 'A village becomes a town', () => critters.villages.some((v) => v.tier >= 2)],
+  ['city', 'A town becomes a city', () => critters.villages.some((v) => v.tier >= 3)],
+  ['clock', 'A clock tower tells the time', () => critters.villages.some((v) => v.clock)],
   ['hall', 'A town hall is raised', () => critters.villages.some((v) => v.hall)],
   ['three', 'Three villages at once', () => critters.villages.length >= 3],
   ['ruin', 'A village is abandoned', () => critters.villages.some((v) => v.ruin)],
@@ -1519,6 +1521,28 @@ function dragonflyTick(dt) {
   });
   flies.instanceMatrix.needsUpdate = true;
 }
+// ---- clock faces: each clock tower shows the time of day on all four sides
+const clockFaces = new Map(), faceMat = new THREE.MeshBasicMaterial({ color: 0xf4ecd8 }), handMat = new THREE.MeshBasicMaterial({ color: 0x2a2420 }), rimMat = new THREE.MeshLambertMaterial({ color: 0x6a4a2e });
+function syncClocks() {
+  const want = new Set(critters.villages.filter((v) => v.clock).map((v) => v.clock.join(',')));
+  for (const [k, g] of clockFaces) if (!want.has(k)) { grid.remove(g); clockFaces.delete(k); }
+  for (const v of critters.villages) {
+    if (!v.clock) continue; const key = v.clock.join(','); if (clockFaces.has(key)) continue;
+    const g = new THREE.Group(), [x, y, z] = v.clock; g.userData.hands = [];
+    for (let i = 0; i < 4; i++) {
+      const side = new THREE.Group(); side.rotation.y = i * Math.PI / 2;
+      const rim = new THREE.Mesh(new THREE.CircleGeometry(0.62, 20), rimMat); rim.position.z = 1.51; side.add(rim);
+      const face = new THREE.Mesh(new THREE.CircleGeometry(0.54, 20), faceMat); face.position.z = 1.52; side.add(face);
+      const hour = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.32, 0.02).translate(0, 0.14, 0), handMat); hour.position.z = 1.53;
+      const minute = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.46, 0.02).translate(0, 0.21, 0), handMat); minute.position.z = 1.54;
+      side.add(hour, minute); g.add(side); g.userData.hands.push([hour, minute]);
+    }
+    g.position.set(x + 0.5, y + 7.5, z + 0.5); grid.add(g); clockFaces.set(key, g);
+  }
+}
+function tickClocks() {
+  for (const g of clockFaces.values()) for (const [hour, minute] of g.userData.hands) { hour.rotation.z = -state.tod * Math.PI * 4; minute.rotation.z = -state.tod * Math.PI * 48; }   // the day is two turns of the hour hand
+}
 // ---- gulls: by day a few white gulls wheel over the fishing boats, or over a stretch of open sea
 const GULLS = 7, gulls = new THREE.InstancedMesh(gooseGeo, new THREE.MeshBasicMaterial({ color: 0xe9ecee, side: THREE.DoubleSide }), GULLS);   // unlit, so they read as white from below too
 gulls.frustumCulled = false; gulls.visible = false; grid.add(gulls);
@@ -1643,7 +1667,7 @@ function lowerCol(x, z) {
 }
 
 // ---------------------------------------------------------------- the chronicle: what happened, and when
-const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'], TIERS = ['hamlet', 'village', 'town'];
+const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'], TIERS = ['hamlet', 'village', 'town', 'city'];
 const vname = (c) => (critters.villages[c.vid] || {}).name || 'the wilds';
 // ---- festivals: on the first night of each season every village sets off fireworks over its hearth
 const FIRE_COLS = [0xff5a6a, 0xffd84a, 0x6ad0ff, 0xb08aff, 0x7aff9a, 0xffffff, 0xff9a3a];
@@ -2566,7 +2590,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); batTick(dt); fallSpray(); dragonflyTick(dt); } rainRings(dt);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); batTick(dt); fallSpray(); dragonflyTick(dt); } rainRings(dt);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
@@ -2734,9 +2758,9 @@ function frame(now) {
 
   statT += dt;
   if (statT > 0.5) {
-    statT = 0; if (selected || selectedVillage >= 0) syncCard(); banners.sync();
+    statT = 0; if (selected || selectedVillage >= 0) syncCard(); banners.sync(); syncClocks();
     critters.villages.forEach((v, i) => { // hamlets grow into villages and villages into towns
-      const pop = critters.population(i), tier = pop >= 15 ? 2 : pop >= 6 ? 1 : 0;
+      const pop = critters.population(i), tier = pop >= 28 && v.hall ? 3 : pop >= 15 ? 2 : pop >= 6 ? 1 : 0;
       if (v.tier === undefined) v.tier = tier;
       else if (tier > v.tier) { v.tier = tier; chronicle(`${v.name} grew into a ${TIERS[tier]}`); toast(`${v.name} is now a ${TIERS[tier]}`); }
       // a village with nobody left is abandoned after a while and slowly falls to ruin; newcomers can resettle it
@@ -2755,6 +2779,10 @@ function frame(now) {
       }
       if (v.tier >= 1 && !v.mill && rnd() < 0.12) { // a village with fields puts up a windmill
         for (let k = 0; k < 12 && !v.mill; k++) { const a = rnd() * 6.283, r = 6 + rnd() * 5, at = buildMill(Math.round(v.x + Math.cos(a) * r), Math.round(v.z + Math.sin(a) * r)); if (at) { v.mill = true; chronicle(`${v.name} built a windmill`); } }
+      }
+      if (v.tier >= 3 && !v.clock && (v.clockTries || 0) < 6 && rnd() < 0.15) {   // a city raises a clock tower near its hall
+        v.clockTries = (v.clockTries || 0) + 1;
+        for (let k = 0; k < 30 && !v.clock; k++) { const a = rnd() * 6.283, r = 4 + rnd() * 8, at = world.clocktower(Math.round(v.x + Math.cos(a) * r), Math.round(v.z + Math.sin(a) * r)); if (at) { v.clock = at; chronicle(`${v.name} raised a clock tower`); sound.boom(0.15, 0.8, 300); } }
       }
       if (v.tier >= 2 && !v.light && rnd() < 0.1) { // a town by the sea raises a lighthouse on its shore
         let lit = false;
@@ -2805,4 +2833,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
