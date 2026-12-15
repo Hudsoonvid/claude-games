@@ -972,7 +972,19 @@ function tickClock() {   // the little line under the world's name: time of day,
   const t = `${sky} Day ${state.day}${state.seasons ? ' · ' + SEASONS[Math.floor(state.year * 4) % 4] : ''}`;
   if (t !== clockText) { clockText = t; $('clock').textContent = t; }
 }
+// a little heart floats over animals you have named, so you can spot them up close
+const heartShape = new THREE.Shape(); heartShape.moveTo(0, -0.12); heartShape.bezierCurveTo(-0.2, 0.02, -0.12, 0.16, 0, 0.07); heartShape.bezierCurveTo(0.12, 0.16, 0.2, 0.02, 0, -0.12);
+const heartGeo = new THREE.ShapeGeometry(heartShape, 8), heartMat = new THREE.MeshBasicMaterial({ color: 0xff6f91, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
+function markNamed() {
+  for (const c of critters.list) {
+    if (c.kind === 'villager' || c.dead) continue;
+    if (c.name && !c.heart) { c.heart = new THREE.Mesh(heartGeo, heartMat); const box = new THREE.Box3().setFromObject(c.mesh); c.heart.position.y = (box.max.y - c.mesh.position.y) / (c.mesh.scale.y || 1) + 0.35; c.mesh.add(c.heart); }
+    if (c.heart) c.heart.visible = cam.dist < 70;
+  }
+}
+function heartsFaceCamera(t) { for (const c of critters.list) if (c.heart && c.heart.visible) { c.heart.quaternion.copy(c.mesh.quaternion).invert().multiply(camera.quaternion); c.heart.position.y += Math.sin(t * 2.5 + c.x) * 0.002; } }
 function wearHats() {
+  markNamed();
   for (const c of critters.list) {
     if (c.kind !== 'villager' || c.dead) continue;
     const craft = critters.craftOf(c) || '';
@@ -2430,7 +2442,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); } rainRings(dt);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); } rainRings(dt);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
