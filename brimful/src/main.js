@@ -905,6 +905,28 @@ function snowmanTick() {
 }
 // ---- lanterns: after dark every villager walks about with a small warm light
 const lanternGeo = new THREE.SphereGeometry(0.07, 8, 6), lanternMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.0, 0.8) }), lanternHandle = new THREE.MeshLambertMaterial({ color: 0x3a2a1a });
+// ---- hats: a villager's trade shows on their head (straw hat, woolly cap, sou'wester, felt cap, feathered hat)
+const HAT = {
+  farmer: () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.03, 12), hatMat(0xe2c46a)), new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.12, 10).translate(0, 0.07, 0), hatMat(0xd8b858))); return g; },
+  woodcutter: () => new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.2, 1), hatMat(0xc0392b)),
+  fisher: () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), hatMat(0xe8c020)), new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.02, 12).translate(0, 0.0, -0.03), hatMat(0xe8c020))); return g; },
+  builder: () => new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.1, 10).translate(0, 0.04, 0), hatMat(0x6a4a2e)),
+  trader: () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.13, 10).translate(0, 0.06, 0), hatMat(0x2e7a4a))); const f = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.26, 4).translate(0, 0.13, 0), hatMat(0xf0e0b0)); f.position.set(0.1, 0.06, 0); f.rotation.z = -0.6; g.add(f); return g; },
+};
+const hatMats = {}; function hatMat(c) { return (hatMats[c] ||= new THREE.MeshLambertMaterial({ color: c, flatShading: true })); }
+let headY = 0, hatTick = 0;
+function wearHats() {
+  for (const c of critters.list) {
+    if (c.kind !== 'villager' || c.dead) continue;
+    const craft = critters.craftOf(c) || '';
+    if (c.hatOf === craft && c.hatMesh?.parent === c.mesh) continue;
+    if (c.hatMesh) c.mesh.remove(c.hatMesh);
+    c.hatOf = craft; c.hatMesh = null;
+    if (!craft || !HAT[craft]) continue;
+    if (!headY) { const box = new THREE.Box3().setFromObject(c.mesh); headY = (box.max.y - c.mesh.position.y) / (c.mesh.scale.y || 1); }   // the top of a villager's head, measured once
+    const h = HAT[craft](); h.position.y = headY - 0.06; h.traverse((o) => { o.castShadow = true; }); c.mesh.add(h); c.hatMesh = h;
+  }
+}
 function lanterns() {
   const on = night > 0.55;
   for (const c of critters.list) {
@@ -1899,7 +1921,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); if (!state.paused) { balloonTick(dt); whaleTick(dt * state.speed); }
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) wearHats(); if (!state.paused) { balloonTick(dt); whaleTick(dt * state.speed); }
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
