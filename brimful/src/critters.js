@@ -294,6 +294,7 @@ export function describe(c, world, night) {
   if (k === 'villager') {
     if (wet) return 'Out in the boat' + ((c.meal || 0) < 2 ? ', fishing' : '');
     if (c.circle) return 'Gathered round the fire';
+    if (c.atMarket) return 'At the market';
     if (night > 0.7) return 'Home for the night';
     if (c.job) return 'Off to fell a tree';
     if (c.food >= 3) return 'Looking for a place to build';
@@ -713,6 +714,16 @@ export class Critters {
       if (links.length && !this.list.some((o) => o.trip === links[0] && o.vid === c.vid && !o.dead)) { c.trip = links[ri(links.length)]; c.walk = true; return ang; }
     }
     if (home > 16) return Math.atan2(c.hx - c.x, c.hz - c.z);
+    if (vil && vil.market && this.night < 0.4 && !c.trip && !this.world.raining) {   // a city's market: browse a stall for a while
+      if (c.shop && (c.shop.t -= 3) <= 0) c.shop = null;
+      if (!c.shop && rnd() < 0.08) { const sp = vil.market[ri(vil.market.length)]; c.shop = { x: sp[0] + 1 + Math.sin(sp[3]) * 1.3, z: sp[2] + 1 + Math.cos(sp[3]) * 1.3, face: Math.atan2(sp[0] + 1 - (sp[0] + 1 + Math.sin(sp[3]) * 1.3), sp[2] + 1 - (sp[2] + 1 + Math.cos(sp[3]) * 1.3)), t: 25 + rnd() * 25 }; }
+      if (c.shop) {
+        const d = Math.hypot(c.shop.x - c.x, c.shop.z - c.z);
+        if (d > 0.6) { c.walk = true; c.retarget = Math.max(0.25, d / 1.7 * 0.9); c.atMarket = false; return Math.atan2(c.shop.x - c.x, c.shop.z - c.z); }
+        c.walk = false; c.atMarket = true; return c.shop.face;
+      }
+    }
+    c.atMarket = false;
     if (vil && this.winter && this.night < 0.4 && !c.trip) {   // winter days: off to the frozen pond to skate
       if (c.onIce) {   // glide about, always toward more ice so no one skates off the edge
         c.skateTo = null;
