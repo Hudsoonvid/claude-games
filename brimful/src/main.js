@@ -341,8 +341,15 @@ for (const t of TOOLS) {
   toolsEl.append(b);
 }
 for (const [id, label] of TABS) { const b = document.createElement('button'); b.textContent = label; b.dataset.tab = id; b.onclick = () => setTab(id); $('tabs').append(b); }
-BIOMES.forEach((bm, i) => { const b = document.createElement('button'); b.innerHTML = `<i style="background:${hex(bm.hex)}"></i>${bm.name}`; b.onclick = () => { state.biome = i; syncSub(); }; $('sub').append(b); });
-function syncSub() { $('sub').classList.toggle('open', state.tool === 'biome'); [...$('sub').children].forEach((b, i) => b.classList.toggle('on', i === state.biome)); }
+{ // a search box first, so any of the many biomes is a few letters away
+  const f = document.createElement('input'); f.type = 'text'; f.id = 'bioFind'; f.placeholder = `Find a biome (${BIOMES.length})`; f.autocomplete = 'off';
+  f.oninput = () => { const q = f.value.trim().toLowerCase(); for (const b of $('sub').querySelectorAll('button')) b.style.display = !q || b.textContent.toLowerCase().includes(q) ? '' : 'none'; $('sub').scrollLeft = 0; };
+  f.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') { const b = [...$('sub').querySelectorAll('button')].find((o) => o.style.display !== 'none'); if (b) b.click(); f.blur(); } };
+  $('sub').append(f);
+}
+BIOMES.forEach((bm, i) => { const b = document.createElement('button'); b.dataset.i = i; b.innerHTML = `<i style="background:${hex(bm.hex)}"></i>${bm.name}`; b.onclick = () => { state.biome = i; syncSub(); }; $('sub').append(b); });
+$('sub').addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { $('sub').scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });   // a mouse wheel scrolls the row sideways
+function syncSub() { $('sub').classList.toggle('open', state.tool === 'biome'); for (const b of $('sub').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.i === state.biome); }
 function setTab(id) {
   state.tab = id;
   for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.tab === id);
