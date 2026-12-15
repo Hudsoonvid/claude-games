@@ -447,20 +447,37 @@ document.addEventListener('pointerdown', (e) => { if (!sheets.some((s) => $(s).c
 const showHelp = (v) => $('help').classList.toggle('open', v);
 $('bHelp').onclick = () => showHelp(true);
 // ---- music: a calm theme made with ElevenLabs, looped quietly under the soundscape; starts on the first click
+// played through Web Audio so the loop is seamless; a plain <audio> element is the fallback
 const music = new Audio(themeMp3); music.loop = true; music.preload = 'auto';
-let musicOn = true, musicVol = 0.35;
+let musicOn = true, musicVol = 0.35, musicBuf = null, musicSrc = null, musicGain = null, musicLoading = false;
 try { const m = JSON.parse(localStorage.getItem('brimful-music') || 'null'); if (m) { musicOn = !!m.on; musicVol = +m.vol || 0; } } catch { /* unavailable */ }
 $('gMusic').checked = musicOn; $('gMusicVol').value = Math.round(musicVol * 100);
+const musicPlaying = () => !!musicSrc || !music.paused;
+function stopMusic() {
+  if (musicSrc) { const s0 = musicSrc, g = musicGain, ctx = sound.ctx; g.gain.setTargetAtTime(0, ctx.currentTime, 0.3); setTimeout(() => { try { s0.stop(); } catch { /* already stopped */ } }, 1200); musicSrc = null; }
+  music.pause();
+}
+function startMusic() {
+  const ctx = sound.ctx;
+  if (!ctx) { music.volume = musicVol * 0.6; music.play().catch(() => { /* waits for a click */ }); return; }
+  if (!musicBuf) {
+    if (musicLoading) return; musicLoading = true;
+    fetch(themeMp3).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => { musicBuf = buf; musicLoading = false; if (musicOn && $('gSound').checked && !document.hidden) startMusic(); })
+      .catch(() => { musicLoading = false; music.volume = musicVol * 0.6; music.play().catch(() => {}); });   // fall back to the <audio> element
+    return;
+  }
+  if (musicSrc) return;
+  musicGain ||= ctx.createGain(); musicGain.connect(ctx.destination);
+  musicGain.gain.setValueAtTime(0, ctx.currentTime); musicGain.gain.linearRampToValueAtTime(musicVol * 0.6, ctx.currentTime + 4);   // fade in gently
+  musicSrc = ctx.createBufferSource(); musicSrc.buffer = musicBuf; musicSrc.loop = true; musicSrc.connect(musicGain); musicSrc.start();
+}
 function syncMusic() {
   try { localStorage.setItem('brimful-music', JSON.stringify({ on: musicOn, vol: musicVol })); } catch { /* unavailable */ }
-  const audible = musicOn && $('gSound').checked && !document.hidden;
-  if (!audible) { music.pause(); return; }
-  music.volume = 0; music.play().catch(() => { /* waits for a click */ });
-  let v = 0; const fade = setInterval(() => { v = Math.min(musicVol, v + 0.02); music.volume = v * 0.6; if (v >= musicVol) clearInterval(fade); }, 80);   // fade in gently
+  if (musicOn && $('gSound').checked && !document.hidden) startMusic(); else stopMusic();
 }
 $('gMusic').onchange = (e) => { musicOn = e.target.checked; syncMusic(); };
-$('gMusicVol').oninput = (e) => { musicVol = e.target.value / 100; music.volume = musicVol * 0.6; try { localStorage.setItem('brimful-music', JSON.stringify({ on: musicOn, vol: musicVol })); } catch { /* unavailable */ } };
-document.addEventListener('visibilitychange', () => { if (document.hidden) music.pause(); else if (musicOn && $('gSound').checked && music.played.length) syncMusic(); });   // resume only if it had started
+$('gMusicVol').oninput = (e) => { musicVol = e.target.value / 100; music.volume = musicVol * 0.6; if (musicGain) musicGain.gain.setTargetAtTime(musicVol * 0.6, sound.ctx.currentTime, 0.1); try { localStorage.setItem('brimful-music', JSON.stringify({ on: musicOn, vol: musicVol })); } catch { /* unavailable */ } };
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopMusic(); else if (musicOn && $('gSound').checked && sound.ctx) syncMusic(); });   // resume after the first Start only
 $('bStart').onclick = () => { showHelp(false); sound.init(); syncMusic(); };
 $('help').onclick = (e) => { if (e.target === $('help')) showHelp(false); };
 $('bRelease').onclick = () => release();
@@ -2112,4 +2129,4 @@ loadModels().then(() => {   // the Blender-made creature models unpack first, th
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, setLevel, strike, meteor, quake, types: WORLD_TYPES.map((t) => t[0]), music, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, get frames() { return frames; } };
+window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, setLevel, strike, meteor, quake, types: WORLD_TYPES.map((t) => t[0]), music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, get frames() { return frames; } };
