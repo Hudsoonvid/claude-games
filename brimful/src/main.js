@@ -1581,6 +1581,25 @@ function syncHay() {
     g.position.set(h[0] + 0.5, h[1], h[2] + 0.5); g.rotation.y = (h[0] * 7 + h[2] * 3) % 6; grid.add(g); hayMeshes.set(k, g);
   }
 }
+// ---- scarecrows: a straw figure with a hat and a patched shirt watching over the fields
+const crowMats = { pole: new THREE.MeshLambertMaterial({ color: 0x6a4a2e, flatShading: true }), sack: new THREE.MeshLambertMaterial({ color: 0xd8c08a, flatShading: true }), shirt: new THREE.MeshLambertMaterial({ color: 0x8a4a3a, flatShading: true }), straw: new THREE.MeshLambertMaterial({ color: 0xe8c860, flatShading: true }) };
+const crows = new Map();
+function syncScarecrows() {
+  const want = new Set(critters.villages.filter((v) => v.scarecrow).map((v) => v.scarecrow.slice(0, 3).join(',')));
+  for (const [k, g] of crows) if (!want.has(k)) { grid.remove(g); crows.delete(k); }
+  for (const v of critters.villages) {
+    if (!v.scarecrow) continue; const [x, y, z, rot] = v.scarecrow, key = [x, y, z].join(','); if (crows.has(key)) continue;
+    const g = new THREE.Group(), pole = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.9, 0.08), crowMats.pole); pole.position.y = 0.95;
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.07, 0.07), crowMats.pole); bar.position.y = 1.35;
+    const shirt = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.22), crowMats.shirt); shirt.position.y = 1.25;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), crowMats.sack); head.position.y = 1.72;
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.03, 12), crowMats.straw); brim.position.y = 1.84;
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.16, 10), crowMats.straw); crown.position.y = 1.93;
+    for (const sd of [-1, 1]) { const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.2, 5), crowMats.straw); tuft.position.set(sd * 0.6, 1.33, 0); tuft.rotation.z = sd * Math.PI / 2; g.add(tuft); }
+    g.add(pole, bar, shirt, head, brim, crown); g.traverse((o) => { o.castShadow = true; });
+    g.position.set(x + 0.5, y, z + 0.5); g.rotation.y = rot; grid.add(g); crows.set(key, g);
+  }
+}
 // ---- clock faces: each clock tower shows the time of day on all four sides
 const clockFaces = new Map(), faceMat = new THREE.MeshBasicMaterial({ color: 0xf4ecd8 }), handMat = new THREE.MeshBasicMaterial({ color: 0x2a2420 }), rimMat = new THREE.MeshLambertMaterial({ color: 0x6a4a2e });
 function syncClocks() {
@@ -2830,7 +2849,7 @@ function frame(now) {
 
   statT += dt;
   if (statT > 0.5) {
-    statT = 0; if (selected || selectedVillage >= 0) syncCard(); banners.sync(); syncClocks(); syncStalls(); syncStreetLamps(); lightStreetLamps();
+    statT = 0; if (selected || selectedVillage >= 0) syncCard(); banners.sync(); syncClocks(); syncStalls(); syncStreetLamps(); syncScarecrows(); lightStreetLamps();
     critters.villages.forEach((v, i) => { // hamlets grow into villages and villages into towns
       const pop = critters.population(i), tier = pop >= 20 && v.hall ? 3 : pop >= 15 ? 2 : pop >= 6 ? 1 : 0;
       if (v.tier === undefined) v.tier = tier;
@@ -2851,6 +2870,13 @@ function frame(now) {
       }
       if (v.tier >= 1 && !v.mill && rnd() < 0.12) { // a village with fields puts up a windmill
         for (let k = 0; k < 12 && !v.mill; k++) { const a = rnd() * 6.283, r = 6 + rnd() * 5, at = buildMill(Math.round(v.x + Math.cos(a) * r), Math.round(v.z + Math.sin(a) * r)); if (at) { v.mill = true; chronicle(`${v.name} built a windmill`); } }
+      }
+      if (v.tier >= 1 && !v.scarecrow && rnd() < 0.15) {   // a village with a field puts up a scarecrow beside it
+        for (let k = 0; k < 40 && !v.scarecrow; k++) {
+          const x = Math.round(v.x + (rnd() - 0.5) * 24), z = Math.round(v.z + (rnd() - 0.5) * 24), y = world.groundY(x, z);
+          if (world.get(x, y - 1, z) !== 20) continue;   // find a crop cell, then stand on dry ground next to it
+          for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const gx = x + dx, gz = z + dz, gy = world.groundY(gx, gz), m = world.get(gx, gy, gz), u = world.get(gx, gy - 1, gz); if (!v.scarecrow && !world.wet(gx, gy, gz) && (m === 0 || m === TUFT) && u !== 20 && OPAQUE[u]) v.scarecrow = [gx, gy, gz, rnd() * 6.283]; }
+        }
       }
       if (v.tier >= 3 && !v.lamps && rnd() < 0.3) {   // a city lights its lanes: a ring of streetlamps round the fire
         const lamps = [];
@@ -2924,4 +2950,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
