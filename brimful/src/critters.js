@@ -296,6 +296,7 @@ export function describe(c, world, night) {
     if (c.circle) return 'Gathered round the fire';
     if (c.atMarket) return 'At the market';
     if (c.playing) return 'Playing tag';
+    if (c.sitting) return 'Resting on a bench';
     if (night > 0.7) return 'Home for the night';
     if (c.job) return 'Off to fell a tree';
     if (c.food >= 3) return 'Looking for a place to build';
@@ -421,7 +422,7 @@ export class Critters {
 
   pose(c, night) {
     const m = c.mesh, u = m.userData, sp = Math.hypot(c.vx, c.vz);
-    m.position.set(c.x, c.y, c.z);
+    m.position.set(c.x, c.y - (c.sitting ? 0.22 : 0), c.z);   // sitting down on a bench
     if (c.kind === 'villager') { // afloat: a boat appears under them
       const sf = this.world.surfAt(c.x, c.z), afloat = sf > 0 && c.y < sf + 0.15 && c.y > sf - 0.5 && this.world.depthAt(c.x, c.z) > 0.45;
       if (afloat && !u.boat && MODELS.boat) { u.boat = MODELS.boat.clone(true); u.boat.traverse((o) => { if (o.isMesh) { o.material = boatMat; o.castShadow = false; } }); u.boat.position.y = -0.1; u.boat.scale.setScalar(1.3); m.add(u.boat); }
@@ -715,6 +716,16 @@ export class Critters {
       if (links.length && !this.list.some((o) => o.trip === links[0] && o.vid === c.vid && !o.dead)) { c.trip = links[ri(links.length)]; c.walk = true; return ang; }
     }
     if (home > 16) return Math.atan2(c.hx - c.x, c.hz - c.z);
+    if (this.benches?.length && this.night < 0.6 && !this.world.raining && !c.trip) {   // a bench nearby: sit a while
+      if (c.bench && (c.bench.t -= 3) <= 0) c.bench = null;
+      if (!c.bench && rnd() < 0.05) { const near = this.benches.filter((b) => Math.hypot(b[1] + 0.5 - c.x, b[3] + 0.5 - c.z) < 14 && !this.list.some((o) => o !== c && o.bench && o.bench.key === b.join(','))); if (near.length) { const b = near[ri(near.length)]; c.bench = { key: b.join(','), x: b[1] + 0.5 + Math.sin(b[4]) * 0.15, z: b[3] + 0.5 + Math.cos(b[4]) * 0.15, face: b[4], t: 20 + rnd() * 20 }; } }
+      if (c.bench) {
+        const d = Math.hypot(c.bench.x - c.x, c.bench.z - c.z);
+        if (d > 0.35) { c.walk = true; c.sitting = false; c.retarget = Math.max(0.25, d / 1.7 * 0.9); return Math.atan2(c.bench.x - c.x, c.bench.z - c.z); }
+        c.walk = false; c.sitting = true; return c.bench.face;
+      }
+    }
+    c.sitting = false;
     if (c.young && this.night < 0.4 && !this.world.raining) {   // children play tag: dash after another child of the village
       const pals = this.list.filter((o) => o !== c && o.young && o.kind === 'villager' && !o.dead && o.vid === c.vid && Math.hypot(o.x - c.x, o.z - c.z) < 14);
       if (pals.length && rnd() < 0.7) { const o = pals[ri(pals.length)]; c.walk = true; c.retarget = 0.8 + rnd(); c.playing = true; return Math.atan2(o.x - c.x, o.z - c.z) + (rnd() - 0.5) * 0.6; }
