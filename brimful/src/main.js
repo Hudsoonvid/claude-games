@@ -307,6 +307,10 @@ const TOOLS = [
   { id: 'wither', tab: 'powers', label: 'Wither', type: 'wither', color: '#8a7a5a', glyph: '✗', gc: '#fff' },
   { id: 'windmill', tab: 'build', label: 'Windmill', type: 'windmill', color: '#efe6d2', glyph: '✣' },
   { id: 'lighthouse', tab: 'build', label: 'Lighthouse', type: 'lighthouse', color: '#e8e4dc', glyph: '⛯' },
+  { id: 'scarecrow', tab: 'build', label: 'Scarecrow', type: 'decor', decor: 'crow', color: '#c99a4a', glyph: '✝', gc: '#fff' },
+  { id: 'beehive', tab: 'build', label: 'Beehive', type: 'decor', decor: 'hive', color: '#e0b850', glyph: '⌓' },
+  { id: 'streetlamp', tab: 'build', label: 'Streetlamp', type: 'decor', decor: 'lamp', color: '#3a3840', glyph: '⍿', gc: '#ffd27a' },
+  { id: 'stall', tab: 'build', label: 'Market stall', type: 'decor', decor: 'stall', color: '#e86a5a', glyph: '⛺', gc: '#fff' },
   { id: 'pier', tab: 'build', label: 'Pier', type: 'pier', color: '#b08a5a', glyph: '⊏', gc: '#fff' },
   { id: 'boat', tab: 'build', label: 'Boat', type: 'boat', color: '#8a5a34', glyph: '⛵', gc: '#fff' },
   { id: 'hall', tab: 'build', label: 'Town hall', type: 'hall', color: '#9d9ca6', glyph: '⌂', gc: '#fff' },
@@ -315,6 +319,7 @@ const toolById = Object.fromEntries(TOOLS.map((t) => [t.id, t]));
 const TABS = [['earth', 'Earth'], ['life', 'Life'], ['build', 'Build'], ['powers', 'Powers']];
 
 const TIPS = {
+  scarecrow: 'Put up a scarecrow', beehive: 'Set down a straw beehive with its bees', streetlamp: 'Put up a streetlamp that lights at dusk', stall: 'Set up a striped market stall',
   rainbow: 'Paint a rainbow across the daytime sky (clears any rain)',
   comet: 'Call a comet that hangs in the night sky for a couple of days',
   starfall: 'Half a minute of shooting stars across a clear night sky',
@@ -719,7 +724,7 @@ function newWorld(preset, w = W, d = D, seedText = randomSeed()) {
   try { unfollow(); } catch { /* not set up yet */ }
   state.seed = seedText;
   release(); resetScene();
-  state.preset = preset; state.name = ''; state.day = 1; state.yearN = 1; state.chron = []; state.hist = []; state.festival = null; state.away = {}; state.rainbow = 0; try { prints.length = 0; } catch { /* not set up yet */ } state.hay = []; try { syncHay(); } catch { /* not set up yet */ } state.auroraT = 0; state.starfallT = 0; state.comet = null; state.ms = []; state.msQuiet = 2; state.dust = false; state.dustV = 0; state.dry = undefined; vents = []; ventT = 0; eruptT = 0; eruptCd = 90 + rnd() * 90; syncMills([]); syncLights([]); if (balloon) { grid.remove(balloon.g); balloon = null; } syncBridges([]); syncSnowmen([]); syncPumpkins([]);
+  state.preset = preset; state.name = ''; state.day = 1; state.yearN = 1; state.chron = []; state.hist = []; state.festival = null; state.away = {}; state.rainbow = 0; try { prints.length = 0; state.decor = []; syncDecor(); } catch { /* not set up yet */ } state.hay = []; try { syncHay(); } catch { /* not set up yet */ } state.auroraT = 0; state.starfallT = 0; state.comet = null; state.ms = []; state.msQuiet = 2; state.dust = false; state.dustV = 0; state.dry = undefined; vents = []; ventT = 0; eruptT = 0; eruptCd = 90 + rnd() * 90; syncMills([]); syncLights([]); if (balloon) { grid.remove(balloon.g); balloon = null; } syncBridges([]); syncSnowmen([]); syncPumpkins([]);
   critters.clear();
   if (w !== WM.W || d !== WM.D) world.resize(w, d);
   const villages = generate(world, preset, seedText);
@@ -731,13 +736,13 @@ function newWorld(preset, w = W, d = D, seedText = randomSeed()) {
   remesh(9999); water.update(world);   // fully drawn before the first frame
   autosave();
 }
-const snapshot = () => ({ v: 2, w: world.serialize(), c: critters.serialize(), tod: state.tod, tm: state.timeMode, preset: state.preset, rain: world.raining, storm: state.storm, snow: world.snowing, name: state.name, year: state.year, seasons: state.seasons, seed: state.seed, villages: critters.villages, day: state.day, yearN: state.yearN, chron: state.chron, hist: state.hist, comet: state.comet, mills: mills.map((m) => m.at), lights: lights.map((l) => l.at), bridges: bridges.map((b) => b.at), snowmen: snowmen.map((m) => m.at), pumpkins: pumpkins.map((p) => p.at), hay: state.hay || [], boats: boats.map((b) => [critters.villages.indexOf(b.v), +b.home[0].toFixed(1), +b.home[1].toFixed(1)]), away: state.away, ms: state.ms });
+const snapshot = () => ({ v: 2, w: world.serialize(), c: critters.serialize(), tod: state.tod, tm: state.timeMode, preset: state.preset, rain: world.raining, storm: state.storm, snow: world.snowing, name: state.name, year: state.year, seasons: state.seasons, seed: state.seed, villages: critters.villages, day: state.day, yearN: state.yearN, chron: state.chron, hist: state.hist, comet: state.comet, mills: mills.map((m) => m.at), lights: lights.map((l) => l.at), bridges: bridges.map((b) => b.at), snowmen: snowmen.map((m) => m.at), pumpkins: pumpkins.map((p) => p.at), hay: state.hay || [], decor: state.decor || [], boats: boats.map((b) => [critters.villages.indexOf(b.v), +b.home[0].toFixed(1), +b.home[1].toFixed(1)]), away: state.away, ms: state.ms });
 function restore(s) {
   if (!s || s.v !== 2 || !s.w) return false;
   try {
     release(); resetScene(); critters.clear();
     world.deserialize(s.w); buildStage(); critters.deserialize(s.c); critters.villages = Array.isArray(s.villages) ? s.villages : []; const was = booted; booted = false; critters.update(0, input, 0); booted = was; remesh(9999); water.update(world); banners.sync(true);
-    state.tod = s.tod ?? 0.36; setTimeMode(s.tm in TIME_MODES ? s.tm : 'auto'); state.preset = s.preset || 'valley'; state.name = s.name || ''; state.year = s.year ?? 0.1; state.seed = s.seed || ''; state.day = s.day || 1; state.yearN = s.yearN || 1; state.chron = Array.isArray(s.chron) ? s.chron : []; state.hist = Array.isArray(s.hist) ? s.hist : []; syncMills(s.mills); syncLights(s.lights); syncBridges(s.bridges); syncSnowmen(s.snowmen); syncPumpkins(s.pumpkins); syncBoats(s.boats); state.hay = Array.isArray(s.hay) ? s.hay : []; syncHay(); state.away = s.away || {}; state.comet = s.comet || null; state.ms = Array.isArray(s.ms) ? s.ms : []; state.msQuiet = 2; setSeasons(s.seasons ?? true); setRain(!!s.rain || !!s.snow, !!s.storm, !!s.snow);
+    state.tod = s.tod ?? 0.36; setTimeMode(s.tm in TIME_MODES ? s.tm : 'auto'); state.preset = s.preset || 'valley'; state.name = s.name || ''; state.year = s.year ?? 0.1; state.seed = s.seed || ''; state.day = s.day || 1; state.yearN = s.yearN || 1; state.chron = Array.isArray(s.chron) ? s.chron : []; state.hist = Array.isArray(s.hist) ? s.hist : []; syncMills(s.mills); syncLights(s.lights); syncBridges(s.bridges); syncSnowmen(s.snowmen); syncPumpkins(s.pumpkins); syncBoats(s.boats); state.hay = Array.isArray(s.hay) ? s.hay : []; syncHay(); state.decor = Array.isArray(s.decor) ? s.decor : []; syncDecor(); state.away = s.away || {}; state.comet = s.comet || null; state.ms = Array.isArray(s.ms) ? s.ms : []; state.msQuiet = 2; setSeasons(s.seasons ?? true); setRain(!!s.rain || !!s.snow, !!s.storm, !!s.snow);
     syncName();
     return true;
   } catch (e) { console.warn('could not load world', e); return false; }
@@ -1603,20 +1608,24 @@ function syncStalls() {
 }
 // ---- streetlamps: a dark iron post with a lantern that glows after dusk
 const streetLamps = new Map(), ironMat = new THREE.MeshLambertMaterial({ color: 0x2c2a2e, flatShading: true }), glassOff = new THREE.MeshLambertMaterial({ color: 0xd8c89a, flatShading: true });
+function makeLampMesh() {
+  const g = new THREE.Group(), post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 2.1, 6), ironMat); post.position.y = 1.05; post.castShadow = true;
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.16, 4), ironMat); cap.position.y = 2.42; cap.rotation.y = Math.PI / 4;
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.26, 0.22), glassOff); glass.position.y = 2.22;
+  g.add(post, cap, glass); g.userData.glass = glass; return g;
+}
 function syncStreetLamps() {
   const want = new Set(); for (const v of critters.villages) for (const l of v.lamps || []) want.add(l.join(','));
   for (const [k, g] of streetLamps) if (!want.has(k)) { grid.remove(g); streetLamps.delete(k); }
   for (const v of critters.villages) for (const l of v.lamps || []) {
     const key = l.join(','); if (streetLamps.has(key)) continue;
-    const g = new THREE.Group(), post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 2.1, 6), ironMat); post.position.y = 1.05; post.castShadow = true;
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.16, 4), ironMat); cap.position.y = 2.42; cap.rotation.y = Math.PI / 4;
-    const glass = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.26, 0.22), glassOff); glass.position.y = 2.22;
-    g.add(post, cap, glass); g.userData.glass = glass; g.position.set(l[0] + 0.5, l[1], l[2] + 0.5); grid.add(g); streetLamps.set(key, g);
+    const g = makeLampMesh(); g.position.set(l[0] + 0.5, l[1], l[2] + 0.5); grid.add(g); streetLamps.set(key, g);
   }
 }
 function lightStreetLamps() {   // lit after dusk, unless the town has been abandoned
   const dark = new Set(); for (const v of critters.villages) if (v.ruin) for (const l of v.lamps || []) dark.add(l.join(','));
   for (const [k, g] of streetLamps) g.userData.glass.material = night > 0.35 && !dark.has(k) ? lanternMat : glassOff;
+  for (const g of decorMeshes.values()) if (g.userData.type === 'lamp') g.userData.glass.material = night > 0.35 ? lanternMat : glassOff;
 }
 // ---- haystacks: golden stacks in the autumn fields, gone again by spring
 const hayMat = new THREE.MeshLambertMaterial({ color: 0xd9b04a, flatShading: true }), hayTop = new THREE.MeshLambertMaterial({ color: 0xc89a38, flatShading: true }), hayMeshes = new Map();
@@ -1633,11 +1642,7 @@ function syncHay() {
 // ---- scarecrows: a straw figure with a hat and a patched shirt watching over the fields
 const crowMats = { pole: new THREE.MeshLambertMaterial({ color: 0x6a4a2e, flatShading: true }), sack: new THREE.MeshLambertMaterial({ color: 0xd8c08a, flatShading: true }), shirt: new THREE.MeshLambertMaterial({ color: 0x8a4a3a, flatShading: true }), straw: new THREE.MeshLambertMaterial({ color: 0xe8c860, flatShading: true }) };
 const crows = new Map();
-function syncScarecrows() {
-  const want = new Set(critters.villages.filter((v) => v.scarecrow).map((v) => v.scarecrow.slice(0, 3).join(',')));
-  for (const [k, g] of crows) if (!want.has(k)) { grid.remove(g); crows.delete(k); }
-  for (const v of critters.villages) {
-    if (!v.scarecrow) continue; const [x, y, z, rot] = v.scarecrow, key = [x, y, z].join(','); if (crows.has(key)) continue;
+function makeCrowMesh() {
     const g = new THREE.Group(), pole = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.9, 0.08), crowMats.pole); pole.position.y = 0.95;
     const bar = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.07, 0.07), crowMats.pole); bar.position.y = 1.35;
     const shirt = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.22), crowMats.shirt); shirt.position.y = 1.25;
@@ -1645,7 +1650,14 @@ function syncScarecrows() {
     const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.03, 12), crowMats.straw); brim.position.y = 1.84;
     const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.16, 10), crowMats.straw); crown.position.y = 1.93;
     for (const sd of [-1, 1]) { const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.2, 5), crowMats.straw); tuft.position.set(sd * 0.6, 1.33, 0); tuft.rotation.z = sd * Math.PI / 2; g.add(tuft); }
-    g.add(pole, bar, shirt, head, brim, crown); g.traverse((o) => { o.castShadow = true; });
+    g.add(pole, bar, shirt, head, brim, crown); g.traverse((o) => { o.castShadow = true; }); return g;
+}
+function syncScarecrows() {
+  const want = new Set(critters.villages.filter((v) => v.scarecrow).map((v) => v.scarecrow.slice(0, 3).join(',')));
+  for (const [k, g] of crows) if (!want.has(k)) { grid.remove(g); crows.delete(k); }
+  for (const v of critters.villages) {
+    if (!v.scarecrow) continue; const [x, y, z, rot] = v.scarecrow, key = [x, y, z].join(','); if (crows.has(key)) continue;
+    const g = makeCrowMesh();
     g.position.set(x + 0.5, y, z + 0.5); g.rotation.y = rot; grid.add(g); crows.set(key, g);
   }
 }
@@ -1685,22 +1697,36 @@ function turnMaypoles(t) { for (const g of maypoles.values()) g.userData.spin.ro
 // ---- beehives: a straw skep on a little stand, with a few bees looping round it by day
 const skepMat = new THREE.MeshLambertMaterial({ color: 0xd8b25a, flatShading: true }), beeMat = new THREE.MeshBasicMaterial({ color: 0x2a2010 }), beeGold = new THREE.MeshBasicMaterial({ color: 0xf2c030 });
 const hives = new Map();
-function syncHives() {
-  const want = new Set(critters.villages.filter((v) => v.hive).map((v) => v.hive.join(',')));
-  for (const [k, g] of hives) if (!want.has(k)) { grid.remove(g); hives.delete(k); }
-  for (const v of critters.villages) {
-    if (!v.hive) continue; const key = v.hive.join(','); if (hives.has(key)) continue;
+function makeHiveMesh() {
     const g = new THREE.Group(), stand = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 0.5), crowMats.pole); stand.position.y = 0.175;
     const skep = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 7, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.3, 1), skepMat); skep.position.y = 0.35; skep.castShadow = true;
     for (let r = 0; r < 3; r++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.3 - r * 0.07, 0.025, 4, 14), skepMat); ring.rotation.x = Math.PI / 2; ring.position.y = 0.38 + r * 0.12; g.add(ring); }
     const door = new THREE.Mesh(new THREE.CircleGeometry(0.06, 8), beeMat); door.position.set(0, 0.42, 0.29); g.add(stand, skep, door);
     g.userData.bees = []; for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.035, 5, 4), i % 2 ? beeMat : beeGold); g.add(b); g.userData.bees.push(b); }
+  return g;
+}
+function syncHives() {
+  const want = new Set(critters.villages.filter((v) => v.hive).map((v) => v.hive.join(',')));
+  for (const [k, g] of hives) if (!want.has(k)) { grid.remove(g); hives.delete(k); }
+  for (const v of critters.villages) {
+    if (!v.hive) continue; const key = v.hive.join(','); if (hives.has(key)) continue;
+    const g = makeHiveMesh();
     g.position.set(v.hive[0] + 0.5, v.hive[1], v.hive[2] + 0.5); grid.add(g); hives.set(key, g);
   }
 }
 function buzz(t) {
   const out = night < 0.4 && !world.raining && !(state.seasons && Math.floor(state.year * 4) === 3);
-  for (const g of hives.values()) g.userData.bees.forEach((b, i) => { b.visible = out; if (out) { const a = t * (1.6 + i * 0.3) + i * 1.7; b.position.set(Math.cos(a) * (0.5 + (i % 2) * 0.3), 0.6 + Math.sin(t * 3 + i) * 0.2, Math.sin(a * 1.3) * (0.5 + (i % 2) * 0.3)); } });
+  for (const g of [...hives.values(), ...[...decorMeshes.values()].filter((o) => o.userData.type === 'hive')]) g.userData.bees.forEach((b, i) => { b.visible = out; if (out) { const a = t * (1.6 + i * 0.3) + i * 1.7; b.position.set(Math.cos(a) * (0.5 + (i % 2) * 0.3), 0.6 + Math.sin(t * 3 + i) * 0.2, Math.sin(a * 1.3) * (0.5 + (i % 2) * 0.3)); } });
+}
+// ---- decor you place yourself from the Build tab: scarecrows, beehives, streetlamps and market stalls
+const decorMeshes = new Map(), DECOR = { crow: () => makeCrowMesh(), hive: () => makeHiveMesh(), lamp: () => makeLampMesh(), stall: (i) => makeStall(i) };
+function syncDecor() {
+  const list = state.decor || [], want = new Set(list.map((d) => d.join(',')));
+  for (const [k, g] of decorMeshes) if (!want.has(k)) { grid.remove(g); decorMeshes.delete(k); }
+  list.forEach((d, i) => {
+    const k = d.join(','); if (decorMeshes.has(k)) return;
+    const [type, x, y, z, rot] = d, g = DECOR[type](i); g.position.set(x + 0.5 + (type === 'stall' ? 0.5 : 0), y, z + 0.5 + (type === 'stall' ? 0.5 : 0)); g.rotation.y = rot; g.userData.type = type; grid.add(g); decorMeshes.set(k, g);
+  });
 }
 // ---- clock faces: each clock tower shows the time of day on all four sides
 const clockFaces = new Map(), faceMat = new THREE.MeshBasicMaterial({ color: 0xf4ecd8 }), handMat = new THREE.MeshBasicMaterial({ color: 0x2a2420 }), rimMat = new THREE.MeshLambertMaterial({ color: 0x6a4a2e });
@@ -2282,6 +2308,17 @@ function useTool(first) {
       if (!best) { toast('A boat needs a village nearby to crew it'); break; }
       if (boats.length >= 16) { toast('The water is crowded with boats already'); break; }
       addBoat(best, [fx0, fz0], 1); world.ripple(fx0, fz0, 0.15); sound.blip(440, 0.2, 'triangle', 0.06); chronicle(`${best.name} launched a rowboat`);
+      break;
+    }
+    case 'decor': {
+      if (!first) break;
+      const y = world.groundY(at.x, at.z), m = world.get(at.x, y, at.z);
+      if (world.wet(at.x, y, at.z) || (m !== 0 && m !== TUFT && m !== SNOW) || !OPAQUE[world.get(at.x, y - 1, at.z)]) { toast('That needs a dry spot of open ground'); break; }
+      state.decor ||= [];
+      const rot = Math.atan2(camera.position.x - (at.x - W / 2), camera.position.z - (at.z - D / 2));   // faces you
+      state.decor = state.decor.filter((d) => !(d[1] === at.x && d[3] === at.z)); state.decor.push([tool.decor, at.x, y + (m === SNOW ? 0.2 : 0), at.z, +rot.toFixed(2)]);
+      if (state.decor.length > 200) state.decor.shift();
+      syncDecor(); sound.blip(420, 0.15, 'triangle', 0.06);
       break;
     }
     case 'pier': {
