@@ -75,6 +75,7 @@ Then open the printed local URL. `npm run build` produces a single self-containe
   dusk; a hot-air balloon drifts over on fine days; volcanoes erupt; whales breach in deep seas; ice is slippery.
   Natural disasters can be switched off in Settings. U hides the interface for photos, and the Photo button (K) saves a
   picture of the world.
+- **Clock**: under the world's name, the day, season and weather at a glance.
 - **Census**: the menu under the title also has a population graph and 32 milestones to tick off.
 - **Containers**: keep the clay planter, or switch to a glass tank that shows the ground and water in cross-section,
   a wooden crate, or nothing at all (Settings).

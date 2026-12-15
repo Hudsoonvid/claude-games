@@ -962,7 +962,12 @@ const HAT = {
   trader: () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.13, 10).translate(0, 0.06, 0), hatMat(0x2e7a4a))); const f = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.26, 4).translate(0, 0.13, 0), hatMat(0xf0e0b0)); f.position.set(0.1, 0.06, 0); f.rotation.z = -0.6; g.add(f); return g; },
 };
 const hatMats = {}; function hatMat(c) { return (hatMats[c] ||= new THREE.MeshLambertMaterial({ color: c, flatShading: true })); }
-let headY = 0, hatTick = 0;
+let headY = 0, hatTick = 0, clockText = '';
+function tickClock() {   // the little line under the world's name: time of day, day count, season and weather
+  const sky = world.snowing ? '❄' : world.raining ? '☂' : night > 0.5 ? '☾' : '☀';
+  const t = `${sky} Day ${state.day}${state.seasons ? ' · ' + SEASONS[Math.floor(state.year * 4) % 4] : ''}`;
+  if (t !== clockText) { clockText = t; $('clock').textContent = t; }
+}
 function wearHats() {
   for (const c of critters.list) {
     if (c.kind !== 'villager' || c.dead) continue;
@@ -2247,7 +2252,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) wearHats(); if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); } rainRings(dt);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); } rainRings(dt);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);

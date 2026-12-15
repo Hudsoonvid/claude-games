@@ -19,6 +19,8 @@
   #top { position:fixed; top:max(10px, env(safe-area-inset-top)); left:10px; right:10px; display:flex; gap:10px; align-items:flex-start; justify-content:space-between; pointer-events:none; }
   #brand { pointer-events:auto; padding:9px 14px; max-width:min(420px, 46vw); display:flex; align-items:center; gap:8px; }
   #brand b { font-size:17px; letter-spacing:.02em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #brand .bt { display:flex; flex-direction:column; align-items:flex-start; line-height:1.15; min-width:0; }
+  #clock { font-size:11px; opacity:.6; white-space:nowrap; font-variant-numeric:tabular-nums; } #clock:empty { display:none; }
   #brand i { font-style:normal; opacity:.55; transition:transform .15s; }
   #brand.on i { transform:rotate(180deg); }
   #census { left:10px; right:auto; width:min(250px, calc(100vw - 20px)); }
@@ -142,7 +144,7 @@
 <canvas id="c"></canvas>
 
 <div id="top">
-  <button id="brand" class="panel" title="Show what lives here"><b id="wname">Brimful</b><i id="caret">▾</i></button>
+  <button id="brand" class="panel" title="Show what lives here"><span class="bt"><b id="wname">Brimful</b><small id="clock"></small></span><i id="caret">▾</i></button>
   <div id="ctl" class="panel">
     <button id="bUndo" title="Undo (Ctrl or Cmd + Z)" aria-label="Undo" disabled>↶</button>
     <button id="bRedo" title="Redo (Shift + Ctrl or Cmd + Z)" aria-label="Redo" disabled>↷</button>
