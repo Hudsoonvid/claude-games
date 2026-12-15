@@ -707,6 +707,23 @@ export class Critters {
       if (links.length && !this.list.some((o) => o.trip === links[0] && o.vid === c.vid && !o.dead)) { c.trip = links[ri(links.length)]; c.walk = true; return ang; }
     }
     if (home > 16) return Math.atan2(c.hx - c.x, c.hz - c.z);
+    if (vil && this.winter && this.night < 0.4 && !c.trip) {   // winter days: off to the frozen pond to skate
+      if (c.onIce) {   // glide about, always toward more ice so no one skates off the edge
+        c.skateTo = null;
+        if (rnd() < 0.85) for (let k = 0; k < 12; k++) {
+          const x = Math.floor(c.x) + ri(11) - 5, z = Math.floor(c.z) + ri(11) - 5, y = w.groundY(x, z) - 1;
+          if (w.get(x, y, z) === ICE && w.depthAt(x + 0.5, z + 0.5) < 0.05 && Math.hypot(x - c.x, z - c.z) > 2) { c.walk = true; c.retarget = 1 + rnd(); return Math.atan2(x + 0.5 - c.x, z + 0.5 - c.z); }
+        }
+      }
+      else {
+        if (!c.skateTo && rnd() < 0.25) for (let k = 0; k < 14 && !c.skateTo; k++) {
+          const x = Math.floor(c.x) + ri(25) - 12, z = Math.floor(c.z) + ri(25) - 12, y = w.groundY(x, z) - 1;
+          if (w.get(x, y, z) === ICE && w.get(x, y + 1, z) === AIR && w.depthAt(x + 0.5, z + 0.5) < 0.05) c.skateTo = [x + 0.5, z + 0.5, 30];
+        }
+        if (c.skateTo && (c.skateTo[2] -= 3) > 0) { const d = Math.hypot(c.skateTo[0] - c.x, c.skateTo[1] - c.z); c.walk = true; c.retarget = Math.max(0.3, Math.min(3, d / 1.7)); return Math.atan2(c.skateTo[0] - c.x, c.skateTo[1] - c.z); }
+        c.skateTo = null;
+      }
+    }
     if (vil && !vil.ruin && this.tod > 0.71 && this.tod < 0.86 && !this.world.raining && !c.trip) {   // at dusk the village gathers round its fire
       if (c.seat === undefined) c.seat = rnd() * 6.283;
       const fx = vil.x + 0.5, fz = vil.z + 0.5, tx = fx + Math.cos(c.seat) * 2.2, tz = fz + Math.sin(c.seat) * 2.2, d = Math.hypot(tx - c.x, tz - c.z);
