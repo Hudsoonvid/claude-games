@@ -1872,6 +1872,7 @@ function updateSky() {
   { const se = Math.floor(state.year * 4); world.bloom = !state.seasons ? 1 : se === 0 ? 3 : se === 3 ? 0.4 : 1; }   // a full cycle every eight days
   U.uNight.value = night; U.uCaustic.value = (0.25 + 0.75 * day) * (1 - overcast * 0.7);
   U.uCloud.value = day * (0.55 + overcast * 0.45); U.uRain.value += ((world.raining ? 1 : 0) - U.uRain.value) * 0.03;
+  U.uWet.value = world.raining ? Math.min(1, U.uWet.value + 0.004) : Math.max(0, U.uWet.value - 0.0006);   // puddles fill over a few seconds and take about half a minute to dry
   U.uSky.value.copy(cTop).lerp(cBot, 0.5).multiplyScalar(0.25 + 0.75 * day);
   U.uSunDir.value.copy(sun.position).normalize();
   U.uSunCol.value.copy(sun.color).multiplyScalar(Math.min(1.2, sun.intensity / 2.4));
@@ -2170,4 +2171,4 @@ loadModels().then(() => {   // the Blender-made creature models unpack first, th
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, setLevel, strike, meteor, quake, types: WORLD_TYPES.map((t) => t[0]), music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, get frames() { return frames; } };
+window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, get frames() { return frames; } };
