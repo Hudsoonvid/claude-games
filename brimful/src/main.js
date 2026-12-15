@@ -783,6 +783,7 @@ let pickType = 'valley';
     }
   }
   $('types').querySelector('.pick').classList.add('on');
+  $('typeFilter').placeholder = `Search ${WORLD_TYPES.length} world types`;   // keeps itself up to date as worlds are added
   $('typeFilter').oninput = (e) => {
     const q = e.target.value.trim().toLowerCase();
     for (const b of $('types').querySelectorAll('.pick')) b.hidden = !!q && !b.dataset.q.includes(q);
