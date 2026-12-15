@@ -716,10 +716,18 @@ export class Critters {
         }
       }
       else {
-        if (!c.skateTo && rnd() < 0.25) for (let k = 0; k < 14 && !c.skateTo; k++) {
-          const x = Math.floor(c.x) + ri(25) - 12, z = Math.floor(c.z) + ri(25) - 12, y = w.groundY(x, z) - 1;
-          if (w.get(x, y, z) === ICE && w.get(x, y + 1, z) === AIR && w.surfAt(x + 0.5, z + 0.5) < y + 1.05) c.skateTo = [x + 0.5, z + 0.5, 30];
+        if (!c.skateTo && rnd() < 0.25) {   // the nearest dry ice that touches the shore, so no one has to swim to it
+          let best = null, bd = 1e9;
+          for (let k = 0; k < 24; k++) {
+            const x = Math.floor(c.x) + ri(25) - 12, z = Math.floor(c.z) + ri(25) - 12, y = w.groundY(x, z) - 1;
+            if (w.get(x, y, z) !== ICE || w.get(x, y + 1, z) !== AIR || w.surfAt(x + 0.5, z + 0.5) >= y + 1.05) continue;
+            let shore = false;
+            for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ny = w.groundY(x + dx, z + dz) - 1; if (w.surfAt(x + dx + 0.5, z + dz + 0.5) < 0 && w.get(x + dx, ny, z + dz) !== ICE ) shore = true; }
+            const d = Math.hypot(x - c.x, z - c.z) + (shore ? 0 : 8); if (d < bd) { bd = d; best = [x + 0.5, z + 0.5, 30]; }
+          }
+          c.skateTo = best;
         }
+        if (c.skateTo && c.swim) c.skateTo = null;   // ended up in the water: give up and go home
         if (c.skateTo && (c.skateTo[2] -= 3) > 0) { const d = Math.hypot(c.skateTo[0] - c.x, c.skateTo[1] - c.z); c.walk = true; c.retarget = Math.max(0.3, Math.min(3, d / 1.7)); return Math.atan2(c.skateTo[0] - c.x, c.skateTo[1] - c.z); }
         c.skateTo = null;
       }
