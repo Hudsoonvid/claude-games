@@ -446,6 +446,10 @@ function renderCensus() {
   if (!$('census').classList.contains('open')) return;
   const c = critters.counts, row = (k, v, z) => `<div class="row${z ? ' zero' : ''}"><label>${k}</label><span>${v}</span></div>`;
   $('censusList').innerHTML = KIND_IDS.map((k) => row({ butterfly: 'Butterflies', deer: 'Deer', fox: 'Foxes', koi: 'Koi', sheep: 'Sheep', wolf: 'Wolves', goat: 'Goats', hedgehog: 'Hedgehogs', boar: 'Boar' }[k] || k[0].toUpperCase() + k.slice(1) + 's', c[k], !c[k])).join('');
+  const pets = critters.list.filter((c) => c.name && c.kind !== 'villager' && !c.dead);   // animals you have named, each a click away
+  $('censusPetsWrap').style.display = pets.length ? '' : 'none';
+  const petHtml = pets.map((c) => `<div class="row pet" data-i="${critters.list.indexOf(c)}" style="cursor:pointer" title="Follow"><label>♥ ${c.name} <small style="opacity:.55">${c.young ? 'young ' : ''}${c.kind}</small></label><span style="opacity:.6">${describe(c, world, night)}</span></div>`).join('');
+  if ($('censusPets').innerHTML !== petHtml) $('censusPets').innerHTML = petHtml;   // only rebuild when it changed, so a click lands
   $('censusVillages').innerHTML = critters.villages.length ? critters.villages.map((v, i) => `<div class="row"><label><i class="swatch" style="background:${hex(v.colour)}"></i>${v.name} <small style="opacity:.55">${TIERS[v.tier ?? 0]}</small></label><span>${critters.population(i)}</span></div>`).join('') : '<div class="row zero"><label>No villages yet</label></div>';
   $('censusDate').textContent = dateLabel(); drawGraph(); renderMilestones();
   $('censusChron').innerHTML = state.chron.length ? state.chron.slice(-8).reverse().map((e) => `<li><small>${e.d}</small>${e.t}${e.n > 1 ? ` <b>×${e.n}</b>` : ''}</li>`).join('') : '<li class="zero">Nothing has happened yet.</li>';
@@ -2163,6 +2167,11 @@ $('cardName').addEventListener('blur', () => {
   const v = critters.villages[selectedVillage];
   if (v && name && name !== v.name) { const old = v.name; v.name = name; chronicle(`${old} was renamed ${name}`); toast(`Renamed to ${name}`); }
   if (selectedVillage >= 0) villageCard(selectedVillage);
+});
+$('censusPets').addEventListener('pointerdown', (e) => {
+  const row = e.target.closest('.pet'); if (!row) return;
+  const c = critters.list[+row.dataset.i]; if (!c || c.dead) return;
+  inspect(c); follow = c; $('cardFollow').textContent = 'Following'; if (camGoal.dist > 40) camGoal.dist = 30;
 });
 function syncCard() {
   if (!selected && selectedVillage >= 0) { villageCard(selectedVillage); return; }
