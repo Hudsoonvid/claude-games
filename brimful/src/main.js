@@ -678,6 +678,7 @@ function renderSlots() {
     const info = document.createElement('div'); const b = document.createElement('b'); b.textContent = s.name;
     const sm = document.createElement('small'); sm.textContent = `${s.type} · ${s.w}×${s.d} · ${new Date(s.ts).toLocaleDateString()}`;
     info.append(b, sm);
+    if (s.thumb) { const im = document.createElement('img'); im.src = s.thumb; im.alt = ''; im.className = 'thumb'; row.append(im); }
     const load = document.createElement('button'); load.className = 'ghost'; load.textContent = 'Load';
     load.onclick = () => { if (restore(ls.get('brimful-w-' + s.id))) { toast('Loaded ' + s.name); autosave(); } else toast('That save could not be read'); };
     const del = document.createElement('button'); del.className = 'ghost'; del.textContent = 'Delete';
@@ -692,7 +693,7 @@ $('bSave').onclick = () => {
   let slot = idx.find((s) => s.name === name);
   if (!slot) { slot = { id: Date.now().toString(36) + ri(1e4).toString(36), name }; idx.unshift(slot); }
   Object.assign(slot, { type: WORLD_TYPES.find((t) => t[0] === state.preset)?.[1] || state.preset, w: W, d: D, ts: Date.now() });
-  if (ls.set('brimful-w-' + slot.id, snapshot()) && ls.set(INDEX_KEY, idx)) { toast('Saved ' + name); syncName(); autosave(); }
+  if (ls.set('brimful-w-' + slot.id, snapshot()) && ls.set(INDEX_KEY, idx)) { toast('Saved ' + name); syncName(); autosave(); thumbDue = (img) => { if (!img) return; const list = ls.get(INDEX_KEY) || [], it = list.find((q) => q.id === slot.id); if (it) { it.thumb = img; ls.set(INDEX_KEY, list); renderSlots(); } }; }
   else toast('Out of browser storage. Delete an old world first.');
   renderSlots();
 };
@@ -1727,7 +1728,16 @@ function pan(dx, dy) {
 }
 
 // ---- photo: hide the interface for one frame and save the canvas as a picture
-let photoDue = false;
+let photoDue = false, thumbDue = null;
+// a small picture of the world for the save list, taken right after a frame is drawn
+function makeThumb() {
+  try {
+    const src = renderer.domElement, c = document.createElement('canvas'); c.width = 160; c.height = 100;
+    const sw = src.width, sh = src.height, k = Math.min(sw / 160, sh / 100), cw = 160 * k * 0.8, ch = 100 * k * 0.8;   // a centred crop
+    c.getContext('2d').drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, 160, 100);
+    return c.toDataURL('image/jpeg', 0.72);
+  } catch { return null; }
+}
 // inside claude.ai the viewer saves through the artifact's downloads capability; elsewhere a plain download link works
 const downloadsNs = window.claude?.use ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
 function takePhoto() {
@@ -2081,6 +2091,7 @@ function frame(now) {
     post.composer.render();
   } else renderer.render(scene, camera);
   if (photoDue) takePhoto();
+  if (thumbDue) { const done = thumbDue; thumbDue = null; done(makeThumb()); }
 
   statT += dt;
   if (statT > 0.5) {
