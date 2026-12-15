@@ -77,7 +77,7 @@ Then open the printed local URL. `npm run build` produces a single self-containe
   Natural disasters can be switched off in Settings. U hides the interface for photos, and the Photo button (K) saves a
   picture of the world.
 - **Clock**: under the world's name, the day, season and weather at a glance.
-- **Census**: the menu under the title lists the villages (click one to fly there) and every kind of creature (click a kind to follow one, again for the next), and also has a population graph and 37 milestones to tick off.
+- **Census**: the menu under the title lists the villages (click one to fly there) and every kind of creature (click a kind to follow one, again for the next), and also has a population graph and 38 milestones to tick off.
 - **Containers**: keep the clay planter, or switch to a glass tank that shows the ground and water in cross-section,
   a wooden crate, or nothing at all (Settings).
 - **Sound and music**: a calm theme made with ElevenLabs Music loops under the soundscape (Music switch and volume in Settings); every other sound is synthesised. A soundscape follows the camera: wind over high ground and in storms, waves by

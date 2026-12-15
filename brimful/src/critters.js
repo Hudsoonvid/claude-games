@@ -791,7 +791,7 @@ export class Critters {
   villagerWork(c, cx, cy, cz) {
     const w = this.world;
     const here = w.get(cx, cy, cz);
-    if (here === CROP && w.getAux(cx, cy, cz) >= 3) { w.set(cx, cy, cz, CROP, 0); c.meal = (c.meal || 0) + 1; this.fx.burst(c.x, c.y + 0.4, c.z, 6, 0xe0b040, 1.5); }
+    if (here === CROP && w.getAux(cx, cy, cz) >= 3) { w.set(cx, cy, cz, CROP, 0); c.meal = (c.meal || 0) + 1; this.fx.burst(c.x, c.y + 0.4, c.z, 6, 0xe0b040, 1.5); if (rnd() < 0.2) this.onEvent('harvest', c, [cx, cy, cz]); }
     if (c.eatCd > 0) return;
     // a town raises its hall near the hearth, once
     const vil = this.villages[c.vid];
