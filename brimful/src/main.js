@@ -2096,7 +2096,8 @@ function useTool(first) {
     case 'comet':
       if (!first) break;
       state.comet = { from: state.day + state.tod - 1.2, dir: [rnd() - 0.5, 0.13 + rnd() * 0.12, rnd() - 0.5] };   // already near its brightest; it fades over the next two days
-      toast(night > 0.5 ? 'A comet hangs in the sky' : 'A comet will show once it is dark'); chronicle('A comet was called into the sky'); sound.blip(440, 1.2, 'sine', 0.04);
+      toast(night > 0.5 ? 'A comet hangs in the sky' : 'A comet will show once it is dark'); chronicle('A comet was called into the sky');
+      if (night > 0.5) { const d = state.comet.dir; camGoal.yaw = Math.atan2(-d[0], -d[2]); camGoal.pitch = 0.12; camGoal.look = 0.35; }   // turn to face it sound.blip(440, 1.2, 'sine', 0.04);
       break;
     case 'starfall':
       if (!first) break;
