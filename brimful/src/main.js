@@ -1600,6 +1600,23 @@ function syncScarecrows() {
     g.position.set(x + 0.5, y, z + 0.5); g.rotation.y = rot; grid.add(g); crows.set(key, g);
   }
 }
+// ---- winter trees: a little fir by the fire, strung with twinkling lights and a star on top
+const firMat = new THREE.MeshLambertMaterial({ color: 0x1f5a34, flatShading: true }), bulbCols = [0xff4a4a, 0xffd24a, 0x4ab0ff, 0x6aff7a, 0xff7ae0].map((c) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.8) })), starMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.6, 1.2) });
+const xmasTrees = new Map();
+function syncXmas() {
+  const want = new Set(critters.villages.filter((v) => v.xmas).map((v) => v.xmas.join(',')));
+  for (const [k, g] of xmasTrees) if (!want.has(k)) { grid.remove(g); xmasTrees.delete(k); }
+  for (const v of critters.villages) {
+    if (!v.xmas) continue; const key = v.xmas.join(','); if (xmasTrees.has(key)) continue;
+    const g = new THREE.Group(); g.userData.bulbs = [];
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.4, 6), crowMats.pole); trunk.position.y = 0.2; g.add(trunk);
+    [[0.75, 0.9, 0.75], [0.58, 0.8, 1.3], [0.38, 0.7, 1.8]].forEach(([r, h, y]) => { const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8), firMat); c.position.y = y; c.castShadow = true; g.add(c); });
+    for (let i = 0; i < 18; i++) { const t = i / 18, a = i * 2.4, y = 0.55 + t * 1.55, r = 0.72 * (1 - t * 0.82); const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 4), bulbCols[i % bulbCols.length]); bulb.position.set(Math.cos(a) * r, y, Math.sin(a) * r); g.add(bulb); g.userData.bulbs.push(bulb); }
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.14), starMat); star.position.y = 2.32; g.add(star); g.userData.star = star;
+    g.position.set(v.xmas[0] + 0.5, v.xmas[1], v.xmas[2] + 0.5); grid.add(g); xmasTrees.set(key, g);
+  }
+}
+function twinkle(t) { for (const g of xmasTrees.values()) { g.userData.bulbs.forEach((b, i) => { b.visible = Math.sin(t * 2.2 + i * 1.7) > -0.6; }); g.userData.star.rotation.y = t; } }
 // ---- clock faces: each clock tower shows the time of day on all four sides
 const clockFaces = new Map(), faceMat = new THREE.MeshBasicMaterial({ color: 0xf4ecd8 }), handMat = new THREE.MeshBasicMaterial({ color: 0x2a2420 }), rimMat = new THREE.MeshLambertMaterial({ color: 0x6a4a2e });
 function syncClocks() {
@@ -2681,7 +2698,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); batTick(dt); fallSpray(); dragonflyTick(dt); } rainRings(dt);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); batTick(dt); fallSpray(); dragonflyTick(dt); } rainRings(dt);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
@@ -2849,7 +2866,7 @@ function frame(now) {
 
   statT += dt;
   if (statT > 0.5) {
-    statT = 0; if (selected || selectedVillage >= 0) syncCard(); banners.sync(); syncClocks(); syncStalls(); syncStreetLamps(); syncScarecrows(); lightStreetLamps();
+    statT = 0; if (selected || selectedVillage >= 0) syncCard(); banners.sync(); syncClocks(); syncStalls(); syncStreetLamps(); syncScarecrows(); syncXmas(); lightStreetLamps();
     critters.villages.forEach((v, i) => { // hamlets grow into villages and villages into towns
       const pop = critters.population(i), tier = pop >= 20 && v.hall ? 3 : pop >= 15 ? 2 : pop >= 6 ? 1 : 0;
       if (v.tier === undefined) v.tier = tier;
@@ -2870,6 +2887,14 @@ function frame(now) {
       }
       if (v.tier >= 1 && !v.mill && rnd() < 0.12) { // a village with fields puts up a windmill
         for (let k = 0; k < 12 && !v.mill; k++) { const a = rnd() * 6.283, r = 6 + rnd() * 5, at = buildMill(Math.round(v.x + Math.cos(a) * r), Math.round(v.z + Math.sin(a) * r)); if (at) { v.mill = true; chronicle(`${v.name} built a windmill`); } }
+      }
+      const isWinter = state.seasons && Math.floor(state.year * 4) === 3;
+      if (!isWinter && v.xmas) v.xmas = null;   // taken down when winter ends
+      if (isWinter && !v.ruin && !v.xmas && rnd() < 0.3) {   // a village puts up a lit tree near its fire for the winter
+        for (let k = 0; k < 30 && !v.xmas; k++) {
+          const a = rnd() * 6.283, r = 2.5 + rnd() * 2, x = Math.round(v.x + Math.cos(a) * r), z = Math.round(v.z + Math.sin(a) * r), y = world.groundY(x, z), m = world.get(x, y, z);
+          if (!world.wet(x, y, z) && (m === 0 || m === TUFT || m === SNOW) && OPAQUE[world.get(x, y - 1, z)]) { v.xmas = [x, m === SNOW ? y + 0.15 : y, z]; if (booted) chronicle(`${v.name} put up a lit tree for the winter`); }
+        }
       }
       if (v.tier >= 1 && !v.scarecrow && rnd() < 0.15) {   // a village with a field puts up a scarecrow beside it
         for (let k = 0; k < 40 && !v.scarecrow; k++) {
@@ -2950,4 +2975,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
