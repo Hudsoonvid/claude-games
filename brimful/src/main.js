@@ -1831,6 +1831,7 @@ function release() {
   document.body.classList.remove('riding'); $('ride').classList.remove('on');
   if (camSaved) Object.assign(camGoal, camSaved);
 }
+let songCd = 0; setInterval(() => { songCd = Math.max(0, songCd - 1); }, 1000);
 critters.onEvent = (t, c, extra) => {
   if (t === 'lost') { release(); toast('Your creature is gone'); }
   else if (t === 'chirp') { sound.blip(1700 + Math.random() * 700, 0.09, 'sine', 0.04); setTimeout(() => sound.blip(2100 + Math.random() * 500, 0.07, 'sine', 0.035), 110); }
@@ -1847,6 +1848,15 @@ critters.onEvent = (t, c, extra) => {
   else if (t === 'dam') { sound.blip(180, 0.06, 'square', 0.04); if (booted && Math.random() < 0.08) chronicle('Beavers worked on their dam'); }
   else if (t === 'plop') sound.blip(520 + Math.random() * 200, 0.08, 'sine', 0.035);
   else if (t === 'hoot') { sound.blip(330, 0.3, 'sine', 0.05); setTimeout(() => sound.blip(290, 0.45, 'sine', 0.05), 380); }
+  else if (t === 'song') {   // someone at the fire starts a tune; the circle joins in
+    const near = critters.list.filter((o) => o.circle && !o.dead && o.vid === c.vid).length;
+    if (near < 3 || songCd > 0) return; songCd = 25;
+    const d = Math.hypot(c.x - W / 2 - cam.tx, c.z - D / 2 - cam.tz), vol = Math.max(0, 1 - d / 60) * 0.035;
+    const tune = [[0, 523], [1, 587], [2, 659], [3, 784], [4, 659], [5, 587], [6, 523], [7.5, 392], [8, 523]];
+    if (vol > 0.003) for (const [k, f] of tune) setTimeout(() => sound.blip(f, 0.32, 'triangle', vol), k * 330);
+    for (let k = 0; k < 6; k++) setTimeout(() => fx.burst(extra.x + 0.5 + (Math.random() - 0.5) * 3, world.groundY(extra.x, extra.z) + 1.8, extra.z + 0.5 + (Math.random() - 0.5) * 3, 3, 0xffe8a0, 1.2), k * 500);
+    if (booted && Math.random() < 0.3) chronicle(`${extra.name} sang round the fire`);
+  }
   else if (t === 'croak') { sound.blip(150 + Math.random() * 50, 0.12, 'square', 0.03); setTimeout(() => sound.blip(170, 0.1, 'square', 0.025), 160); }
 };
 
@@ -2235,7 +2245,7 @@ function frame(now) {
   for (let i = transients.length - 1; i >= 0; i--) if (transients[i](dt)) transients.splice(i, 1);
 
   readInput(); keyCamera(dt); cine.update(dt);
-  if (!state.paused) critters.update(dt * Math.min(3, state.speed), input, night);
+  critters.tod = state.tod; if (!state.paused) critters.update(dt * Math.min(3, state.speed), input, night);
   fx.update(dt);
   remesh(gfx.level === 0 ? 3 : 6);
   water.update(world);

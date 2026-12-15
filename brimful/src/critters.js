@@ -293,6 +293,7 @@ export function describe(c, world, night) {
   if (k === 'minnow' || k === 'koi') return c.dry > 0.3 ? 'Stranded, gasping' : c.food < 4 ? 'Looking for waterweed' : 'Swimming with the school';
   if (k === 'villager') {
     if (wet) return 'Out in the boat' + ((c.meal || 0) < 2 ? ', fishing' : '');
+    if (c.circle) return 'Gathered round the fire';
     if (night > 0.7) return 'Home for the night';
     if (c.job) return 'Off to fell a tree';
     if (c.food >= 3) return 'Looking for a place to build';
@@ -706,6 +707,17 @@ export class Critters {
       if (links.length && !this.list.some((o) => o.trip === links[0] && o.vid === c.vid && !o.dead)) { c.trip = links[ri(links.length)]; c.walk = true; return ang; }
     }
     if (home > 16) return Math.atan2(c.hx - c.x, c.hz - c.z);
+    if (vil && !vil.ruin && this.tod > 0.71 && this.tod < 0.86 && !this.world.raining && !c.trip) {   // at dusk the village gathers round its fire
+      if (c.seat === undefined) c.seat = rnd() * 6.283;
+      const fx = vil.x + 0.5, fz = vil.z + 0.5, tx = fx + Math.cos(c.seat) * 2.2, tz = fz + Math.sin(c.seat) * 2.2, d = Math.hypot(tx - c.x, tz - c.z);
+      if (d < 26) {
+        if (d > 0.6) { c.walk = true; return Math.atan2(tx - c.x, tz - c.z); }
+        c.walk = false; c.circle = true;
+        if (rnd() < 0.004) this.onEvent('song', c, vil);
+        return Math.atan2(fx - c.x, fz - c.z);   // face the fire
+      }
+    }
+    c.circle = false;
     if (this.night > 0.7) { // evenings are spent by the huts
       if (home > 3.5) { c.walk = true; return Math.atan2(c.hx - c.x, c.hz - c.z); }
       c.walk = rnd() < 0.15; return ang;
