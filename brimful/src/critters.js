@@ -758,7 +758,7 @@ export class Critters {
     if (vil && !vil.ruin && ((this.tod > 0.71 && this.tod < 0.86) || this.festive) && !this.world.raining && !c.trip) {   // at dusk (and at festivals) the village gathers round its fire
       if (c.seat === undefined) c.seat = rnd() * 6.283;
       if (this.festive) c.seat += 0.9;   // festival: dance round the fire, stepping on to the next place each beat
-      const fx = vil.x + 0.5, fz = vil.z + 0.5, tx = fx + Math.cos(c.seat) * 2.2, tz = fz + Math.sin(c.seat) * 2.2, d = Math.hypot(tx - c.x, tz - c.z);
+      const mp = this.festive && vil.maypole, fx = mp ? mp[0] + 0.5 : vil.x + 0.5, fz = mp ? mp[2] + 0.5 : vil.z + 0.5, tx = fx + Math.cos(c.seat) * 2.2, tz = fz + Math.sin(c.seat) * 2.2, d = Math.hypot(tx - c.x, tz - c.z);
       if (d < 26) {
         const fd = Math.hypot(fx - c.x, fz - c.z);
         if (this.festive && fd < 5) { c.walk = true; c.circle = true; c.retarget = 0.8; return Math.atan2(tx - c.x, tz - c.z); }
