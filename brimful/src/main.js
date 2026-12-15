@@ -6,6 +6,7 @@ import { World, RIM, CH, AIR, STONE, SOIL, TURF, SAND, ICE, LAVA, STEAM, TUFT, W
 const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 import { generate, WORLD_TYPES } from './gen.js';
 import { BIO } from './biomes.js';
+import themeMp3 from './music/theme.mp3?inline';
 import { buildChunk, MATERIAL_COLORS, WATER_COLOR, BIOMES, setGrassDensity, setEdgeSolid } from './mesher.js';
 import { setAnimalStyle, Critters, KINDS, KIND_IDS, setNightGlow, loadModels, setCritterShadows, describe, townName } from './critters.js';
 import { Fx } from './fx.js';
@@ -398,6 +399,7 @@ const MILESTONES = [
   ['hall', 'A town hall is raised', () => critters.villages.some((v) => v.hall)],
   ['three', 'Three villages at once', () => critters.villages.length >= 3],
   ['ruin', 'A village is abandoned', () => critters.villages.some((v) => v.ruin)],
+  ['pier', 'A pier reaches over the water', () => critters.villages.some((v) => v.pier === true)],
   ['road', 'A road joins two villages', () => critters.villages.some((v) => v.roadTo != null)],
   ['bridge', 'A bridge crosses water', () => bridges.length > 0],
   ['mill', 'A windmill turns', () => mills.length > 0],
@@ -444,7 +446,39 @@ $('bSet').onclick = (e) => { e.stopPropagation(); openSheet('settings'); };
 document.addEventListener('pointerdown', (e) => { if (!sheets.some((s) => $(s).contains(e.target)) && !$('ctl').contains(e.target) && !$('brand').contains(e.target)) { for (const s of sheets) $(s).classList.remove('open'); $('brand').classList.remove('on'); } });
 const showHelp = (v) => $('help').classList.toggle('open', v);
 $('bHelp').onclick = () => showHelp(true);
-$('bStart').onclick = () => { showHelp(false); sound.init(); };
+// ---- music: a calm theme made with ElevenLabs, looped quietly under the soundscape; starts on the first click
+// played through Web Audio so the loop is seamless; a plain <audio> element is the fallback
+const music = new Audio(themeMp3); music.loop = true; music.preload = 'auto';
+let musicOn = true, musicVol = 0.35, musicBuf = null, musicSrc = null, musicGain = null, musicLoading = false;
+try { const m = JSON.parse(localStorage.getItem('brimful-music') || 'null'); if (m) { musicOn = !!m.on; musicVol = +m.vol || 0; } } catch { /* unavailable */ }
+$('gMusic').checked = musicOn; $('gMusicVol').value = Math.round(musicVol * 100);
+const musicPlaying = () => !!musicSrc || !music.paused;
+function stopMusic() {
+  if (musicSrc) { const s0 = musicSrc, g = musicGain, ctx = sound.ctx; g.gain.setTargetAtTime(0, ctx.currentTime, 0.3); setTimeout(() => { try { s0.stop(); } catch { /* already stopped */ } }, 1200); musicSrc = null; }
+  music.pause();
+}
+function startMusic() {
+  const ctx = sound.ctx;
+  if (!ctx) { music.volume = musicVol * 0.6; music.play().catch(() => { /* waits for a click */ }); return; }
+  if (!musicBuf) {
+    if (musicLoading) return; musicLoading = true;
+    fetch(themeMp3).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => { musicBuf = buf; musicLoading = false; if (musicOn && $('gSound').checked && !document.hidden) startMusic(); })
+      .catch(() => { musicLoading = false; music.volume = musicVol * 0.6; music.play().catch(() => {}); });   // fall back to the <audio> element
+    return;
+  }
+  if (musicSrc) return;
+  musicGain ||= ctx.createGain(); musicGain.connect(ctx.destination);
+  musicGain.gain.setValueAtTime(0, ctx.currentTime); musicGain.gain.linearRampToValueAtTime(musicVol * 0.6, ctx.currentTime + 4);   // fade in gently
+  musicSrc = ctx.createBufferSource(); musicSrc.buffer = musicBuf; musicSrc.loop = true; musicSrc.connect(musicGain); musicSrc.start();
+}
+function syncMusic() {
+  try { localStorage.setItem('brimful-music', JSON.stringify({ on: musicOn, vol: musicVol })); } catch { /* unavailable */ }
+  if (musicOn && $('gSound').checked && !document.hidden) startMusic(); else stopMusic();
+}
+$('gMusic').onchange = (e) => { musicOn = e.target.checked; syncMusic(); };
+$('gMusicVol').oninput = (e) => { musicVol = e.target.value / 100; music.volume = musicVol * 0.6; if (musicGain) musicGain.gain.setTargetAtTime(musicVol * 0.6, sound.ctx.currentTime, 0.1); try { localStorage.setItem('brimful-music', JSON.stringify({ on: musicOn, vol: musicVol })); } catch { /* unavailable */ } };
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopMusic(); else if (musicOn && $('gSound').checked && sound.ctx) syncMusic(); });   // resume after the first Start only
+$('bStart').onclick = () => { showHelp(false); sound.init(); syncMusic(); };
 $('help').onclick = (e) => { if (e.target === $('help')) showHelp(false); };
 $('bRelease').onclick = () => release();
 $('bView').onclick = () => setFP(!state.fp);
@@ -495,7 +529,7 @@ $('gRes').oninput = custom((t) => { gfx.res = t.value / 100; });
 $('gShadow').onchange = custom((t) => { gfx.shadows = +t.value; });
 $('gGrass').oninput = custom((t) => { gfx.grass = +t.value; });
 for (const [id, k] of [['gBloom', 'bloom'], ['gRays', 'rays'], ['gTilt', 'tilt'], ['gDetail', 'detail'], ['gAA', 'aa'], ['gMotes', 'motes'], ['gClouds', 'clouds']]) $(id).onchange = custom((t) => { gfx[k] = t.checked; });
-$('gSound').onchange = (e) => { sound.init(); sound.setMuted(!e.target.checked); };
+$('gSound').onchange = (e) => { sound.init(); sound.setMuted(!e.target.checked); syncMusic(); };
 function setSeasons(v) { state.seasons = !!v; $('gSeasons').checked = state.seasons; }
 $('gSeasons').onchange = (e) => setSeasons(e.target.checked);
 // natural disasters can be switched off for a calm world (a per-browser preference; powers still work by hand)
@@ -1799,7 +1833,8 @@ function updateSky() {
     let dryN = 0; for (let k = 0; k < 32; k++) { const b = BIO[world.biome[ri(W * D)]]; if (b.sandy && !b.snowy) dryN++; }
     state.dry = (state.dry ?? 0) * 0.97 + dryN / 32 * 0.03;
     U.uAurora.value = Math.min(1, state.cold * 2.2 + U.uWinter.value * 0.5) * (1 - overcast * 0.6); }
-  U.uMoonPhase.value = ((state.day - 1 + state.tod) % 8) / 8;   // a full cycle every eight days
+  U.uMoonPhase.value = ((state.day - 1 + state.tod) % 8) / 8;
+  { const se = Math.floor(state.year * 4); world.bloom = !state.seasons ? 1 : se === 0 ? 3 : se === 3 ? 0.4 : 1; }   // a full cycle every eight days
   U.uNight.value = night; U.uCaustic.value = (0.25 + 0.75 * day) * (1 - overcast * 0.7);
   U.uCloud.value = day * (0.55 + overcast * 0.45); U.uRain.value += ((world.raining ? 1 : 0) - U.uRain.value) * 0.03;
   U.uSky.value.copy(cTop).lerp(cBot, 0.5).multiplyScalar(0.25 + 0.75 * day);
@@ -2058,6 +2093,14 @@ function frame(now) {
         if (lit) { v.light = true; chronicle(`${v.name} lit a lighthouse`); } else if (v.lightTries >= 4) v.light = true;   // an inland town stops looking
       }
       if (i === 0) { snowmanTick(); pumpkinTick(); }
+      if (v.tier >= 1 && !v.pier && rnd() < 0.1) { // a village by the water builds a pier to fish from
+        v.pierTries = (v.pierTries || 0) + 1;
+        for (let k = 0; k < 60 && !v.pier; k++) {
+          const a = rnd() * 6.283, r = 3 + rnd() * 12, x = Math.round(v.x + Math.cos(a) * r), z = Math.round(v.z + Math.sin(a) * r);
+          for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!v.pier && world.depthAt(x + dx * 2 + 0.5, z + dz * 2 + 0.5) > 1 && world.pier(x, z, dx, dz, 5 + ri(3)) >= 3) { v.pier = true; chronicle(`${v.name} built a pier`); }
+        }
+        if (!v.pier && v.pierTries >= 4) v.pier = 'none';   // an inland village stops looking
+      }
       if (v.tier >= 1 && !v.road) { // a growing village lays a road to its nearest neighbour
         v.road = true; let best = null, bd = Math.max(W, D) * 0.9;
         critters.villages.forEach((o, j) => { const d = Math.hypot(o.x - v.x, o.z - v.z); if (j !== i && d < bd && !(o.roadTo === i)) { bd = d; best = j; } });
@@ -2086,4 +2129,4 @@ loadModels().then(() => {   // the Blender-made creature models unpack first, th
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, setLevel, strike, meteor, quake, types: WORLD_TYPES.map((t) => t[0]), buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, get frames() { return frames; } };
+window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, setLevel, strike, meteor, quake, types: WORLD_TYPES.map((t) => t[0]), music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, get frames() { return frames; } };

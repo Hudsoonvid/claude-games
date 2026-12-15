@@ -263,13 +263,14 @@ export function buildChunk(world, cx, cz) {
         case TUFT: {
           grass(x, y, z, i ^ 0x5a5a, Math.max(4, grassDensity), true);
           const a = aux[i];
-          if (a % 3 === 0) { // flowers on stems
+          const bm = BIOMES[biome[x + z * W]], showy = bm.flowers && bm.tufts >= 3;   // flower-field biomes bloom on most tufts, with bigger heads
+          if (a % 3 === 0 || (showy && a % 3 === 1)) { // flowers on stems
             hs = (i * 9176 + a) | 0 || 1;
-            const bf = BIOMES[biome[x + z * W]].flowers, fl = bf ? bf[(a >> 2) % bf.length] : FLOWERS[(a >> 2) % 5], nf = 1 + (a & 1) + (bf ? 1 : 0);
+            const bf = bm.flowers, fl = bf ? bf[(a >> 2) % bf.length] : FLOWERS[(a >> 2) % 5], nf = 1 + (a & 1) + (bf ? 1 : 0);
             for (let k = 0; k < nf; k++) {
               const fx = x + 0.25 + hr() * 0.5, fz = z + 0.25 + hr() * 0.5, fh = 0.6 + hr() * 0.4;
               blade(fx, y, fz, fh, 0.03, hr() * 6.283, 0, C_G1[0] * 0.6, C_G1[1] * 0.6, C_G1[2] * 0.6, C_G2[0], C_G2[1], C_G2[2], 0.5);
-              head(fx, y + fh, fz, 0.11, fl);
+              head(fx, y + fh, fz, showy ? 0.15 : 0.11, fl);
             }
           }
           break;

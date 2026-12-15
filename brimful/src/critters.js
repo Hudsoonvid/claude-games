@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import animalsGlb from './animals.glb?inline';
 import animalsLowGlb from './animals_low.glb?inline';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { W, H, D, AIR, LAVA, STEAM, TUFT, WEED, FIRE, WOOD, LEAF, SEED, TURF, SOIL, THATCH, PLANK, CROP, DAM, OPAQUE, rnd, ri } from './world.js';
+import { ICE, W, H, D, AIR, LAVA, STEAM, TUFT, WEED, FIRE, WOOD, LEAF, SEED, TURF, SOIL, THATCH, PLANK, CROP, DAM, OPAQUE, rnd, ri } from './world.js';
 const DXS = [1, -1, 0, 0], DZS = [0, 0, 1, -1];
 
 export const KINDS = {
@@ -299,6 +299,7 @@ export function describe(c, world, night) {
   if (k === 'fox') return c.eatCd <= 0 ? 'Hunting' : 'Prowling, well fed';
   if (k === 'heron') return c.eatCd <= 0 ? 'Stalking fish' : 'Wading';
   if (k === 'villager' && c.trip != null && c.vid !== undefined) return 'Off to trade';
+  if (c.onIce) return c.kind === 'villager' ? 'Skating on the ice' : 'Sliding about on the ice';
   if (k === 'bee') return 'Visiting flowers';
   if (k === 'butterfly' || k === 'glimmer' || k === 'songbird' || k === 'owl') return 'On the wing';
   if (wet) return k === 'duck' || k === 'turtle' ? (c.food < 4 ? 'Dabbling for weed' : 'Paddling') : 'Swimming';
@@ -591,6 +592,13 @@ export class Critters {
     }
     const moving = !hops || !c.ground || inWater;
     c.vx = moving ? dx * sp : 0; c.vz = moving ? dz * sp : 0;
+    // on ice everything slides: speed builds and fades slowly, so villagers skate and animals skid
+    c.onIce = c.ground && !inWater && w.get(cx, Math.floor(c.y - 0.5), cz) === ICE;
+    if (c.onIce) {
+      const k = Math.min(1, dt * 1.2); c.svx = (c.svx || 0) + (c.vx * 1.6 - (c.svx || 0)) * k; c.svz = (c.svz || 0) + (c.vz * 1.6 - (c.svz || 0)) * k;
+      c.vx = c.svx; c.vz = c.svz;
+      if (Math.hypot(c.vx, c.vz) > 1 && rnd() < dt * 3) this.fx.emit(c.x, c.y + 0.05, c.z, (rnd() - 0.5) * 0.6, 0.4, (rnd() - 0.5) * 0.6, 0xe8f6ff, 0.5, 0.5);
+    } else { c.svx = c.vx; c.svz = c.vz; }
     const ox = c.x, oz = c.z;
     // horizontal with one-block step-up
     for (let axis = 0; axis < 2; axis++) {
