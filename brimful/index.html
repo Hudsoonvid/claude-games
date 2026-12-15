@@ -38,6 +38,7 @@
   #ctl button { padding:7px 11px; border-radius:11px; font-weight:600; font-size:13px; white-space:nowrap; }
   #ctl button:hover { background:var(--hover); }
   #ctl button.on { background:var(--clay); color:#fff; }
+  @media (max-width: 560px) { #ctl { flex-wrap:nowrap; overflow-x:auto; max-width:calc(100vw - 150px); scrollbar-width:none; justify-content:flex-start; } #ctl::-webkit-scrollbar { display:none; } #ctl button { padding:7px 9px; } }   /* phones: one row that scrolls sideways */
   #ctl button:disabled { opacity:.35; cursor:default; background:none; }
 
   .sheet { position:fixed; top:64px; right:10px; padding:14px; display:none; width:min(340px, calc(100vw - 20px)); max-height:calc(100vh - 170px); overflow:auto; z-index:5; }
@@ -75,6 +76,7 @@
   #slots { display:grid; gap:6px; margin-top:8px; }
   .slot { display:flex; align-items:center; gap:6px; padding:7px 8px 7px 10px; border-radius:10px; background:rgba(255,255,255,.5); }
   .slot div { flex:1; min-width:0; }
+  .slot .thumb { width:56px; height:35px; border-radius:6px; object-fit:cover; flex:none; }
   .slot b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .slot small { opacity:.65; }
   #fps { font-variant-numeric:tabular-nums; opacity:.7; font-size:12px; margin:8px 2px 0; }
@@ -184,6 +186,7 @@
   <div class="row"><label for="gAnimals">Animals</label><select id="gAnimals"><option value="low">Low poly</option><option value="detailed">Detailed</option></select></div>
   <div class="row"><label for="gContainer">Container</label><select id="gContainer"><option value="planter">Clay planter</option><option value="glass">Glass tank</option><option value="crate">Wooden crate</option><option value="none">None</option></select></div>
   <div class="row"><label for="gSeasons">Seasons and passing weather</label><input type="checkbox" id="gSeasons" checked></div>
+  <div class="row"><label for="gSaver">Battery saver (30 fps)</label><input type="checkbox" id="gSaver"></div>
   <div class="row"><label for="gDisasters">Natural disasters (eruptions, dust storms, lightning)</label><input type="checkbox" id="gDisasters" checked></div>
   <div class="row"><label for="gCine">Drift into a slow orbit after two idle minutes (C starts it any time)</label><input type="checkbox" id="gCine" checked></div>
   <h4>Sound</h4>

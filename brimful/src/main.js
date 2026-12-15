@@ -8,7 +8,7 @@ import { generate, WORLD_TYPES } from './gen.js';
 import { BIO } from './biomes.js';
 import themeMp3 from './music/theme.mp3?inline';
 import { buildChunk, MATERIAL_COLORS, WATER_COLOR, BIOMES, setGrassDensity, setEdgeSolid } from './mesher.js';
-import { setAnimalStyle, Critters, KINDS, KIND_IDS, setNightGlow, loadModels, setCritterShadows, describe, townName } from './critters.js';
+import { setAnimalStyle, hasDetailed, Critters, KINDS, KIND_IDS, setNightGlow, loadModels, setCritterShadows, describe, townName } from './critters.js';
 import { Fx } from './fx.js';
 import { Sound } from './audio.js';
 import { U, patchSolid, patchGlow, patchFlora, makeWater, makeSky, makeMotes, makeMist, makePost } from './gfx.js';
@@ -448,6 +448,7 @@ const showHelp = (v) => $('help').classList.toggle('open', v);
 $('bHelp').onclick = () => showHelp(true);
 // ---- music: a calm theme made with ElevenLabs, looped quietly under the soundscape; starts on the first click
 // played through Web Audio so the loop is seamless; a plain <audio> element is the fallback
+if (themeMp3.length < 20) $('gMusic').closest('.row').style.display = 'none';   // lite build: no music
 const music = new Audio(themeMp3); music.loop = true; music.preload = 'auto';
 let musicOn = true, musicVol = 0.35, musicBuf = null, musicSrc = null, musicGain = null, musicLoading = false;
 try { const m = JSON.parse(localStorage.getItem('brimful-music') || 'null'); if (m) { musicOn = !!m.on; musicVol = +m.vol || 0; } } catch { /* unavailable */ }
@@ -493,8 +494,12 @@ const LEVELS = [
 ];
 const LEVEL_NAMES = ['Low', 'Medium', 'High', 'Ultra'];
 const touchy = matchMedia('(pointer: coarse)').matches;
-const gfx = { mode: 'auto', level: touchy ? 1 : 2, ceil: 4, container: 'planter', ...LEVELS[touchy ? 1 : 2] };
-{ const s = ls.get(GFX_KEY); if (s && typeof s === 'object') Object.assign(gfx, s); if (gfx.mode === 'auto') { gfx.ceil = 4; Object.assign(gfx, LEVELS[gfx.level]); } }
+// tablets and phones (an iPad reports itself as a Mac, but one with a touch screen) start light and stay light;
+// MacBooks and PCs keep full quality
+const TABLET = /iPad|iPhone|iPod|Android/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1) || (touchy && innerWidth < 1400);
+const CEIL = TABLET ? 2 : 4;   // auto quality never climbs above Medium on a tablet
+const gfx = { mode: 'auto', level: TABLET ? 0 : 2, ceil: CEIL, container: 'planter', ...LEVELS[TABLET ? 0 : 2] };
+{ const s = ls.get(GFX_KEY); if (s && typeof s === 'object') Object.assign(gfx, s); if (gfx.mode === 'auto') { gfx.ceil = CEIL; gfx.level = Math.min(gfx.level, CEIL - 1); Object.assign(gfx, LEVELS[gfx.level]); } }
 let appliedShadow = -1, appliedAA = null, appliedGrass = -1, usePost = true;
 function applyGfx(save = true) {
   renderer.setPixelRatio(Math.max(0.4, DPR * gfx.res));
@@ -523,7 +528,7 @@ function applyGfx(save = true) {
 }
 function setLevel(l, mode) { gfx.level = Math.max(0, Math.min(3, l)); gfx.mode = mode; Object.assign(gfx, LEVELS[gfx.level]); applyGfx(); }
 $('gRes').min = 30; $('gRes').max = 100;
-$('gQ').onchange = (e) => { const v = e.target.value; if (v === 'auto') { gfx.ceil = 4; setLevel(gfx.level, 'auto'); perf.reset(); } else if (v === 'custom') { gfx.mode = 'custom'; applyGfx(); } else setLevel(+v, 'fixed'); };
+$('gQ').onchange = (e) => { const v = e.target.value; if (v === 'auto') { gfx.ceil = CEIL; setLevel(Math.min(gfx.level, CEIL - 1), 'auto'); perf.reset(); } else if (v === 'custom') { gfx.mode = 'custom'; applyGfx(); } else setLevel(+v, 'fixed'); };
 const custom = (fn) => (e) => { fn(e.target); gfx.mode = 'custom'; applyGfx(); };
 $('gRes').oninput = custom((t) => { gfx.res = t.value / 100; });
 $('gShadow').onchange = custom((t) => { gfx.shadows = +t.value; });
@@ -587,7 +592,7 @@ const perf = {
 // ---------------------------------------------------------------- world setup, saving
 function populate(villages) {
   if (state.preset === 'bare') return;
-  const area = (W * D) / 4096, n = (k) => Math.max(1, Math.round(k * area));
+  const area = (W * D) / 4096 * (TABLET ? 0.6 : 1), n = (k) => Math.max(1, Math.round(k * area));   // tablets get fewer creatures to animate
   const left = { minnow: n(8), koi: n(2), duck: n(2), turtle: n(1), heron: n(1), frog: n(3), crab: n(3), mossback: n(4), rabbit: n(4), deer: n(2), fox: n(1), beaver: n(1), bear: area >= 1.5 ? n(0.5) : 0, wolf: area >= 1.5 ? n(1.5) : 0, bee: n(4), butterfly: n(5), songbird: n(3), owl: n(1), glimmer: n(6) };
   let tries = 6000 * area;
   while (tries-- > 0 && Object.values(left).some((v) => v > 0)) {
@@ -678,6 +683,7 @@ function renderSlots() {
     const info = document.createElement('div'); const b = document.createElement('b'); b.textContent = s.name;
     const sm = document.createElement('small'); sm.textContent = `${s.type} · ${s.w}×${s.d} · ${new Date(s.ts).toLocaleDateString()}`;
     info.append(b, sm);
+    if (s.thumb) { const im = document.createElement('img'); im.src = s.thumb; im.alt = ''; im.className = 'thumb'; row.append(im); }
     const load = document.createElement('button'); load.className = 'ghost'; load.textContent = 'Load';
     load.onclick = () => { if (restore(ls.get('brimful-w-' + s.id))) { toast('Loaded ' + s.name); autosave(); } else toast('That save could not be read'); };
     const del = document.createElement('button'); del.className = 'ghost'; del.textContent = 'Delete';
@@ -692,7 +698,7 @@ $('bSave').onclick = () => {
   let slot = idx.find((s) => s.name === name);
   if (!slot) { slot = { id: Date.now().toString(36) + ri(1e4).toString(36), name }; idx.unshift(slot); }
   Object.assign(slot, { type: WORLD_TYPES.find((t) => t[0] === state.preset)?.[1] || state.preset, w: W, d: D, ts: Date.now() });
-  if (ls.set('brimful-w-' + slot.id, snapshot()) && ls.set(INDEX_KEY, idx)) { toast('Saved ' + name); syncName(); autosave(); }
+  if (ls.set('brimful-w-' + slot.id, snapshot()) && ls.set(INDEX_KEY, idx)) { toast('Saved ' + name); syncName(); autosave(); thumbDue = (img) => { if (!img) return; const list = ls.get(INDEX_KEY) || [], it = list.find((q) => q.id === slot.id); if (it) { it.thumb = img; ls.set(INDEX_KEY, list); renderSlots(); } }; }
   else toast('Out of browser storage. Delete an old world first.');
   renderSlots();
 };
@@ -738,6 +744,7 @@ function sizeNote() {
   for (const b of $('sizeChips').children) b.classList.toggle('on', +b.dataset.w === w && +b.dataset.d === d);
   const snapped = w !== +$('wW').value || d !== +$('wD').value ? ` Will be ${w} × ${d}: sizes go in steps of 16, from 16 to 256.` : '';
   $('sizeNote').textContent = (a <= 4096 ? 'Runs well everywhere.' : a <= 9216 ? 'Roomy.' : a <= 25600 ? 'Large: wants a decent computer.' : a <= 40000 ? 'Huge: may run slowly.' : 'Giant: expect it to be slow, and saving may not fit.') + snapped;
+  if (TABLET && a > 4096) $('sizeNote').textContent = 'Big for a tablet: may run slowly. Medium 64×64 or smaller is smoothest here.';
 }
 sizeNote();
 $('bCreate').onclick = () => {
@@ -905,6 +912,28 @@ function snowmanTick() {
 }
 // ---- lanterns: after dark every villager walks about with a small warm light
 const lanternGeo = new THREE.SphereGeometry(0.07, 8, 6), lanternMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.0, 0.8) }), lanternHandle = new THREE.MeshLambertMaterial({ color: 0x3a2a1a });
+// ---- hats: a villager's trade shows on their head (straw hat, woolly cap, sou'wester, felt cap, feathered hat)
+const HAT = {
+  farmer: () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.03, 12), hatMat(0xe2c46a)), new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.12, 10).translate(0, 0.07, 0), hatMat(0xd8b858))); return g; },
+  woodcutter: () => new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.2, 1), hatMat(0xc0392b)),
+  fisher: () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), hatMat(0xe8c020)), new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.02, 12).translate(0, 0.0, -0.03), hatMat(0xe8c020))); return g; },
+  builder: () => new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.1, 10).translate(0, 0.04, 0), hatMat(0x6a4a2e)),
+  trader: () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.13, 10).translate(0, 0.06, 0), hatMat(0x2e7a4a))); const f = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.26, 4).translate(0, 0.13, 0), hatMat(0xf0e0b0)); f.position.set(0.1, 0.06, 0); f.rotation.z = -0.6; g.add(f); return g; },
+};
+const hatMats = {}; function hatMat(c) { return (hatMats[c] ||= new THREE.MeshLambertMaterial({ color: c, flatShading: true })); }
+let headY = 0, hatTick = 0;
+function wearHats() {
+  for (const c of critters.list) {
+    if (c.kind !== 'villager' || c.dead) continue;
+    const craft = critters.craftOf(c) || '';
+    if (c.hatOf === craft && c.hatMesh?.parent === c.mesh) continue;
+    if (c.hatMesh) c.mesh.remove(c.hatMesh);
+    c.hatOf = craft; c.hatMesh = null;
+    if (!craft || !HAT[craft]) continue;
+    if (!headY) { const box = new THREE.Box3().setFromObject(c.mesh); headY = (box.max.y - c.mesh.position.y) / (c.mesh.scale.y || 1); }   // the top of a villager's head, measured once
+    const h = HAT[craft](); h.position.y = headY - 0.06; h.traverse((o) => { o.castShadow = true; }); c.mesh.add(h); c.hatMesh = h;
+  }
+}
 function lanterns() {
   const on = night > 0.55;
   for (const c of critters.list) {
@@ -1645,14 +1674,17 @@ function villageCard(i) {
   const pop = critters.population(i), built = [v.hall && 'a town hall', v.mill && 'a windmill', lights.some((l) => Math.hypot(l.at[0] - v.x, l.at[2] - v.z) < 22) && 'a lighthouse'].filter(Boolean);
   const links = critters.villages.map((o, j) => (j !== i && (v.roadTo === j || o.roadTo === i) ? o.name : null)).filter(Boolean);
   $('cardName').textContent = v.ruin ? `${v.name}, abandoned` : `${v.name}, a ${TIERS[v.tier ?? 0]}`;
-  $('cardWhat').textContent = `${pop} ${pop === 1 ? 'person' : 'people'}` + (built.length ? ` · has ${built.join(', ')}` : '') + (links.length ? ` · road to ${links.join(' and ')}` : '');
+  const crafts = {}; for (const c of critters.list) if (c.kind === 'villager' && !c.dead && c.vid === i) { const k = critters.craftOf(c); if (k) crafts[k] = (crafts[k] || 0) + 1; }
+  const craftText = Object.entries(crafts).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${k}${n > 1 ? 's' : ''}`).join(', ');
+  $('cardWhat').textContent = `${pop} ${pop === 1 ? 'person' : 'people'}` + (craftText ? ` (${craftText})` : '') + (built.length ? ` · has ${built.join(', ')}` : '') + (links.length ? ` · road to ${links.join(' and ')}` : '');
 }
 function syncCard() {
   if (!selected && selectedVillage >= 0) { villageCard(selectedVillage); return; }
   if (!selected || selected.dead) { inspect(null); return; }
   const k = selected.kind, an = /^[aeiou]/.test(k) ? 'An ' : 'A ';
   const vil = selected.kind === 'villager' && critters.villages[selected.vid];
-  $('cardName').textContent = selected.name ? `${selected.name} of ${vil ? vil.name : 'nowhere yet'}` : an + k;
+  const craft = selected.kind === 'villager' && critters.craftOf(selected);
+  $('cardName').textContent = selected.name ? `${selected.name} of ${vil ? vil.name : 'nowhere yet'}${craft ? ', ' + craft : ''}` : an + k;
   $('cardWhat').textContent = describe(selected, world, night);
 }
 $('cardRide').onclick = () => { if (selected && !selected.dead) { const c = selected; inspect(null); possess(c); } };
@@ -1702,7 +1734,16 @@ function pan(dx, dy) {
 }
 
 // ---- photo: hide the interface for one frame and save the canvas as a picture
-let photoDue = false;
+let photoDue = false, thumbDue = null;
+// a small picture of the world for the save list, taken right after a frame is drawn
+function makeThumb() {
+  try {
+    const src = renderer.domElement, c = document.createElement('canvas'); c.width = 160; c.height = 100;
+    const sw = src.width, sh = src.height, k = Math.min(sw / 160, sh / 100), cw = 160 * k * 0.8, ch = 100 * k * 0.8;   // a centred crop
+    c.getContext('2d').drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, 160, 100);
+    return c.toDataURL('image/jpeg', 0.72);
+  } catch { return null; }
+}
 // inside claude.ai the viewer saves through the artifact's downloads capability; elsewhere a plain download link works
 const downloadsNs = window.claude?.use ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
 function takePhoto() {
@@ -1837,6 +1878,7 @@ function updateSky() {
   { const se = Math.floor(state.year * 4); world.bloom = !state.seasons ? 1 : se === 0 ? 3 : se === 3 ? 0.4 : 1; }   // a full cycle every eight days
   U.uNight.value = night; U.uCaustic.value = (0.25 + 0.75 * day) * (1 - overcast * 0.7);
   U.uCloud.value = day * (0.55 + overcast * 0.45); U.uRain.value += ((world.raining ? 1 : 0) - U.uRain.value) * 0.03;
+  U.uWet.value = world.raining ? Math.min(1, U.uWet.value + 0.004) : Math.max(0, U.uWet.value - 0.0006);   // puddles fill over a few seconds and take about half a minute to dry
   U.uSky.value.copy(cTop).lerp(cBot, 0.5).multiplyScalar(0.25 + 0.75 * day);
   U.uSunDir.value.copy(sun.position).normalize();
   U.uSunCol.value.copy(sun.color).multiplyScalar(Math.min(1.2, sun.intensity / 2.4));
@@ -1884,8 +1926,13 @@ addEventListener('resize', resize);
 const sunDir = new THREE.Vector3(), fwd = new THREE.Vector3(), sunNdc = new THREE.Vector3();
 let last = performance.now(), acc = 0, toolAcc = 0, saveT = 0, statT = 0, frames = 0;
 const TICK = 1 / 30;
+// battery saver: draw at most about 30 frames a second (every other frame on a 60 Hz screen)
+let saver = TABLET; try { const v = localStorage.getItem('brimful-saver'); if (v !== null) saver = v === '1'; } catch { /* unavailable */ }   // on by default on tablets
+$('gSaver').checked = saver;
+$('gSaver').onchange = (e) => { saver = e.target.checked; try { localStorage.setItem('brimful-saver', saver ? '1' : '0'); } catch { /* unavailable */ } };
 function frame(now) {
   requestAnimationFrame(frame);
+  if (saver && now - last < 30) return;   // skip this frame; the next drawn one takes the whole step
   const raw = now - last, dt = Math.min(0.05, raw / 1000); last = now; frames++;
   perf.frame(raw);
 
@@ -1896,7 +1943,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); if (!state.paused) { balloonTick(dt); whaleTick(dt * state.speed); }
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) wearHats(); if (!state.paused) { balloonTick(dt); whaleTick(dt * state.speed); }
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
@@ -2056,6 +2103,7 @@ function frame(now) {
     post.composer.render();
   } else renderer.render(scene, camera);
   if (photoDue) takePhoto();
+  if (thumbDue) { const done = thumbDue; thumbDue = null; done(makeThumb()); }
 
   statT += dt;
   if (statT > 0.5) {
@@ -2120,8 +2168,9 @@ addEventListener('pagehide', autosave);
 setTab('earth'); setTool('sand'); setSize(2); setTimeMode('auto');
 applyGfx(false);
 setAnimalStyle(gfx.animals || 'low');
-loadModels().then(() => {   // the Blender-made creature models unpack first, then the world starts
-  if (!restore(ls.get(AUTO_KEY))) { newWorld('valley', W, D); showHelp(true); }
+loadModels().then(() => {
+  if (!hasDetailed()) $('gAnimals').closest('.row').style.display = 'none';   // lite build: no detailed set to switch to   // the Blender-made creature models unpack first, then the world starts
+  if (!restore(ls.get(AUTO_KEY))) { newWorld('valley', TABLET ? 48 : W, TABLET ? 48 : D); showHelp(true); }   // a smaller first world on tablets
   resize();
   remesh(999);
   updateSky();
@@ -2129,4 +2178,4 @@ loadModels().then(() => {   // the Blender-made creature models unpack first, th
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, setLevel, strike, meteor, quake, types: WORLD_TYPES.map((t) => t[0]), music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, get frames() { return frames; } };
+window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, get frames() { return frames; } };

@@ -24,7 +24,7 @@ export const U = {
   uDetail: { value: 1 },
   uCloud: { value: 0 },                      // strength of drifting cloud shadows
   uAutumn: { value: 0 }, uWinter: { value: 0 }, uAurora: { value: 0 }, uRainbow: { value: 0 }, uMoonPhase: { value: 0.5 },
-  uRain: { value: 0 },
+  uRain: { value: 0 }, uWet: { value: 0 },
 };
 
 const NOISE = /* glsl */ `
@@ -46,7 +46,7 @@ const NOISE = /* glsl */ `
   }
 `;
 const DECL = /* glsl */ `
-  uniform float uTime, uNight, uCaustic, uUnder, uDetail, uCloud, uRain, uAutumn, uWinter; uniform vec3 uSky; uniform sampler2D uWater; uniform vec2 uWorld;
+  uniform float uTime, uNight, uCaustic, uUnder, uDetail, uCloud, uRain, uWet, uAutumn, uWinter; uniform vec3 uSky; uniform sampler2D uWater; uniform vec2 uWorld;
   varying vec3 vWPos; varying vec3 vWNrm;
 `;
 const VERT_OUT = /* glsl */ `
@@ -117,6 +117,10 @@ export function patchSolid(mat) {
         diffuseColor.rgb *= mix(vec3(1.0), absorb * vec3(0.8, 0.95, 1.0), uw);
         diffuseColor.rgb *= 1.0 - 0.28 * smoothstep(0.45, 0.0, -below) * hasWater * (1.0 - uw); // damp shoreline
         diffuseColor.rgb *= 1.0 - uRain * 0.16 * (1.0 - uw);   // rain darkens the ground
+        if (uWet > 0.02 && vWNrm.y > 0.9 && diffuseColor.r < diffuseColor.g * 1.25) {   // not on thatch, planks or bare soil   // puddles gather in patches on flat ground, mirror the sky, and dry up slowly afterwards
+          float pud = smoothstep(0.6, 0.68, fbm(vWPos.xz * 0.33 + 3.1)) * smoothstep(0.0, 1.0, uWet) * (1.0 - uw);
+          diffuseColor.rgb = mix(diffuseColor.rgb, uSky * 0.85 + vec3(0.03, 0.04, 0.06), pud * 0.6);
+        }
         ${CLOUDS}
       `,
       emissivemap_fragment: /* glsl */ `

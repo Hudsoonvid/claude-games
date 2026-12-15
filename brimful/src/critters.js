@@ -90,7 +90,9 @@ const eyes = (g, x, y, z, s = 0.08) => g.add(part(G.body, M.eye, s, s, s, x, y, 
 const SETS = { detailed: {}, low: {} };
 let MODELS = SETS.low;
 export let animalStyle = 'low';
-export function setAnimalStyle(s) { animalStyle = s === 'detailed' ? 'detailed' : 'low'; MODELS = SETS[animalStyle]; }
+let modelsLoaded = false;
+export const hasDetailed = () => Object.keys(SETS.detailed).length > 0;   // the lite build ships only the low-poly set
+export function setAnimalStyle(s) { animalStyle = s === 'detailed' && (hasDetailed() || !modelsLoaded) ? 'detailed' : 'low'; MODELS = SETS[animalStyle]; }
 function parseGlb(data, into) {
   return new Promise((ok) => {
     try {
@@ -101,7 +103,7 @@ function parseGlb(data, into) {
   });
 }
 export function loadModels() {
-  return Promise.all([parseGlb(animalsGlb, SETS.detailed), parseGlb(animalsLowGlb, SETS.low)]).then((r) => { MODELS = SETS[animalStyle]; return r[0] || r[1]; });
+  return Promise.all([parseGlb(animalsGlb, SETS.detailed), parseGlb(animalsLowGlb, SETS.low)]).then((r) => { modelsLoaded = true; if (!hasDetailed()) animalStyle = 'low'; MODELS = SETS[animalStyle]; return r[0] || r[1]; });
 }
 // Fold a model's static pieces together so a creature costs a few draw calls instead of a dozen:
 // one mesh per tint slot, one vertex-coloured mesh for everything of fixed colour; hinged parts stay separate.
@@ -337,6 +339,9 @@ export class Critters {
       this.scene.remove(old); this.scene.add(m); c.mesh = m; c.lantern = null;
     }
   }
+  // villagers become known for what they do most
+  skill(c, k, n = 1) { (c.skills ||= {})[k] = +((c.skills[k] || 0) + n).toFixed(2); }
+  craftOf(c) { let best = null, n = 2; for (const [k, v] of Object.entries(c.skills || {})) if (v > n) { n = v; best = k; } return best; }
   population(i) { let n = 0; for (const c of this.list) if (c.kind === 'villager' && !c.dead && c.vid === i) n++; return n; }
 
   spawn(kind, x, y, z, quiet) {
@@ -362,14 +367,14 @@ export class Critters {
 
   clear() { for (const c of this.list) this.scene.remove(c.mesh); this.list = []; this.villages = []; for (const k of KIND_IDS) this.counts[k] = 0; this.possessed = null; }
 
-  serialize() { return this.list.filter((c) => !c.dead).map((c) => [c.kind, +c.x.toFixed(1), +c.y.toFixed(1), +c.z.toFixed(1), c.food, +c.hx.toFixed(0), +c.hz.toFixed(0), c.meal || 0, c.name, c.vid ?? -1]); }
+  serialize() { return this.list.filter((c) => !c.dead).map((c) => [c.kind, +c.x.toFixed(1), +c.y.toFixed(1), +c.z.toFixed(1), c.food, +c.hx.toFixed(0), +c.hz.toFixed(0), c.meal || 0, c.name, c.vid ?? -1, c.skills || 0]); }
   deserialize(arr) {
     this.clear();
     const OLD = ['minnow', 'duck', 'frog', 'mossback', 'rabbit', 'villager', 'butterfly', 'songbird', 'glimmer'];
     for (const a of arr || []) {
       const k = typeof a[0] === 'number' ? OLD[a[0]] : a[0]; if (!KINDS[k]) continue;
       const c = this.spawn(k, a[1], a[2], a[3], true);
-      if (c) { c.food = a[4] || 0; if (a.length > 5) { c.hx = a[5]; c.hz = a[6]; c.meal = a[7] || 0; if (a[8]) c.name = a[8]; if (a[9] >= 0) c.vid = a[9]; } }
+      if (c) { c.food = a[4] || 0; if (a.length > 5) { c.hx = a[5]; c.hz = a[6]; c.meal = a[7] || 0; if (a[8]) c.name = a[8]; if (a[9] >= 0) c.vid = a[9]; if (a[10]) c.skills = a[10]; } }
     }
   }
 
@@ -640,7 +645,7 @@ export class Critters {
       // gnaw a trunk at its foot: the beaver takes the whole tree for its dam
       if (c.eatCd <= 0 && !inWater) for (let k = 0; k < 12; k++) {
         const x = cx + ri(5) - 2, z = cz + ri(5) - 2, y0 = cy - 1 + ri(3);
-        if (w.get(x, y0, z) === WOOD && w.get(x, y0 - 1, z) !== WOOD) { for (let y = y0; y < y0 + 12 && w.get(x, y, z) === WOOD; y++) w.set(x, y, z, AIR); c.food += 3; c.eatCd = 20; this.fx.burst(x + 0.5, cy + 0.5, z + 0.5, 8, 0x8a5a34, 2); this.onEvent('chop', c); break; }
+        if (w.get(x, y0, z) === WOOD && w.get(x, y0 - 1, z) !== WOOD) { for (let y = y0; y < y0 + 12 && w.get(x, y, z) === WOOD; y++) w.set(x, y, z, AIR); c.food += 3; c.eatCd = 20; this.fx.burst(x + 0.5, cy + 0.5, z + 0.5, 8, 0x8a5a34, 2); this.skill(c, 'woodcutter', 1.5); this.onEvent('chop', c); break; }
       }
       // carry sticks to where the water is shallow, and build a dam there
       if (c.food >= 1 && inWater && c.eatCd <= 0 && rnd() < dt * 2) {
@@ -693,7 +698,7 @@ export class Critters {
     if (c.trip !== undefined && c.trip !== null) {
       const o = this.villages[c.trip];
       if (!o) c.trip = null;
-      else if (Math.hypot(o.x - c.x, o.z - c.z) < 3) { c.trip = null; c.meal = (c.meal || 0) + 3; c.food = (c.food || 0) + 2; this.fx.burst(c.x, c.y + 1.2, c.z, 8, 0xf2d27a, 1.6); this.onEvent('trade', c, o); }
+      else if (Math.hypot(o.x - c.x, o.z - c.z) < 3) { c.trip = null; this.skill(c, 'trader'); this.skill(c, 'trader'); c.meal = (c.meal || 0) + 3; c.food = (c.food || 0) + 2; this.fx.burst(c.x, c.y + 1.2, c.z, 8, 0xf2d27a, 1.6); this.onEvent('trade', c, o); }
       else { c.walk = true; return Math.atan2(o.x - c.x, o.z - c.z); }
     }
     if (vil && this.night < 0.5 && home < 8 && rnd() < 0.03) {
@@ -736,13 +741,13 @@ export class Critters {
     // fish from the bank
     if ((c.meal || 0) < 2 && c.ground && w.surfAt(c.x + Math.sin(c.yaw) * 1.5, c.z + Math.cos(c.yaw) * 1.5) > 0) {
       for (const o of this.list) if (!o.dead && o.kind === 'minnow' && this.possessed !== o && Math.hypot(o.x - c.x, o.z - c.z) < 4) {
-        this.fx.burst(o.x, w.surfAt(o.x, o.z), o.z, 8, 0xbfe6f7, 2.5); this.remove(o); c.meal = (c.meal || 0) + 1; c.eatCd = 12; this.onEvent('fish', c); return;
+        this.fx.burst(o.x, w.surfAt(o.x, o.z), o.z, 8, 0xbfe6f7, 2.5); this.remove(o); c.meal = (c.meal || 0) + 1; c.eatCd = 12; this.skill(c, 'fisher', 2); this.onEvent('fish', c); return;
       }
     }
     // sow a field in rows near home
     if (c.ground && rnd() < 0.02 && (here === AIR || here === TUFT) && ((cx + cz) & 1) === 0 && Math.hypot(c.hx - c.x, c.hz - c.z) < 9 && Math.hypot(c.hx - c.x, c.hz - c.z) > 2.5) {
       const below = w.get(cx, cy - 1, cz);
-      if (below === TURF || below === SOIL) { w.set(cx, cy - 1, cz, SOIL); w.set(cx, cy, cz, CROP, 0); c.eatCd = 2; return; }
+      if (below === TURF || below === SOIL) { w.set(cx, cy - 1, cz, SOIL); w.set(cx, cy, cz, CROP, 0); c.eatCd = 2; this.skill(c, 'farmer', 0.3); return; }
     }
     if (c.job && Math.hypot(c.job[0] + 0.5 - c.x, c.job[2] + 0.5 - c.z) < 1.7) {
       const [x, y, z] = c.job; c.job = null; c.eatCd = 4;
@@ -758,7 +763,7 @@ export class Critters {
       const nHuts = this.find(c, THATCH, 9, 30) ? 1 : 0, roll = rnd();
       const made = (top === TURF || top === SOIL) && Math.abs(hy - c.y) < 2.5 && (nHuts && roll < 0.2 ? w.well(hx, hy, hz) : nHuts && roll < 0.38 ? w.tower(hx, hy, hz) : w.hut(hx, hy, hz));
       if (made) {
-        c.food = 0; c.hx = hx; c.hz = hz; this.fx.burst(hx + 0.5, hy + 1.5, hz + 0.5, 16, 0xd9b65a, 3); this.onEvent('build', c);
+        c.food = 0; c.hx = hx; c.hz = hz; this.fx.burst(hx + 0.5, hy + 1.5, hz + 0.5, 16, 0xd9b65a, 3); this.skill(c, 'builder', 2.5); this.onEvent('build', c);
       }
       return;
     }
