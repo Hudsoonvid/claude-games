@@ -1372,6 +1372,31 @@ function skateSounds(dt) {   // now and then a skater near the camera swishes ac
   const cx = cam.tx + W / 2, cz = cam.tz + D / 2;
   for (const c of critters.list) if (c.onIce && c.kind === 'villager' && Math.hypot(c.vx || 0, c.vz || 0) > 0.8) { const d = Math.hypot(c.x - cx, c.z - cz); if (d < 18) { sound.swish(0.03 * (1 - d / 18), 2400 + Math.random() * 800, 0.35); return; } }
 }
+// ---- sky lanterns: on clear winter nights a village now and then lets a handful of glowing paper lanterns rise into the dark
+const skyLanternGeo = new THREE.CylinderGeometry(0.16, 0.11, 0.3, 8), skyLanternMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.4, 0.5) });
+let skyCd = 40;
+function skyLanternTick(dt) {
+  if ((skyCd -= dt) > 0) return;
+  skyCd = 50 + Math.random() * 70;
+  const winter = state.seasons && Math.floor(state.year * 4) === 3;
+  if (!winter || night < 0.7 || world.raining || world.snowing || !critters.villages.length) return;
+  const towns = critters.villages.filter((o) => !o.ruin), v = towns[(Math.random() * towns.length) | 0]; if (!v) return;
+  const n = 5 + ((Math.random() * 6) | 0), gy = world.groundY(v.x, v.z);
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(skyLanternGeo, skyLanternMat); grid.add(m); live.add(m);
+    const x0 = v.x + 0.5 + (Math.random() - 0.5) * 5, z0 = v.z + 0.5 + (Math.random() - 0.5) * 5, delay = i * 0.7 + Math.random(), sp = 0.7 + Math.random() * 0.4, ph = Math.random() * 6;
+    let t = -delay; m.visible = false;
+    transients.push((dt2) => {
+      t += dt2; if (t < 0) return false; m.visible = true;
+      const wind = 0.3 + U.uWind.value;
+      m.position.set(x0 + t * wind * 0.5 + Math.sin(t * 0.8 + ph) * 0.4, gy + 1 + t * sp, z0 + t * wind * 0.25 + Math.cos(t * 0.6 + ph) * 0.4);
+      const fade = Math.max(0, 1 - Math.max(0, t - 24) / 6); m.scale.setScalar(2 * fade * (0.9 + Math.sin(t * 7 + ph) * 0.06));   // a gentle flicker, then they dwindle away
+      if (fade > 0) return false;
+      grid.remove(m); live.delete(m); return true;
+    });
+  }
+  if (booted) chronicle(`${v.name} sent lanterns up into the winter night`);
+}
 // ---- geese: in autumn a V of geese crosses the sky now and then, flapping, heading south
 const GEESE = 11, gooseGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.55, 0, 0.1), new THREE.Vector3(0, 0, 0.35), new THREE.Vector3(0.55, 0, 0.1), new THREE.Vector3(0, 0, -0.35), new THREE.Vector3(0, 0, 0.35), new THREE.Vector3(0.55, 0, 0.1)]);
 gooseGeo.setIndex([0, 1, 3, 1, 2, 3]); gooseGeo.computeVertexNormals();
@@ -2358,7 +2383,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); } rainRings(dt);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); } rainRings(dt);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
@@ -2593,4 +2618,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, fallen, get frames() { return frames; } };
