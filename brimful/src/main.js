@@ -2139,6 +2139,7 @@ function useTool(first) {
       each(p.x, p.y, p.z, (x, y, z, m) => { if (!OPAQUE[m]) world.set(x, y, z, tool.mat); });
       if (first) sound.blip(180, 0.08, 'triangle', 0.1); break;
     case 'dig': {
+      if (state.decor?.length) { const before = state.decor.length; state.decor = state.decor.filter((d) => Math.hypot(d[1] - at.x, d[3] - at.z) > R + 0.6); if (state.decor.length !== before) syncDecor(); }   // scooping also clears placed decor
       let n = 0;
       if (hit.c && hit.m > 0) each(hit.c.x, hit.c.y, hit.c.z, (x, y, z, m) => {
         if (m === AIR) return;
