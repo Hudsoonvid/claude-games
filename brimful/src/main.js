@@ -525,6 +525,7 @@ const touchy = matchMedia('(pointer: coarse)').matches;
 // tablets and phones (an iPad reports itself as a Mac, but one with a touch screen) start light and stay light;
 // MacBooks and PCs keep full quality
 const TABLET = /iPad|iPhone|iPod|Android/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1) || (touchy && innerWidth < 1400);
+if (TABLET) KINDS.villager.cap = 40;   // tablets keep a smaller crowd so they stay smooth
 const CEIL = TABLET ? 2 : 4;   // auto quality never climbs above Medium on a tablet
 const gfx = { mode: 'auto', level: TABLET ? 0 : 2, ceil: CEIL, container: 'planter', ...LEVELS[TABLET ? 0 : 2] };
 { const s = ls.get(GFX_KEY); if (s && typeof s === 'object') Object.assign(gfx, s); if (gfx.mode === 'auto') { gfx.ceil = CEIL; gfx.level = Math.min(gfx.level, CEIL - 1); Object.assign(gfx, LEVELS[gfx.level]); } }
