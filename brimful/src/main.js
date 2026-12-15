@@ -1026,8 +1026,20 @@ function umbrellas() {   // in the rain each villager out of the water carries a
     } else if (!want && c.brolly) { c.mesh.remove(c.brolly); c.brolly = null; }
   }
 }
+function scarves() {   // in winter everyone wraps up in a knitted scarf of their own colour
+  const cold = state.seasons && Math.floor(state.year * 4) === 3;
+  for (const c of critters.list) {
+    if (c.kind !== 'villager' || c.dead) continue;
+    if (cold && !c.scarf) {
+      const i = [...(c.name || 'x')].reduce((n, ch) => n + ch.charCodeAt(0) * 3, 1) % brollyCols.length, g = new THREE.Group();
+      const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.045, 6, 10), brollyCols[i]); wrap.rotation.x = Math.PI / 2; g.add(wrap);
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.22, 0.03), brollyCols[i]); tail.position.set(0.06, -0.12, 0.12); tail.rotation.z = 0.2; g.add(tail);
+      g.position.y = (headY || 1.2) - 0.25; c.mesh.add(g); c.scarf = g;
+    } else if (!cold && c.scarf) { c.mesh.remove(c.scarf); c.scarf = null; }
+  }
+}
 function wearHats() {
-  markNamed(); umbrellas();
+  markNamed(); umbrellas(); scarves();
   for (const c of critters.list) {
     if (c.kind !== 'villager' || c.dead) continue;
     const craft = critters.craftOf(c) || '';
