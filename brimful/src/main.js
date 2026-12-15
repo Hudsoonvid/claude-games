@@ -2090,7 +2090,7 @@ function b0(v) { const b = boats.find((o) => o.v === v); return b.mode === 'fish
 function syncCard() {
   if (!selected && selectedVillage >= 0) { villageCard(selectedVillage); return; }
   if (!selected || selected.dead) { inspect(null); return; }
-  const k = selected.kind, an = /^[aeiou]/.test(k) ? 'An ' : 'A ';
+  const k = (selected.young ? 'young ' : '') + selected.kind, an = /^[aeiou]/.test(k) ? 'An ' : 'A ';
   const vil = selected.kind === 'villager' && critters.villages[selected.vid];
   const craft = selected.kind === 'villager' && critters.craftOf(selected);
   $('cardName').textContent = selected.name ? `${selected.name} of ${vil ? vil.name : 'nowhere yet'}${craft ? ', ' + craft : ''}` : an + k;

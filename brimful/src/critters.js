@@ -345,6 +345,7 @@ export class Critters {
   craftOf(c) { let best = null, n = 2; for (const [k, v] of Object.entries(c.skills || {})) if (v > n) { n = v; best = k; } return best; }
   population(i) { let n = 0; for (const c of this.list) if (c.kind === 'villager' && !c.dead && c.vid === i) n++; return n; }
 
+  birth(kind, x, y, z) { const k = this.spawn(kind, x, y, z); if (k) k.young = true; return k; }   // a newborn: starts small and grows up
   spawn(kind, x, y, z, quiet) {
     if (this.counts[kind] >= KINDS[kind].cap) return null;
     const c = {
@@ -401,7 +402,8 @@ export class Critters {
     for (const c of this.list) {
       if (c.dead) continue;
       c.age += dt; c.t += dt; c.eatCd -= dt; c.hopCd -= dt;
-      if (c.size < 1) c.size = Math.min(1, c.size + dt * 0.25);
+      const full = c.young ? Math.min(1, 0.5 + c.age / 180) : 1; if (c.young && full >= 1) c.young = false;
+      if (c.size < full) c.size = Math.min(full, c.size + dt * 0.25);
       const ctl = this.possessed === c ? input : null;
       const cx = Math.floor(c.x), cy = Math.floor(c.y + 0.2), cz = Math.floor(c.z);
       const here = w.get(cx, cy, cz);
@@ -493,7 +495,7 @@ export class Critters {
       }
       if (Math.hypot(c.vx, c.vz) > 0.2) c.yaw = lerpAngle(c.yaw, Math.atan2(c.vx, c.vz), Math.min(1, dt * 8));
       if (here === WEED && c.eatCd <= 0 && c.food < 6) { w.set(cx, cy, cz, AIR); c.food++; c.eatCd = 4; this.fx.burst(c.x, c.y, c.z, 4, 0x58c08a, 1); }
-      if (c.food >= 5 && c.age > (c.kind === 'koi' ? 260 : 150) && c.eatCd <= 0) { c.food = 0; c.age = 0; this.spawn(c.kind, c.x, c.y, c.z); }
+      if (c.food >= 5 && c.age > (c.kind === 'koi' ? 260 : 150) && c.eatCd <= 0) { c.food = 0; c.age = 0; this.birth(c.kind, c.x, c.y, c.z); }
     } else {
       if (w.solid(cx, cy, cz)) { c.y += 3 * dt; return; }
       c.dry += dt; c.vy -= 22 * dt;
@@ -635,13 +637,13 @@ export class Critters {
         this.remove(o, 0xffffff); c.food += 2; c.eatCd = 90; this.onEvent('hunt', o); for (const m of this.list) if (m.kind === 'wolf' && Math.hypot(m.x - c.x, m.z - c.z) < 8) { m.food += 1; m.eatCd = 90; } break;
       }
       if (this.night > 0.65 && rnd() < dt * 0.012) this.onEvent('howl', c);
-      if (c.food >= 4 && c.age > 400 && this.counts.wolf < 8) { c.food = 0; c.age = 0; this.spawn('wolf', c.x, c.y + 0.2, c.z); }
+      if (c.food >= 4 && c.age > 400 && this.counts.wolf < 8) { c.food = 0; c.age = 0; this.birth('wolf', c.x, c.y + 0.2, c.z); }
     } else if (kind === 'bear') {
       if (c.eatCd <= 0 && inWater) for (const o of this.list) if (!o.dead && (o.kind === 'minnow' || o.kind === 'koi') && this.possessed !== o && Math.hypot(o.x - c.x, o.z - c.z) < 1.8) {
         this.fx.burst(o.x, surf, o.z, 10, 0xbfe6f7, 3); this.remove(o); c.food++; c.eatCd = 40; break;
       }
       if (here === TUFT && c.eatCd <= 0) { w.set(cx, cy, cz, AIR); c.food += 0.5; c.eatCd = 6; }
-      if (c.food >= 6 && c.age > 600 && this.counts.bear < 4) { c.food = 0; c.age = 0; this.spawn('bear', c.x, c.y + 0.2, c.z); }
+      if (c.food >= 6 && c.age > 600 && this.counts.bear < 4) { c.food = 0; c.age = 0; this.birth('bear', c.x, c.y + 0.2, c.z); }
     } else if (kind === 'beaver') {
       // gnaw a trunk at its foot: the beaver takes the whole tree for its dam
       if (c.eatCd <= 0 && !inWater) for (let k = 0; k < 12; k++) {
@@ -657,12 +659,12 @@ export class Critters {
           if (w.get(x, by, z) === AIR || w.get(x, by, z) === WEED) { w.set(x, by, z, DAM); c.food--; c.eatCd = 3; this.onEvent('dam', c); break; }
         }
       }
-      if (c.food >= 4 && c.age > 400 && inWater && this.counts.beaver < 10) { c.food = 0; c.age = 0; this.spawn('beaver', c.x, c.y + 0.2, c.z); }
+      if (c.food >= 4 && c.age > 400 && inWater && this.counts.beaver < 10) { c.food = 0; c.age = 0; this.birth('beaver', c.x, c.y + 0.2, c.z); }
     } else if (kind === 'fox') {
       if (c.eatCd <= 0) for (const o of this.list) if (!o.dead && (o.kind === 'rabbit' || o.kind === 'duck' || o.kind === 'mossback') && this.possessed !== o && Math.hypot(o.x - c.x, o.y - c.y, o.z - c.z) < 1.3) { this.remove(o, 0xffffff); c.food++; c.eatCd = 70; this.onEvent('hunt', o); break; }
-      if (c.food >= 4 && c.age > 320 && this.counts.fox < 5) { c.food = 0; c.age = 0; this.spawn('fox', c.x, c.y + 0.2, c.z); }
+      if (c.food >= 4 && c.age > 320 && this.counts.fox < 5) { c.food = 0; c.age = 0; this.birth('fox', c.x, c.y + 0.2, c.z); }
     } else if (kind === 'crab') {
-      if (c.age > 220 && inWater && rnd() < 0.01) { c.age = 0; this.spawn('crab', c.x, c.y + 0.2, c.z); }
+      if (c.age > 220 && inWater && rnd() < 0.01) { c.age = 0; this.birth('crab', c.x, c.y + 0.2, c.z); }
     } else if (kind === 'heron') {
       if (c.eatCd <= 0 && surf > 0) for (const o of this.list) if (!o.dead && o.kind === 'minnow' && this.possessed !== o && Math.hypot(o.x - c.x, o.z - c.z) < 2.2) {
         this.fx.burst(o.x, surf, o.z, 8, 0xbfe6f7, 2.5); this.remove(o); c.food++; c.eatCd = 45; break;
@@ -805,7 +807,7 @@ export class Critters {
       }
       return;
     }
-    if (c.age > 120 && (c.meal || 0) >= 2 && this.counts.villager < 2 + 3 * (this.roofs || 0) && rnd() < 0.02 && this.find(c, THATCH, 4, 6)) { c.age = 0; c.meal = 0; const k = this.spawn('villager', c.x, c.y + 0.2, c.z); if (k) { k.hx = c.hx; k.hz = c.hz; k.vid = c.vid; this.onEvent('born', k); } }
+    if (c.age > 120 && (c.meal || 0) >= 2 && this.counts.villager < 2 + 3 * (this.roofs || 0) && rnd() < 0.02 && this.find(c, THATCH, 4, 6)) { c.age = 0; c.meal = 0; const k = this.birth('villager', c.x, c.y + 0.2, c.z); if (k) { k.hx = c.hx; k.hz = c.hz; k.vid = c.vid; this.onEvent('born', k); } }
   }
 
   flier(c, dt, ctl, night) {
