@@ -1303,6 +1303,39 @@ function leapTick(dt) {
     grid.remove(g); live.delete(g); return true;
   });
 }
+// ---- kites: on breezy spring and summer days a villager now and then flies a kite, its string running up from their hand
+const kites = []; let kiteCd = 20;
+const kiteCols = [0xe04a3a, 0xf0b030, 0x3a8ad0, 0x4ab06a, 0xd060a0], kiteLine = new THREE.LineBasicMaterial({ color: 0xf4f0e6, transparent: true, opacity: 0.8 });
+function makeKite(col) {
+  const g = new THREE.Group(), geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.45, 0), new THREE.Vector3(0.3, 0, 0), new THREE.Vector3(0, -0.55, 0), new THREE.Vector3(-0.3, 0, 0)]);
+  geo.setIndex([0, 1, 2, 0, 2, 3]); geo.computeVertexNormals();
+  g.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: col, side: THREE.DoubleSide })));
+  const tail = new THREE.BufferGeometry().setFromPoints([0, 1, 2, 3, 4, 5].map((k) => new THREE.Vector3(Math.sin(k) * 0.08, -0.55 - k * 0.18, 0)));
+  g.add(new THREE.Line(tail, kiteLine));
+  const string = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), kiteLine);
+  g.scale.setScalar(1.6); return { g, string };
+}
+function kiteTick(dt) {
+  const season = state.seasons ? Math.floor(state.year * 4) : 1;
+  for (let i = kites.length - 1; i >= 0; i--) {
+    const k = kites[i], c = k.c; k.t += dt;
+    if (k.t > k.life || c.dead || c.swim || world.raining || night > 0.5 || !critters.list.includes(c)) { grid.remove(k.g); grid.remove(k.string); live.delete(k.g); live.delete(k.string); kites.splice(i, 1); continue; }
+    const wind = 0.6 + U.uWind.value, rise = Math.min(1, k.t / 4), sway = Math.sin(k.t * 1.3 + k.ph) * 0.8;
+    const kx = c.x + Math.cos(k.dir) * (3 + wind * 2) * rise + Math.sin(k.dir) * sway, kz = c.z + Math.sin(k.dir) * (3 + wind * 2) * rise - Math.cos(k.dir) * sway, ky = c.y + 1.4 + (4 + wind * 2) * rise + Math.sin(k.t * 2.1 + k.ph) * 0.3;
+    k.g.position.set(kx, ky, kz); k.g.rotation.set(Math.sin(k.t * 1.7) * 0.25, -k.dir + Math.PI / 2, sway * 0.3);
+    const pos = k.string.geometry.attributes.position; pos.setXYZ(0, c.x, c.y + 1.0, c.z); pos.setXYZ(1, kx, ky - 0.1, kz); pos.needsUpdate = true; k.string.geometry.computeBoundingSphere();
+    c.walk = false;   // the flyer stands still and holds the string
+  }
+  if ((kiteCd -= dt) > 0) return;
+  kiteCd = 12 + Math.random() * 25;
+  if (kites.length >= 3 || world.raining || night > 0.3 || (season !== 0 && season !== 1) || U.uWind.value < 0.2) return;
+  const cands = critters.list.filter((c) => c.kind === 'villager' && !c.dead && !c.swim && !c.circle && c !== critters.possessed && !kites.some((k) => k.c === c));
+  if (!cands.length) return;
+  const c = cands[(Math.random() * cands.length) | 0], { g, string } = makeKite(kiteCols[(Math.random() * kiteCols.length) | 0]);
+  g.traverse((o) => { o.castShadow = true; }); grid.add(g, string); live.add(g); live.add(string);
+  kites.push({ c, g, string, t: 0, life: 30 + Math.random() * 30, dir: Math.random() * 6.283, ph: Math.random() * 6 });
+  if (booted && Math.random() < 0.25) chronicle(`${c.name || 'A villager'} of ${critters.villages[c.vid]?.name || 'the wilds'} flew a kite`);
+}
 // ---- geese: in autumn a V of geese crosses the sky now and then, flapping, heading south
 const GEESE = 11, gooseGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.55, 0, 0.1), new THREE.Vector3(0, 0, 0.35), new THREE.Vector3(0.55, 0, 0.1), new THREE.Vector3(0, 0, -0.35), new THREE.Vector3(0, 0, 0.35), new THREE.Vector3(0.55, 0, 0.1)]);
 gooseGeo.setIndex([0, 1, 3, 1, 2, 3]); gooseGeo.computeVertexNormals();
@@ -2289,7 +2322,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); } rainRings(dt);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); } rainRings(dt);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
@@ -2524,4 +2557,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, fallen, get frames() { return frames; } };
