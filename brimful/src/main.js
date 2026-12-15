@@ -1070,6 +1070,34 @@ function whaleTick(dt) {
     grid.remove(g); live.delete(g); return true;
   });
 }
+// ---- geese: in autumn a V of geese crosses the sky now and then, flapping, heading south
+const GEESE = 11, gooseGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.55, 0, 0.1), new THREE.Vector3(0, 0, 0.35), new THREE.Vector3(0.55, 0, 0.1), new THREE.Vector3(0, 0, -0.35), new THREE.Vector3(0, 0, 0.35), new THREE.Vector3(0.55, 0, 0.1)]);
+gooseGeo.setIndex([0, 1, 3, 1, 2, 3]); gooseGeo.computeVertexNormals();
+const geese = new THREE.InstancedMesh(gooseGeo, new THREE.MeshBasicMaterial({ color: 0x2a2624, side: THREE.DoubleSide }), GEESE);
+geese.frustumCulled = false; geese.visible = false; grid.add(geese);
+let gooseCd = 30 + Math.random() * 60, flight = null;
+const gm = new THREE.Matrix4(), gq = new THREE.Quaternion(), ge = new THREE.Euler(), gs = new THREE.Vector3(), gp = new THREE.Vector3();
+function geeseTick(dt) {
+  const autumn = state.seasons && Math.floor(state.year * 4) === 2;
+  if (!flight) {
+    geese.visible = false; gooseCd -= dt;
+    if (gooseCd > 0 || !autumn || night > 0.4 || world.raining) return;
+    gooseCd = 90 + Math.random() * 120;
+    const span = Math.max(W, D), x0 = W * (0.2 + Math.random() * 0.6);
+    flight = { x: x0, z: -span * 0.4, y: RIM + 11 + Math.random() * 4, sp: 3.5 * Math.max(1, span / 64), t: 0 };   // in from the north, out to the south
+    return;
+  }
+  const f = flight; f.t += dt; f.z += f.sp * dt; geese.visible = true;
+  for (let i = 0; i < GEESE; i++) {
+    const row = Math.ceil(i / 2), side = i === 0 ? 0 : (i % 2 ? -1 : 1);
+    gp.set(f.x + side * row * 2.2, f.y + Math.sin(f.t * 0.7 + i) * 0.25, f.z - row * 1.8);
+    const flap = Math.sin(f.t * 7 + i * 0.7);
+    ge.set(0, 0, flap * 0.35); gq.setFromEuler(ge); gs.set(2.2, 2.2, 2.2);
+    gm.compose(gp, gq, gs); geese.setMatrixAt(i, gm);
+  }
+  geese.instanceMatrix.needsUpdate = true;
+  if (f.z > D + Math.max(W, D) * 0.5) flight = null;
+}
 function buildMill(x, z) { const at = world.windmill(x, z); if (at) addMill(at); return at; }
 // ---- lighthouses: a slow beam sweeps the water at night
 const lights = [];   // { at, g }
@@ -1947,7 +1975,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) wearHats(); if (!state.paused) { balloonTick(dt); whaleTick(dt * state.speed); }
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) wearHats(); if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); }
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
@@ -2182,4 +2210,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, get frames() { return frames; } };
+window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, get frames() { return frames; } };
