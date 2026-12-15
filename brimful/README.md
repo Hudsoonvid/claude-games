@@ -56,7 +56,10 @@ Then open the printed local URL. `npm run build` produces a single self-containe
   lantern-lit huts and raise families. Every village has a name and a coloured pennant by its hearth, its people wear
   footpaths into the grass, and settlers who build far from home found new villages. The menu under the title lists
   each village and its population. Ride along with any of them in
-  third or first person.
+  third or first person. Villages grow from hamlet to village to town, raise town halls, windmills, lighthouses and
+  piers, lay roads with walkable bridges to their neighbours, send traders along them, hold fireworks festivals each
+  season, carry lanterns after dark, build snowmen in winter and grow pumpkins in autumn. A village left empty is
+  abandoned and falls to ruin until someone resettles it. Click a village's flag with the Look tool to see its card.
 - **Build**: huts, wells, lookout towers, windmills, lighthouses, town halls, footpaths that stay, crop fields, planks, thatch, fence posts and lanterns,
   so you can lay out villages yourself.
 - **Powers**: spark, lightning, meteor, meteor shower, quake, tornado, surge, mountain, volcano, sinkhole, forest, wither, downpour, dry up, freeze, thaw, bloom,
@@ -65,13 +68,20 @@ Then open the printed local URL. `npm run build` produces a single self-containe
   foxes hunting, weather, seasons and every disaster, in the menu under the title and saved with the world. Voxel clouds drift over the world casting shadows, gather and darken before rain, and rain or snow from
   beneath. Weather steps from clear
   to rain, storm (overcast, lightning) and snow, which settles in drifts and skins lakes with ice. Also tornado
-  and surge. U hides the interface for photos.
+  and surge. Dry worlds get dust storms instead of rain; rainbows follow the rain; morning mist pools over water;
+  northern lights hang over snowy lands; the moon waxes and wanes; shooting stars cross clear nights; starlings wheel at
+  dusk; a hot-air balloon drifts over on fine days; volcanoes erupt; whales breach in deep seas; ice is slippery.
+  Natural disasters can be switched off in Settings. U hides the interface for photos, and the Photo button (K) saves a
+  picture of the world.
+- **Census**: the menu under the title also has a population graph and 27 milestones to tick off.
 - **Containers**: keep the clay planter, or switch to a glass tank that shows the ground and water in cross-section,
   a wooden crate, or nothing at all (Settings).
-- **Sound**: everything is synthesised. A soundscape follows the camera: wind over high ground and in storms, waves by
+- **Sound and music**: a calm theme made with ElevenLabs Music loops under the soundscape (Music switch and volume in Settings); every other sound is synthesised. A soundscape follows the camera: wind over high ground and in storms, waves by
   big water, rain, crackling fire and lava, and birdsong among trees by day and loudest at dawn; plus running water,
   crickets, croaking frogs, hooting owls and howling wolves at night.
-- **Seasons**: the year turns through spring, summer, autumn and winter, tinting grass and broadleaf trees, and
+- **Seasons**: the year turns through spring, summer, autumn and winter: grass and flowers spread in spring and thin in
+  winter, broadleaf woods turn and shed their leaves in autumn, songbirds fly south and bees and butterflies sleep
+  through winter, and
   weather comes and goes by itself (showers, summer storms, winter snow). It can be switched off in Settings.
 - **Worlds**: 101 world types in five groups (gentle, water, rugged, wild and special), from orchard hills and lake
   districts to fjords, mesas, crater lakes, twin volcanoes, glaciers, fungal wilds, a volcanic island, stone pillars, a bayou and a moonlit glade, plus a
