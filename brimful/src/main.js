@@ -300,6 +300,7 @@ const TOOLS = [
   { id: 'volcano', tab: 'powers', label: 'Volcano', type: 'landform', form: 'volcano', color: '#4a3a3e', glyph: '⛰', gc: '#ff8a3a' },
   { id: 'sinkhole', tab: 'powers', label: 'Sinkhole', type: 'landform', form: 'sinkhole', color: '#6a5a4a', glyph: '◡', gc: '#fff' },
   { id: 'rainbow', tab: 'powers', label: 'Rainbow', type: 'rainbow', color: '#f6c0d8', glyph: '⌒' },
+  { id: 'starfall', tab: 'powers', label: 'Starfall', type: 'starfall', color: '#2a3058', glyph: '☆', gc: '#ffe9a0' },
   { id: 'aurora', tab: 'powers', label: 'Aurora', type: 'aurora', color: '#6fd8a8', glyph: '≈', gc: '#fff' },
   { id: 'forest', tab: 'powers', label: 'Forest', type: 'forest', color: '#4f9f4c', glyph: '♣', gc: '#fff' },
   { id: 'wither', tab: 'powers', label: 'Wither', type: 'wither', color: '#8a7a5a', glyph: '✗', gc: '#fff' },
@@ -314,6 +315,7 @@ const TABS = [['earth', 'Earth'], ['life', 'Life'], ['build', 'Build'], ['powers
 
 const TIPS = {
   rainbow: 'Paint a rainbow across the daytime sky (clears any rain)',
+  starfall: 'Half a minute of shooting stars across a clear night sky',
   aurora: 'Call the northern lights into the night sky for a couple of minutes',
   pier: 'Click dry shore beside water: planks reach out over it', boat: 'Click open water: the nearest village gets a rowboat to fish from',
   look: 'Drag to look around', sand: 'Pour sand: it slides into dunes', soil: 'Pour soil: holds steeper slopes and grows turf near water',
@@ -702,7 +704,7 @@ function newWorld(preset, w = W, d = D, seedText = randomSeed()) {
   try { unfollow(); } catch { /* not set up yet */ }
   state.seed = seedText;
   release(); resetScene();
-  state.preset = preset; state.name = ''; state.day = 1; state.yearN = 1; state.chron = []; state.hist = []; state.festival = null; state.away = {}; state.rainbow = 0; state.auroraT = 0; state.comet = null; state.ms = []; state.msQuiet = 2; state.dust = false; state.dustV = 0; state.dry = undefined; vents = []; ventT = 0; eruptT = 0; eruptCd = 90 + rnd() * 90; syncMills([]); syncLights([]); if (balloon) { grid.remove(balloon.g); balloon = null; } syncBridges([]); syncSnowmen([]); syncPumpkins([]);
+  state.preset = preset; state.name = ''; state.day = 1; state.yearN = 1; state.chron = []; state.hist = []; state.festival = null; state.away = {}; state.rainbow = 0; state.auroraT = 0; state.starfallT = 0; state.comet = null; state.ms = []; state.msQuiet = 2; state.dust = false; state.dustV = 0; state.dry = undefined; vents = []; ventT = 0; eruptT = 0; eruptCd = 90 + rnd() * 90; syncMills([]); syncLights([]); if (balloon) { grid.remove(balloon.g); balloon = null; } syncBridges([]); syncSnowmen([]); syncPumpkins([]);
   critters.clear();
   if (w !== WM.W || d !== WM.D) world.resize(w, d);
   const villages = generate(world, preset, seedText);
@@ -1023,6 +1025,7 @@ function lanterns() {
 // ---- shooting stars: on clear nights a bright streak now and then crosses the sky
 let starCd = 6, starWished = false;
 function shootingStars(dt) {
+  if (state.starfallT > 0) { state.starfallT -= dt; if (starCd > 0.7) starCd = 0.2 + Math.random() * 0.5; }   // a summoned starfall: one after another
   starCd -= dt;
   if (starCd > 0 || night < 0.75 || overcast > 0.3 || world.raining || world.snowing) return;
   starCd = 5 + Math.random() * 14; starWished = true; sound.blip(2400, 0.5, 'sine', 0.012);
@@ -1849,7 +1852,7 @@ function useTool(first) {
     return;
   }
   let hit = pick();
-  if (!hit && (type === 'aurora' || type === 'rainbow')) { const x = Math.round(camGoal.tx + W / 2), z = Math.round(camGoal.tz + D / 2); hit = { p: { x, y: world.groundY(x, z), z } }; }   // a sky power works even when you click the sky
+  if (!hit && (type === 'aurora' || type === 'rainbow' || type === 'starfall')) { const x = Math.round(camGoal.tx + W / 2), z = Math.round(camGoal.tz + D / 2); hit = { p: { x, y: world.groundY(x, z), z } }; }   // a sky power works even when you click the sky
   if (!hit) return;
   toolTick++;
   const R = state.size * 0.75, Ri = Math.ceil(R), p = hit.p, at = hit.c || p;
@@ -2087,6 +2090,11 @@ function useTool(first) {
       if (night > 0.4) { toast('A rainbow needs the sun: try this by day'); break; }
       state.rainbow = 1; if (world.raining) setRain(false); [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => sound.blip(f, 0.6, 'sine', 0.035), i * 160));
       chronicle('A rainbow was painted across the sky');
+      break;
+    case 'starfall':
+      if (!first) break;
+      if (night < 0.6) { toast('Shooting stars need a dark sky: try this at night'); break; }
+      state.starfallT = 30; toast('Make a wish'); chronicle('Stars fell across the night sky');
       break;
     case 'aurora':
       if (!first) break;

@@ -65,7 +65,7 @@ Then open the printed local URL. `npm run build` produces a single self-containe
   abandoned and falls to ruin until someone resettles it. Click a village's flag with the Look tool to see its card.
 - **Build**: huts, wells, lookout towers, windmills, lighthouses, piers, rowboats, town halls, footpaths that stay, crop fields, planks, thatch, fence posts and lanterns,
   so you can lay out villages yourself.
-- **Powers**: spark, lightning, meteor, meteor shower, quake, tornado, surge, mountain, volcano, sinkhole, forest, wither, downpour, dry up, freeze, thaw, bloom, rainbow and aurora (paint a rainbow by day or call the northern lights into any night),
+- **Powers**: spark, lightning, meteor, meteor shower, quake, tornado, surge, mountain, volcano, sinkhole, forest, wither, downpour, dry up, freeze, thaw, bloom, rainbow, starfall and aurora (paint a rainbow by day, or fill any night with shooting stars or the northern lights),
   hut, settlers (a band who found a new village) and harvest gift.
 - **Chronicle**: a running history with a calendar (day, season and year): villages founded, births, new huts, losses,
   foxes hunting, weather, seasons and every disaster, in the menu under the title and saved with the world. Voxel clouds drift over the world casting shadows, gather and darken before rain, and rain or snow from
