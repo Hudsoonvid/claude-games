@@ -38,6 +38,7 @@
   #ctl button { padding:7px 11px; border-radius:11px; font-weight:600; font-size:13px; white-space:nowrap; }
   #ctl button:hover { background:var(--hover); }
   #ctl button.on { background:var(--clay); color:#fff; }
+  @media (max-width: 560px) { #ctl { flex-wrap:nowrap; overflow-x:auto; max-width:calc(100vw - 150px); scrollbar-width:none; justify-content:flex-start; } #ctl::-webkit-scrollbar { display:none; } #ctl button { padding:7px 9px; } }   /* phones: one row that scrolls sideways */
   #ctl button:disabled { opacity:.35; cursor:default; background:none; }
 
   .sheet { position:fixed; top:64px; right:10px; padding:14px; display:none; width:min(340px, calc(100vw - 20px)); max-height:calc(100vh - 170px); overflow:auto; z-index:5; }

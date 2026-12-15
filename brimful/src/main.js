@@ -494,8 +494,12 @@ const LEVELS = [
 ];
 const LEVEL_NAMES = ['Low', 'Medium', 'High', 'Ultra'];
 const touchy = matchMedia('(pointer: coarse)').matches;
-const gfx = { mode: 'auto', level: touchy ? 1 : 2, ceil: 4, container: 'planter', ...LEVELS[touchy ? 1 : 2] };
-{ const s = ls.get(GFX_KEY); if (s && typeof s === 'object') Object.assign(gfx, s); if (gfx.mode === 'auto') { gfx.ceil = 4; Object.assign(gfx, LEVELS[gfx.level]); } }
+// tablets and phones (an iPad reports itself as a Mac, but one with a touch screen) start light and stay light;
+// MacBooks and PCs keep full quality
+const TABLET = /iPad|iPhone|iPod|Android/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1) || (touchy && innerWidth < 1400);
+const CEIL = TABLET ? 2 : 4;   // auto quality never climbs above Medium on a tablet
+const gfx = { mode: 'auto', level: TABLET ? 0 : 2, ceil: CEIL, container: 'planter', ...LEVELS[TABLET ? 0 : 2] };
+{ const s = ls.get(GFX_KEY); if (s && typeof s === 'object') Object.assign(gfx, s); if (gfx.mode === 'auto') { gfx.ceil = CEIL; gfx.level = Math.min(gfx.level, CEIL - 1); Object.assign(gfx, LEVELS[gfx.level]); } }
 let appliedShadow = -1, appliedAA = null, appliedGrass = -1, usePost = true;
 function applyGfx(save = true) {
   renderer.setPixelRatio(Math.max(0.4, DPR * gfx.res));
@@ -524,7 +528,7 @@ function applyGfx(save = true) {
 }
 function setLevel(l, mode) { gfx.level = Math.max(0, Math.min(3, l)); gfx.mode = mode; Object.assign(gfx, LEVELS[gfx.level]); applyGfx(); }
 $('gRes').min = 30; $('gRes').max = 100;
-$('gQ').onchange = (e) => { const v = e.target.value; if (v === 'auto') { gfx.ceil = 4; setLevel(gfx.level, 'auto'); perf.reset(); } else if (v === 'custom') { gfx.mode = 'custom'; applyGfx(); } else setLevel(+v, 'fixed'); };
+$('gQ').onchange = (e) => { const v = e.target.value; if (v === 'auto') { gfx.ceil = CEIL; setLevel(Math.min(gfx.level, CEIL - 1), 'auto'); perf.reset(); } else if (v === 'custom') { gfx.mode = 'custom'; applyGfx(); } else setLevel(+v, 'fixed'); };
 const custom = (fn) => (e) => { fn(e.target); gfx.mode = 'custom'; applyGfx(); };
 $('gRes').oninput = custom((t) => { gfx.res = t.value / 100; });
 $('gShadow').onchange = custom((t) => { gfx.shadows = +t.value; });
@@ -588,7 +592,7 @@ const perf = {
 // ---------------------------------------------------------------- world setup, saving
 function populate(villages) {
   if (state.preset === 'bare') return;
-  const area = (W * D) / 4096, n = (k) => Math.max(1, Math.round(k * area));
+  const area = (W * D) / 4096 * (TABLET ? 0.6 : 1), n = (k) => Math.max(1, Math.round(k * area));   // tablets get fewer creatures to animate
   const left = { minnow: n(8), koi: n(2), duck: n(2), turtle: n(1), heron: n(1), frog: n(3), crab: n(3), mossback: n(4), rabbit: n(4), deer: n(2), fox: n(1), beaver: n(1), bear: area >= 1.5 ? n(0.5) : 0, wolf: area >= 1.5 ? n(1.5) : 0, bee: n(4), butterfly: n(5), songbird: n(3), owl: n(1), glimmer: n(6) };
   let tries = 6000 * area;
   while (tries-- > 0 && Object.values(left).some((v) => v > 0)) {
@@ -740,6 +744,7 @@ function sizeNote() {
   for (const b of $('sizeChips').children) b.classList.toggle('on', +b.dataset.w === w && +b.dataset.d === d);
   const snapped = w !== +$('wW').value || d !== +$('wD').value ? ` Will be ${w} × ${d}: sizes go in steps of 16, from 16 to 256.` : '';
   $('sizeNote').textContent = (a <= 4096 ? 'Runs well everywhere.' : a <= 9216 ? 'Roomy.' : a <= 25600 ? 'Large: wants a decent computer.' : a <= 40000 ? 'Huge: may run slowly.' : 'Giant: expect it to be slow, and saving may not fit.') + snapped;
+  if (TABLET && a > 4096) $('sizeNote').textContent = 'Big for a tablet: may run slowly. Medium 64×64 or smaller is smoothest here.';
 }
 sizeNote();
 $('bCreate').onclick = () => {
@@ -1922,7 +1927,7 @@ const sunDir = new THREE.Vector3(), fwd = new THREE.Vector3(), sunNdc = new THRE
 let last = performance.now(), acc = 0, toolAcc = 0, saveT = 0, statT = 0, frames = 0;
 const TICK = 1 / 30;
 // battery saver: draw at most about 30 frames a second (every other frame on a 60 Hz screen)
-let saver = false; try { saver = localStorage.getItem('brimful-saver') === '1'; } catch { /* unavailable */ }
+let saver = TABLET; try { const v = localStorage.getItem('brimful-saver'); if (v !== null) saver = v === '1'; } catch { /* unavailable */ }   // on by default on tablets
 $('gSaver').checked = saver;
 $('gSaver').onchange = (e) => { saver = e.target.checked; try { localStorage.setItem('brimful-saver', saver ? '1' : '0'); } catch { /* unavailable */ } };
 function frame(now) {
@@ -2165,7 +2170,7 @@ applyGfx(false);
 setAnimalStyle(gfx.animals || 'low');
 loadModels().then(() => {
   if (!hasDetailed()) $('gAnimals').closest('.row').style.display = 'none';   // lite build: no detailed set to switch to   // the Blender-made creature models unpack first, then the world starts
-  if (!restore(ls.get(AUTO_KEY))) { newWorld('valley', W, D); showHelp(true); }
+  if (!restore(ls.get(AUTO_KEY))) { newWorld('valley', TABLET ? 48 : W, TABLET ? 48 : D); showHelp(true); }   // a smaller first world on tablets
   resize();
   remesh(999);
   updateSky();
@@ -2173,4 +2178,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, get frames() { return frames; } };
+window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, get frames() { return frames; } };
