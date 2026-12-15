@@ -445,7 +445,9 @@ function renderMilestones() {
 function renderCensus() {
   if (!$('census').classList.contains('open')) return;
   const c = critters.counts, row = (k, v, z) => `<div class="row${z ? ' zero' : ''}"><label>${k}</label><span>${v}</span></div>`;
-  $('censusList').innerHTML = KIND_IDS.map((k) => row({ butterfly: 'Butterflies', deer: 'Deer', fox: 'Foxes', koi: 'Koi', sheep: 'Sheep', wolf: 'Wolves', goat: 'Goats', hedgehog: 'Hedgehogs', boar: 'Boar' }[k] || k[0].toUpperCase() + k.slice(1) + 's', c[k], !c[k])).join('');
+  const kindRow = (kind, label, n) => `<div class="row kind${n ? '' : ' zero'}" data-k="${kind}"${n ? ' style="cursor:pointer" title="Show me one"' : ''}><label>${label}</label><span>${n}</span></div>`;
+  const listHtml = KIND_IDS.map((k) => kindRow(k, { butterfly: 'Butterflies', deer: 'Deer', fox: 'Foxes', koi: 'Koi', sheep: 'Sheep', wolf: 'Wolves', goat: 'Goats', hedgehog: 'Hedgehogs', boar: 'Boar' }[k] || k[0].toUpperCase() + k.slice(1) + 's', c[k])).join('');
+  if ($('censusList').innerHTML !== listHtml) $('censusList').innerHTML = listHtml;
   const pets = critters.list.filter((c) => c.name && c.kind !== 'villager' && !c.dead);   // animals you have named, each a click away
   $('censusPetsWrap').style.display = pets.length ? '' : 'none';
   const petHtml = pets.map((c) => `<div class="row pet" data-i="${critters.list.indexOf(c)}" style="cursor:pointer" title="Follow"><label>♥ ${c.name} <small style="opacity:.55">${c.young ? 'young ' : ''}${c.kind}</small></label><span style="opacity:.6">${describe(c, world, night)}</span></div>`).join('');
@@ -2173,6 +2175,13 @@ $('censusVillages').addEventListener('pointerdown', (e) => {   // a village in t
   const row = e.target.closest('.vil'); if (!row) return;
   const v = critters.villages[+row.dataset.i]; if (!v) return;
   unfollow(); camGoal.tx = v.x + 0.5 - W / 2; camGoal.tz = v.z + 0.5 - D / 2; if (camGoal.dist > 60) camGoal.dist = 45; inspectVillage(+row.dataset.i);
+});
+const kindTurn = {};   // which one of each kind was shown last, so repeated clicks step through them
+$('censusList').addEventListener('pointerdown', (e) => {
+  const row = e.target.closest('.kind'); if (!row) return;
+  const all = critters.list.filter((c) => c.kind === row.dataset.k && !c.dead); if (!all.length) return;
+  const c = all[(kindTurn[row.dataset.k] = ((kindTurn[row.dataset.k] ?? -1) + 1) % all.length)];
+  inspect(c); follow = c; $('cardFollow').textContent = 'Following'; if (camGoal.dist > 40) camGoal.dist = 30;
 });
 $('censusPets').addEventListener('pointerdown', (e) => {
   const row = e.target.closest('.pet'); if (!row) return;
