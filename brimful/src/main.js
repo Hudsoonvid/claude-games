@@ -1271,6 +1271,34 @@ function rainRings(dt) {
   });
   ringMesh.instanceMatrix.needsUpdate = true; ringMesh.instanceColor.needsUpdate = true;
 }
+// ---- leaping fish: now and then a minnow or koi near the camera jumps clear of the water and drops back with a splash
+const leapGeo = new THREE.SphereGeometry(0.16, 8, 6).scale(0.55, 0.7, 1.6), leapTail = new THREE.ConeGeometry(0.12, 0.22, 4).rotateX(-Math.PI / 2).translate(0, 0, -0.32);
+const leapMats = { minnow: new THREE.MeshLambertMaterial({ color: 0xb8c8d0, flatShading: true }), koi: new THREE.MeshLambertMaterial({ color: 0xf08a3a, flatShading: true }) };
+let leapCd = 6;
+function leapTick(dt) {
+  if ((leapCd -= dt) > 0) return;
+  leapCd = 3 + Math.random() * 7;
+  if (state.storm || world.snowing || night > 0.85) return;
+  const cx = cam.tx + W / 2, cz = cam.tz + D / 2, r = Math.max(14, cam.dist * 0.4);
+  const fish = critters.list.filter((c) => (c.kind === 'minnow' || c.kind === 'koi') && !c.dead && c !== critters.possessed && Math.abs(c.x - cx) < r && Math.abs(c.z - cz) < r && world.depthAt(c.x, c.z) > 0.6);
+  if (!fish.length) return;
+  const c = fish[(Math.random() * fish.length) | 0], surf = world.surfAt(c.x, c.z); if (surf < 0) return;
+  const g = new THREE.Group(), m = leapMats[c.kind]; g.add(new THREE.Mesh(leapGeo, m), new THREE.Mesh(leapTail, m)); g.scale.setScalar(c.kind === 'koi' ? 1.4 : 1);
+  grid.add(g); live.add(g);
+  const dir = Math.random() * 6.283, len = 0.9 + Math.random() * 0.8, hi = 0.5 + Math.random() * 0.5, x0 = c.x, z0 = c.z; let t = 0, splashed = false;
+  fx.burst(x0, surf + 0.05, z0, 6, 0xe6f4fa, 1.4); world.ripple(x0, z0, 0.05);
+  transients.push((dt2) => {
+    t += dt2 / 0.75; const k = Math.min(1, t);
+    g.position.set(x0 + Math.sin(dir) * len * k, surf + Math.sin(k * Math.PI) * hi - 0.05, z0 + Math.cos(dir) * len * k);
+    g.rotation.set(-Math.cos(k * Math.PI) * 1.1, dir, Math.sin(k * 9) * 0.25, 'YXZ');   // nose up, then over and down
+    if (k >= 1 && !splashed) {
+      splashed = true; fx.burst(g.position.x, surf + 0.05, g.position.z, 10, 0xe6f4fa, 1.8); world.ripple(g.position.x, g.position.z, 0.08);
+      const d = Math.hypot(g.position.x - cx, g.position.z - cz); if (d < 25) sound.blip(600 + Math.random() * 300, 0.07, 'sine', 0.03 * (1 - d / 25));
+    }
+    if (k < 1) return false;
+    grid.remove(g); live.delete(g); return true;
+  });
+}
 // ---- geese: in autumn a V of geese crosses the sky now and then, flapping, heading south
 const GEESE = 11, gooseGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.55, 0, 0.1), new THREE.Vector3(0, 0, 0.35), new THREE.Vector3(0.55, 0, 0.1), new THREE.Vector3(0, 0, -0.35), new THREE.Vector3(0, 0, 0.35), new THREE.Vector3(0.55, 0, 0.1)]);
 gooseGeo.setIndex([0, 1, 3, 1, 2, 3]); gooseGeo.computeVertexNormals();
@@ -2252,7 +2280,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); } rainRings(dt);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); } rainRings(dt);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
@@ -2485,4 +2513,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, boats, boatScan: () => { boatScan = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, fallen, get frames() { return frames; } };
