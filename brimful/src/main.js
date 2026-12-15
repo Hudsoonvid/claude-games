@@ -6,6 +6,7 @@ import { World, RIM, CH, AIR, STONE, SOIL, TURF, SAND, ICE, LAVA, STEAM, TUFT, W
 const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 import { generate, WORLD_TYPES } from './gen.js';
 import { BIO } from './biomes.js';
+import themeMp3 from './music/theme.mp3?inline';
 import { buildChunk, MATERIAL_COLORS, WATER_COLOR, BIOMES, setGrassDensity, setEdgeSolid } from './mesher.js';
 import { setAnimalStyle, Critters, KINDS, KIND_IDS, setNightGlow, loadModels, setCritterShadows, describe, townName } from './critters.js';
 import { Fx } from './fx.js';
@@ -445,7 +446,22 @@ $('bSet').onclick = (e) => { e.stopPropagation(); openSheet('settings'); };
 document.addEventListener('pointerdown', (e) => { if (!sheets.some((s) => $(s).contains(e.target)) && !$('ctl').contains(e.target) && !$('brand').contains(e.target)) { for (const s of sheets) $(s).classList.remove('open'); $('brand').classList.remove('on'); } });
 const showHelp = (v) => $('help').classList.toggle('open', v);
 $('bHelp').onclick = () => showHelp(true);
-$('bStart').onclick = () => { showHelp(false); sound.init(); };
+// ---- music: a calm theme made with ElevenLabs, looped quietly under the soundscape; starts on the first click
+const music = new Audio(themeMp3); music.loop = true; music.preload = 'auto';
+let musicOn = true, musicVol = 0.35;
+try { const m = JSON.parse(localStorage.getItem('brimful-music') || 'null'); if (m) { musicOn = !!m.on; musicVol = +m.vol || 0; } } catch { /* unavailable */ }
+$('gMusic').checked = musicOn; $('gMusicVol').value = Math.round(musicVol * 100);
+function syncMusic() {
+  try { localStorage.setItem('brimful-music', JSON.stringify({ on: musicOn, vol: musicVol })); } catch { /* unavailable */ }
+  const audible = musicOn && $('gSound').checked && !document.hidden;
+  if (!audible) { music.pause(); return; }
+  music.volume = 0; music.play().catch(() => { /* waits for a click */ });
+  let v = 0; const fade = setInterval(() => { v = Math.min(musicVol, v + 0.02); music.volume = v * 0.6; if (v >= musicVol) clearInterval(fade); }, 80);   // fade in gently
+}
+$('gMusic').onchange = (e) => { musicOn = e.target.checked; syncMusic(); };
+$('gMusicVol').oninput = (e) => { musicVol = e.target.value / 100; music.volume = musicVol * 0.6; try { localStorage.setItem('brimful-music', JSON.stringify({ on: musicOn, vol: musicVol })); } catch { /* unavailable */ } };
+document.addEventListener('visibilitychange', () => { if (document.hidden) music.pause(); else if (musicOn && $('gSound').checked && music.played.length) syncMusic(); });   // resume only if it had started
+$('bStart').onclick = () => { showHelp(false); sound.init(); syncMusic(); };
 $('help').onclick = (e) => { if (e.target === $('help')) showHelp(false); };
 $('bRelease').onclick = () => release();
 $('bView').onclick = () => setFP(!state.fp);
@@ -496,7 +512,7 @@ $('gRes').oninput = custom((t) => { gfx.res = t.value / 100; });
 $('gShadow').onchange = custom((t) => { gfx.shadows = +t.value; });
 $('gGrass').oninput = custom((t) => { gfx.grass = +t.value; });
 for (const [id, k] of [['gBloom', 'bloom'], ['gRays', 'rays'], ['gTilt', 'tilt'], ['gDetail', 'detail'], ['gAA', 'aa'], ['gMotes', 'motes'], ['gClouds', 'clouds']]) $(id).onchange = custom((t) => { gfx[k] = t.checked; });
-$('gSound').onchange = (e) => { sound.init(); sound.setMuted(!e.target.checked); };
+$('gSound').onchange = (e) => { sound.init(); sound.setMuted(!e.target.checked); syncMusic(); };
 function setSeasons(v) { state.seasons = !!v; $('gSeasons').checked = state.seasons; }
 $('gSeasons').onchange = (e) => setSeasons(e.target.checked);
 // natural disasters can be switched off for a calm world (a per-browser preference; powers still work by hand)
@@ -2096,4 +2112,4 @@ loadModels().then(() => {   // the Blender-made creature models unpack first, th
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, setLevel, strike, meteor, quake, types: WORLD_TYPES.map((t) => t[0]), buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, get frames() { return frames; } };
+window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, setLevel, strike, meteor, quake, types: WORLD_TYPES.map((t) => t[0]), music, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, get frames() { return frames; } };

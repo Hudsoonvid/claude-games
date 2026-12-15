@@ -21,6 +21,8 @@ npm run dev
 
 Then open the printed local URL. `npm run build` produces a single self-contained `dist/index.html`.
 
+**Music:** the background theme (`src/music/theme.mp3`) was made with ElevenLabs Music. Settings has a Music switch and volume slider; it fades in after you press Start and pauses when the tab is hidden.
+
 **Just want to play?** [`brimful.html`](brimful.html) is the whole game in one file (about 3 MB): code, styles and the 3D animal models are all inside it, with no network requests. Download it and open it in any modern browser, even offline. To refresh it after changes: `npm run build && cp dist/index.html brimful.html`.
 
 ## Controls
