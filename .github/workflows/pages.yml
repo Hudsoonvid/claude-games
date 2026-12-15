@@ -35,6 +35,9 @@ jobs:
           mkdir -p _site/emberwake
           cp -r index.html manifest.webmanifest sw.js CREDITS.md shared games launchers _site/
           cp -r emberwake/dist/. _site/emberwake/
+          mkdir -p _site/brimful
+          cp brimful/brimful.html _site/brimful/index.html
+          cp brimful/brimful-lite.html _site/brimful/lite.html
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
