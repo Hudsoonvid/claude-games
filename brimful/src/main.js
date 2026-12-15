@@ -408,6 +408,7 @@ const MILESTONES = [
   ['village', 'A hamlet grows to a village', () => critters.villages.some((v) => v.tier >= 1)],
   ['town', 'A village becomes a town', () => critters.villages.some((v) => v.tier >= 2)],
   ['city', 'A town becomes a city', () => critters.villages.some((v) => v.tier >= 3)],
+  ['market', 'A city opens a market', () => critters.villages.some((v) => v.market)],
   ['clock', 'A clock tower tells the time', () => critters.villages.some((v) => v.clock)],
   ['hall', 'A town hall is raised', () => critters.villages.some((v) => v.hall)],
   ['three', 'Three villages at once', () => critters.villages.length >= 3],
@@ -1520,6 +1521,25 @@ function dragonflyTick(dt) {
     gm.compose(gp, gq, gs); flies.setMatrixAt(i, gm);
   });
   flies.instanceMatrix.needsUpdate = true;
+}
+// ---- market stalls: plank posts, a striped cloth awning and crates of goods, facing the village fire
+const stalls = new Map(), stallPost = new THREE.MeshLambertMaterial({ color: 0x7a5a3a, flatShading: true }), clothCols = [0xd9534f, 0x3a7fc1, 0xe8b23a, 0x4aa86a, 0xb05cc0].map((c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, side: THREE.DoubleSide })), clothWhite = new THREE.MeshLambertMaterial({ color: 0xf4efe4, flatShading: true, side: THREE.DoubleSide }), goodsCols = [0xe0a040, 0xc0392b, 0x6ab04c, 0xf2d27a].map((c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true }));
+function makeStall(i) {
+  const g = new THREE.Group();
+  for (const [x, z] of [[-0.8, -0.5], [0.8, -0.5], [-0.8, 0.5], [0.8, 0.5]]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.5, 0.08), stallPost); p.position.set(x, 0.75, z); g.add(p); }
+  const table = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.08, 0.6), stallPost); table.position.set(0, 0.6, 0.35); g.add(table);
+  for (let k = 0; k < 5; k++) { const stripe = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 1.25), k % 2 ? clothWhite : clothCols[i % clothCols.length]); stripe.rotation.x = -Math.PI / 2 + 0.35; stripe.position.set(-0.72 + k * 0.36, 1.55, 0); g.add(stripe); }
+  for (let k = 0; k < 3; k++) { const crate = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.18, 0.3), goodsCols[(i + k) % goodsCols.length]); crate.position.set(-0.5 + k * 0.5, 0.73, 0.35); g.add(crate); }
+  g.traverse((o) => { o.castShadow = true; }); return g;
+}
+function syncStalls() {
+  const want = new Set(); for (const v of critters.villages) for (const sp of v.market || []) want.add(sp.slice(0, 3).join(','));
+  for (const [k, g] of stalls) if (!want.has(k)) { grid.remove(g); stalls.delete(k); }
+  let i = 0;
+  for (const v of critters.villages) for (const sp of v.market || []) {
+    const key = sp.slice(0, 3).join(','); i++; if (stalls.has(key)) continue;
+    const g = makeStall(i); g.position.set(sp[0] + 1, sp[1], sp[2] + 1); g.rotation.y = sp[3]; grid.add(g); stalls.set(key, g);
+  }
 }
 // ---- clock faces: each clock tower shows the time of day on all four sides
 const clockFaces = new Map(), faceMat = new THREE.MeshBasicMaterial({ color: 0xf4ecd8 }), handMat = new THREE.MeshBasicMaterial({ color: 0x2a2420 }), rimMat = new THREE.MeshLambertMaterial({ color: 0x6a4a2e });
@@ -2764,7 +2784,7 @@ function frame(now) {
 
   statT += dt;
   if (statT > 0.5) {
-    statT = 0; if (selected || selectedVillage >= 0) syncCard(); banners.sync(); syncClocks();
+    statT = 0; if (selected || selectedVillage >= 0) syncCard(); banners.sync(); syncClocks(); syncStalls();
     critters.villages.forEach((v, i) => { // hamlets grow into villages and villages into towns
       const pop = critters.population(i), tier = pop >= 28 && v.hall ? 3 : pop >= 15 ? 2 : pop >= 6 ? 1 : 0;
       if (v.tier === undefined) v.tier = tier;
@@ -2785,6 +2805,16 @@ function frame(now) {
       }
       if (v.tier >= 1 && !v.mill && rnd() < 0.12) { // a village with fields puts up a windmill
         for (let k = 0; k < 12 && !v.mill; k++) { const a = rnd() * 6.283, r = 6 + rnd() * 5, at = buildMill(Math.round(v.x + Math.cos(a) * r), Math.round(v.z + Math.sin(a) * r)); if (at) { v.mill = true; chronicle(`${v.name} built a windmill`); } }
+      }
+      if (v.tier >= 3 && !v.market && rnd() < 0.35) {   // a city sets up market stalls round its fire
+        const spots = [];
+        for (let k = 0; k < 40 && spots.length < 3; k++) {
+          const a = rnd() * 6.283, r = 3 + rnd() * 3, x = Math.round(v.x + Math.cos(a) * r), z = Math.round(v.z + Math.sin(a) * r), y = world.groundY(x, z);
+          if (world.wet(x, y, z) || spots.some((q) => Math.hypot(q[0] - x, q[2] - z) < 2.5)) continue;
+          let ok = true; for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const g = world.groundY(x + dx, z + dz), m = world.get(x + dx, g, z + dz); if (g > y || g < y - 1 || (m !== 0 && m !== TUFT && m !== SNOW)) ok = false; }   // level, or a step down under one corner
+          if (ok) spots.push([x, y, z, Math.atan2(v.x - x, v.z - z)]);
+        }
+        if (spots.length >= 2) { v.market = spots; chronicle(`${v.name} opened a market`); }
       }
       if (v.tier >= 3 && !v.clock && (v.clockTries || 0) < 6 && rnd() < 0.15) {   // a city raises a clock tower near its hall
         v.clockTries = (v.clockTries || 0) + 1;
@@ -2839,4 +2869,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };

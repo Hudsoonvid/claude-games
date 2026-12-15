@@ -59,7 +59,7 @@ Then open the printed local URL. `npm run build` produces a single self-containe
   lantern-lit huts and raise families. Every village has a name and a coloured pennant by its hearth, its people wear
   footpaths into the grass, and settlers who build far from home found new villages. The menu under the title lists
   each village and its population. Ride along with any of them in
-  third or first person. Villages grow from hamlet to village to town to city (with a clock tower whose four faces tell the time of day and whose bell rings at noon), raise town halls, windmills, lighthouses and
+  third or first person. Villages grow from hamlet to village to town to city (with a clock tower whose four faces tell the time of day and whose bell rings at noon, and a market of striped stalls), raise town halls, windmills, lighthouses and
   piers, keep rowboats that fish by day, lay roads with walkable bridges to their neighbours, send traders along them, gather round the village fire at dusk to sing, hold fireworks festivals each
   season, carry lanterns after dark, build snowmen in winter and grow pumpkins in autumn. A village left empty is
   abandoned and falls to ruin until someone resettles it. Click a village's flag with the Look tool to see its card.
@@ -77,7 +77,7 @@ Then open the printed local URL. `npm run build` produces a single self-containe
   Natural disasters can be switched off in Settings. U hides the interface for photos, and the Photo button (K) saves a
   picture of the world.
 - **Clock**: under the world's name, the day, season and weather at a glance.
-- **Census**: the menu under the title lists the villages (click one to fly there) and every kind of creature (click a kind to follow one, again for the next), and also has a population graph and 36 milestones to tick off.
+- **Census**: the menu under the title lists the villages (click one to fly there) and every kind of creature (click a kind to follow one, again for the next), and also has a population graph and 37 milestones to tick off.
 - **Containers**: keep the clay planter, or switch to a glass tank that shows the ground and water in cross-section,
   a wooden crate, or nothing at all (Settings).
 - **Sound and music**: a calm theme made with ElevenLabs Music loops under the soundscape (Music switch and volume in Settings); every other sound is synthesised. A soundscape follows the camera: wind over high ground and in storms, waves by
