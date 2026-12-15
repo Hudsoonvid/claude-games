@@ -23,7 +23,7 @@ export const U = {
   uTexel: { value: new THREE.Vector2(1 / 128, 1 / 128) },
   uDetail: { value: 1 },
   uCloud: { value: 0 },                      // strength of drifting cloud shadows
-  uAutumn: { value: 0 }, uWinter: { value: 0 }, uAurora: { value: 0 }, uRainbow: { value: 0 }, uMoonPhase: { value: 0.5 },
+  uAutumn: { value: 0 }, uWinter: { value: 0 }, uAurora: { value: 0 }, uRainbow: { value: 0 }, uMoonPhase: { value: 0.5 }, uComet: { value: 0 }, uCometDir: { value: new THREE.Vector3(0.5, 0.55, -0.66).normalize() },
   uRain: { value: 0 }, uWet: { value: 0 },
 };
 
@@ -364,11 +364,11 @@ export function makeSky() {
     uniforms: {
       uTop: U.uSkyTop, uBot: U.uSkyBot, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) },
       uMoonDir: { value: new THREE.Vector3(-0.35, 0.87, -0.26).normalize() },
-      uTime: U.uTime, uNight: U.uNight, uAurora: U.uAurora, uRainbow: U.uRainbow, uMoonPhase: U.uMoonPhase,
+      uTime: U.uTime, uNight: U.uNight, uAurora: U.uAurora, uRainbow: U.uRainbow, uMoonPhase: U.uMoonPhase, uComet: U.uComet, uCometDir: U.uCometDir,
     },
     vertexShader: /* glsl */ `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
-      uniform vec3 uTop, uBot, uSunDir, uSunCol, uMoonDir; uniform float uTime, uNight, uAurora, uRainbow, uMoonPhase; varying vec3 vDir;
+      uniform vec3 uTop, uBot, uSunDir, uSunCol, uMoonDir; uniform float uTime, uNight, uAurora, uRainbow, uMoonPhase, uComet; uniform vec3 uCometDir; varying vec3 vDir;
       ${NOISE}
       void main(){
         vec3 d = normalize(vDir);
@@ -402,6 +402,13 @@ export function makeSky() {
             vec3 bow = clamp(abs(fract(r * 0.85 + vec3(0.0, 0.667, 0.333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
             col = mix(col, col + bow * 0.55, uRainbow * smoothstep(0.0, 0.25, r) * smoothstep(1.0, 0.75, r) * smoothstep(-0.02, 0.12, d.y) * (1.0 - uNight));
           }
+        }
+        if (uComet > 0.01) { // a comet: a bright head with a long, faint, slightly curved tail pointing away from the sun
+          vec3 tailDir = normalize(cross(uCometDir, vec3(0.0, 1.0, 0.0)) + vec3(0.0, 0.25, 0.0));   // sweeping along the sky, slightly upward
+          vec3 rel = d - uCometDir; float along = dot(rel, tailDir); vec3 side = rel - tailDir * along;
+          float head = pow(max(dot(d, uCometDir), 0.0), 20000.0) * 2.5 + pow(max(dot(d, uCometDir), 0.0), 3000.0) * 0.25;
+          float tail = step(0.0, along) * smoothstep(0.38, 0.0, along) * exp(-dot(side, side) / (0.00002 + along * along * 0.02));
+          col += vec3(0.85, 0.95, 1.0) * (head + tail * 0.9) * uComet * uNight;
         }
         vec2 cp = d.xz / (d.y + 0.35) * 1.6 + vec2(uTime * 0.008, uTime * 0.004);
         float cl = smoothstep(0.52, 0.85, fbm(cp + fbm(cp * 2.0) * 0.6)) * smoothstep(0.02, 0.3, d.y);
