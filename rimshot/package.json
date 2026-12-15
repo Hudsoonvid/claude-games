@@ -1,0 +1,20 @@
+{
+  "name": "rimshot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Rimshot - a WebXR drum studio for Steam Frame and other headsets, built with Three.js and Web Audio",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "test": "node tests/physics.test.js && node tests/charts.test.js"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^5.4.0",
+    "vite-plugin-singlefile": "^2.0.0"
+  }
+}
