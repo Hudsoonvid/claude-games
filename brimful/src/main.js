@@ -299,6 +299,7 @@ const TOOLS = [
   { id: 'mountain', tab: 'powers', label: 'Mountain', type: 'landform', form: 'mountain', color: '#a8a4ac', glyph: '▲' },
   { id: 'volcano', tab: 'powers', label: 'Volcano', type: 'landform', form: 'volcano', color: '#4a3a3e', glyph: '⛰', gc: '#ff8a3a' },
   { id: 'sinkhole', tab: 'powers', label: 'Sinkhole', type: 'landform', form: 'sinkhole', color: '#6a5a4a', glyph: '◡', gc: '#fff' },
+  { id: 'aurora', tab: 'powers', label: 'Aurora', type: 'aurora', color: '#6fd8a8', glyph: '≈', gc: '#fff' },
   { id: 'forest', tab: 'powers', label: 'Forest', type: 'forest', color: '#4f9f4c', glyph: '♣', gc: '#fff' },
   { id: 'wither', tab: 'powers', label: 'Wither', type: 'wither', color: '#8a7a5a', glyph: '✗', gc: '#fff' },
   { id: 'windmill', tab: 'build', label: 'Windmill', type: 'windmill', color: '#efe6d2', glyph: '✣' },
@@ -311,6 +312,7 @@ const toolById = Object.fromEntries(TOOLS.map((t) => [t.id, t]));
 const TABS = [['earth', 'Earth'], ['life', 'Life'], ['build', 'Build'], ['powers', 'Powers']];
 
 const TIPS = {
+  aurora: 'Call the northern lights into the night sky for a couple of minutes',
   pier: 'Click dry shore beside water: planks reach out over it', boat: 'Click open water: the nearest village gets a rowboat to fish from',
   look: 'Drag to look around', sand: 'Pour sand: it slides into dunes', soil: 'Pour soil: holds steeper slopes and grows turf near water',
   stone: 'Build solid stone', water: 'Pour water: it flows, pools and spills', lava: 'Pour lava: sets things alight and turns to basalt in water',
@@ -698,7 +700,7 @@ function newWorld(preset, w = W, d = D, seedText = randomSeed()) {
   try { unfollow(); } catch { /* not set up yet */ }
   state.seed = seedText;
   release(); resetScene();
-  state.preset = preset; state.name = ''; state.day = 1; state.yearN = 1; state.chron = []; state.hist = []; state.festival = null; state.away = {}; state.rainbow = 0; state.comet = null; state.ms = []; state.msQuiet = 2; state.dust = false; state.dustV = 0; state.dry = undefined; vents = []; ventT = 0; eruptT = 0; eruptCd = 90 + rnd() * 90; syncMills([]); syncLights([]); if (balloon) { grid.remove(balloon.g); balloon = null; } syncBridges([]); syncSnowmen([]); syncPumpkins([]);
+  state.preset = preset; state.name = ''; state.day = 1; state.yearN = 1; state.chron = []; state.hist = []; state.festival = null; state.away = {}; state.rainbow = 0; state.auroraT = 0; state.comet = null; state.ms = []; state.msQuiet = 2; state.dust = false; state.dustV = 0; state.dry = undefined; vents = []; ventT = 0; eruptT = 0; eruptCd = 90 + rnd() * 90; syncMills([]); syncLights([]); if (balloon) { grid.remove(balloon.g); balloon = null; } syncBridges([]); syncSnowmen([]); syncPumpkins([]);
   critters.clear();
   if (w !== WM.W || d !== WM.D) world.resize(w, d);
   const villages = generate(world, preset, seedText);
@@ -2076,6 +2078,11 @@ function useTool(first) {
       else toast('Click dry shore right beside water to build a pier');
       break;
     }
+    case 'aurora':
+      if (!first) break;
+      state.auroraT = 120; sound.blip(660, 0.6, 'sine', 0.05); setTimeout(() => sound.blip(990, 0.8, 'sine', 0.04), 250);
+      toast(night > 0.5 ? 'The northern lights unfurl overhead' : 'The northern lights will show once it is dark'); chronicle('The northern lights were called down');
+      break;
     case 'lighthouse':
       if (!first) break;
       if (buildLight(at.x, at.z)) sound.blip(300, 0.25, 'triangle', 0.07); else toast('A lighthouse needs a dry 3×3 patch with room above');
@@ -2459,7 +2466,7 @@ function updateSky() {
     state.cold = (state.cold ?? 0) * 0.97 + cold / 64 * 0.03;
     let dryN = 0; for (let k = 0; k < 32; k++) { const b = BIO[world.biome[ri(W * D)]]; if (b.sandy && !b.snowy) dryN++; }
     state.dry = (state.dry ?? 0) * 0.97 + dryN / 32 * 0.03;
-    U.uAurora.value = Math.min(1, state.cold * 2.2 + U.uWinter.value * 0.5) * (1 - overcast * 0.6); }
+    U.uAurora.value = Math.max(Math.min(1, state.cold * 2.2 + U.uWinter.value * 0.5), Math.min(1, (state.auroraT || 0) / 10)) * (1 - overcast * 0.6); }
   U.uMoonPhase.value = ((state.day - 1 + state.tod) % 8) / 8;
   U.uWind.value += ((state.storm ? 1.6 : world.raining ? 0.8 : state.dust ? 1.2 : 0.3) - U.uWind.value) * 0.01;   // trees thrash in storms
   // a comet visits for about three nights, every month or two of game days; it rises and fades over its stay
@@ -2588,6 +2595,7 @@ function frame(now) {
   for (let i = transients.length - 1; i >= 0; i--) if (transients[i](dt)) transients.splice(i, 1);
 
   readInput(); keyCamera(dt); cine.update(dt);
+  if (state.auroraT > 0) state.auroraT -= dt;
   critters.tod = state.tod; critters.festive = typeof state.festival === 'number'; critters.winter = world.winter = state.seasons && Math.floor(state.year * 4) === 3; if (!state.paused) critters.update(dt * Math.min(3, state.speed), input, night);
   fx.update(dt);
   remesh(gfx.level === 0 ? 3 : 6);
