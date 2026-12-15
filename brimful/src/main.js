@@ -1919,8 +1919,13 @@ addEventListener('resize', resize);
 const sunDir = new THREE.Vector3(), fwd = new THREE.Vector3(), sunNdc = new THREE.Vector3();
 let last = performance.now(), acc = 0, toolAcc = 0, saveT = 0, statT = 0, frames = 0;
 const TICK = 1 / 30;
+// battery saver: draw at most about 30 frames a second (every other frame on a 60 Hz screen)
+let saver = false; try { saver = localStorage.getItem('brimful-saver') === '1'; } catch { /* unavailable */ }
+$('gSaver').checked = saver;
+$('gSaver').onchange = (e) => { saver = e.target.checked; try { localStorage.setItem('brimful-saver', saver ? '1' : '0'); } catch { /* unavailable */ } };
 function frame(now) {
   requestAnimationFrame(frame);
+  if (saver && now - last < 30) return;   // skip this frame; the next drawn one takes the whole step
   const raw = now - last, dt = Math.min(0.05, raw / 1000); last = now; frames++;
   perf.frame(raw);
 
