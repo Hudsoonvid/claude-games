@@ -119,6 +119,8 @@
   body.riding.touch #stick { display:block; } body.riding.touch #updown { display:flex; }
   body.riding #dock { display:none; }
   body.hideui #top, body.hideui #dock, body.hideui #ride { display:none; }
+  #cineCap { position:fixed; left:50%; bottom:46px; transform:translateX(-50%); color:#fff; font:500 17px/1.3 Georgia, 'Times New Roman', serif; letter-spacing:.02em; text-shadow:0 1px 8px rgba(0,0,0,.55); opacity:0; transition:opacity 1.6s; pointer-events:none; white-space:nowrap; z-index:5; display:none; }
+  body.cine #cineCap { display:block; } #cineCap.show { opacity:1; }
 
   #help { position:fixed; inset:0; display:none; place-items:center; background:rgba(30,20,14,.35); z-index:10; padding:16px; }
   #help.open { display:grid; }
@@ -155,7 +157,8 @@
   </div>
 </div>
 
-<canvas id="minimap" class="panel" width="160" height="160" title="Map: click to look there"></canvas>
+<div id="cineCap"></div>
+  <canvas id="minimap" class="panel" width="160" height="160" title="Map: click to look there"></canvas>
 <div id="census" class="panel sheet"><div id="censusDate" class="date"></div><h4>Villages</h4><div id="censusVillages"></div><h4>Population</h4><canvas id="censusGraph" width="560" height="150"></canvas><div id="censusKey" class="key"></div><h4>Chronicle</h4><ol id="censusChron"></ol><h4>Milestones <small id="msCount" style="opacity:.55"></small></h4><div id="censusMs" class="ms"></div><h4>Living here</h4><div id="censusList"></div><h4>The world</h4><div id="censusWorld"></div></div>
 
 <div id="worlds" class="panel sheet">

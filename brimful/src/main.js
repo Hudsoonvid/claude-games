@@ -553,19 +553,52 @@ const cine = {
   },
   stop() {
     if (!this.on) return;
-    this.on = false; document.body.classList.remove('hideui', 'cine');
+    this.on = false; this.endShot(); document.body.classList.remove('hideui', 'cine');
     if (this.saved) Object.assign(camGoal, this.saved);
   },
   poke() { this.idle = 0; if (this.on) { this.stop(); return true; } return false; },
   update(dt) {
     if (!this.on) { this.idle += dt; if (this.auto && this.idle > 120 && !critters.possessed && !$('help').classList.contains('open')) this.start(true); return; }
-    this.t += dt;
-    camGoal.yaw += dt * 0.05;
+    this.t += dt; this.shotT = (this.shotT || 0) + dt;
+    if (!this.shot) camGoal.yaw += dt * 0.05;
+    if (this.shot) {   // a close look at something going on
+      const at = this.shot.at();
+      if (!at || this.shotT > 14) { this.endShot(); return; }
+      camGoal.tx = at[0] - W / 2; camGoal.tz = at[2] - D / 2; camGoal.ty = at[1]; camGoal.dist = 22 + 4 * Math.sin(this.shotT * 0.2);
+      if (this.shotYaw === undefined) { const want = Math.atan2(-camGoal.tx, -camGoal.tz); this.shotYaw = camGoal.yaw + ((want - camGoal.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; }   // look from the middle of the world outwards, never from behind the wall
+      camGoal.yaw = this.shotYaw + Math.sin(this.shotT * 0.12) * 0.5;
+      for (let pitch = 0.36; pitch < 1.25; pitch += 0.08) {   // tilt up until the camera and its sight line clear the hills
+        const cp = Math.cos(pitch), sp = Math.sin(pitch); let clear = true;
+        for (const f of [0.35, 0.6, 0.85, 1]) { const x = at[0] + camGoal.dist * f * cp * Math.sin(camGoal.yaw), z = at[2] + camGoal.dist * f * cp * Math.cos(camGoal.yaw); if (world.groundY(x | 0, z | 0) + 1.2 > at[1] + camGoal.dist * f * sp) { clear = false; break; } }
+        camGoal.pitch = pitch; if (clear) break;
+      }
+      return;
+    }
     camGoal.pitch = 0.32 + 0.14 * Math.sin(this.t * 0.05);
     camGoal.dist = 105 * SF * (0.85 + 0.25 * Math.sin(this.t * 0.031));
-    camGoal.tx = Math.sin(this.t * 0.023) * W * 0.12; camGoal.tz = Math.cos(this.t * 0.019) * D * 0.12;
+    camGoal.tx = Math.sin(this.t * 0.023) * W * 0.12; camGoal.tz = Math.cos(this.t * 0.019) * D * 0.12; camGoal.ty = this.saved ? this.saved.ty : 10;
+    if (this.shotT > 22) { this.shotT = 0; this.shot = cineSubject(); if (this.shot) { $('cineCap').textContent = this.shot.label; $('cineCap').classList.add('show'); } }
   },
+  endShot() { this.shot = null; this.shotT = 0; this.shotYaw = undefined; $('cineCap').classList.remove('show'); },
 };
+// what the cinematic camera drops in on: a fisher at work, the balloon, a village, a named villager, an animal
+function cineSubject() {
+  const pick = [];
+  for (const b of boats) if (b.mode !== 'moored') pick.push(() => ({ label: b.mode === 'fish' ? `A fisher of ${b.v.name}, waiting for a bite` : `A fisher of ${b.v.name}, rowing`, at: () => (b.g.parent && boats.includes(b) ? [b.g.position.x, b.g.position.y, b.g.position.z] : null) }));
+  if (balloon) pick.push(() => ({ label: 'A balloon drifting over', at: () => (balloon ? [balloon.g.position.x, balloon.g.position.y, balloon.g.position.z] : null) }));
+  critters.villages.forEach((v) => { if (!v.ruin) pick.push(() => ({ label: `${v.name}, a ${TIERS[v.tier ?? 0]} of ${critters.population(critters.villages.indexOf(v))} people`, at: () => (critters.villages.includes(v) ? [v.x + 0.5, world.groundY(v.x, v.z) + 1, v.z + 0.5] : null) })); });
+  const alive = critters.list.filter((c) => !c.dead);
+  for (let k = 0; k < 4 && alive.length; k++) {
+    const c = alive[(Math.random() * alive.length) | 0];
+    pick.push(() => ({ label: c.kind === 'villager' && c.name ? `${c.name} of ${critters.villages[c.vid]?.name || 'the wilds'}` : `${/^[aeiou]/.test(c.kind) ? 'An' : 'A'} ${c.kind}, ${describe(c, world, night).toLowerCase()}`, at: () => (c.dead ? null : [c.x, c.y + 0.5, c.z]) }));
+  }
+  for (let k = 0; k < 6 && pick.length; k++) {   // keep away from the walls so the camera has room
+    const i = (Math.random() * pick.length) | 0, sub = pick[i](), at = sub.at();
+    if (at && at[0] > 7 && at[2] > 7 && at[0] < W - 7 && at[2] < D - 7) return sub;
+    pick.splice(i, 1);
+  }
+  return null;
+}
 try { cine.auto = localStorage.getItem('brimful-cine') !== '0'; } catch { /* unavailable */ }
 $('gCine').checked = cine.auto;
 $('gCine').onchange = (e) => { cine.auto = e.target.checked; try { localStorage.setItem('brimful-cine', cine.auto ? '1' : '0'); } catch { /* unavailable */ } };
@@ -2236,7 +2269,7 @@ function frame(now) {
   // camera
   const ride = critters.possessed;
   if (ride) { camGoal.tx = ride.x - W / 2; camGoal.ty = ride.y + (ride.kind === 'villager' ? 1.0 : 0.5); camGoal.tz = ride.z - D / 2; }
-  else camGoal.ty = 10;
+  else if (!cine.shot) camGoal.ty = 10;
   const k = Math.min(1, dt * 9);
   for (const p of ['yaw', 'pitch', 'dist', 'tx', 'ty', 'tz']) cam[p] += (camGoal[p] - cam[p]) * k;
   const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
@@ -2376,4 +2409,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, boats, boatScan: () => { boatScan = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, boats, boatScan: () => { boatScan = 0; }, fallen, get frames() { return frames; } };
