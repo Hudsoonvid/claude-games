@@ -719,7 +719,7 @@ function newWorld(preset, w = W, d = D, seedText = randomSeed()) {
   try { unfollow(); } catch { /* not set up yet */ }
   state.seed = seedText;
   release(); resetScene();
-  state.preset = preset; state.name = ''; state.day = 1; state.yearN = 1; state.chron = []; state.hist = []; state.festival = null; state.away = {}; state.rainbow = 0; state.hay = []; try { syncHay(); } catch { /* not set up yet */ } state.auroraT = 0; state.starfallT = 0; state.comet = null; state.ms = []; state.msQuiet = 2; state.dust = false; state.dustV = 0; state.dry = undefined; vents = []; ventT = 0; eruptT = 0; eruptCd = 90 + rnd() * 90; syncMills([]); syncLights([]); if (balloon) { grid.remove(balloon.g); balloon = null; } syncBridges([]); syncSnowmen([]); syncPumpkins([]);
+  state.preset = preset; state.name = ''; state.day = 1; state.yearN = 1; state.chron = []; state.hist = []; state.festival = null; state.away = {}; state.rainbow = 0; try { prints.length = 0; } catch { /* not set up yet */ } state.hay = []; try { syncHay(); } catch { /* not set up yet */ } state.auroraT = 0; state.starfallT = 0; state.comet = null; state.ms = []; state.msQuiet = 2; state.dust = false; state.dustV = 0; state.dry = undefined; vents = []; ventT = 0; eruptT = 0; eruptCd = 90 + rnd() * 90; syncMills([]); syncLights([]); if (balloon) { grid.remove(balloon.g); balloon = null; } syncBridges([]); syncSnowmen([]); syncPumpkins([]);
   critters.clear();
   if (w !== WM.W || d !== WM.D) world.resize(w, d);
   const villages = generate(world, preset, seedText);
@@ -1425,6 +1425,29 @@ function fallSpray() {
       }
     }
   }
+}
+// ---- footprints: anything walking over snow near the camera leaves prints that slowly fade
+const PRINTS = 320, printMesh = new THREE.InstancedMesh(new THREE.CircleGeometry(0.1, 7).scale(1, 1.5, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x7a8698, transparent: true, opacity: 0.6, depthWrite: false }), PRINTS);
+printMesh.frustumCulled = false; printMesh.count = 0; printMesh.renderOrder = 2; grid.add(printMesh);
+const prints = []; let printT = 0; const prM = new THREE.Matrix4(), prQ = new THREE.Quaternion(), prS = new THREE.Vector3(), prP = new THREE.Vector3(), prE = new THREE.Euler();
+function footprints(dt) {
+  if ((printT -= dt) <= 0 && !state.paused) {
+    printT = 0.35;
+    const cx = cam.tx + W / 2, cz = cam.tz + D / 2, r = Math.max(14, cam.dist * 0.4);
+    for (const c of critters.list) {
+      if (c.dead || !c.walk || c.swim || Math.abs(c.x - cx) > r || Math.abs(c.z - cz) > r || !c.ground) continue;
+      const bx = Math.floor(c.x), bz = Math.floor(c.z), by = Math.floor(c.y);
+      const sy = world.get(bx, by, bz) === SNOW ? by : world.get(bx, by - 1, bz) === SNOW ? by - 1 : -1; if (sy < 0) continue;
+      const top = sy + 0.12 + world.getAux(bx, sy, bz) * 0.14;   // the drawn top of the snow layer
+      c.stride = !c.stride; const side = c.stride ? 0.09 : -0.09, yaw = c.mesh.rotation.y;
+      if (prints.length >= PRINTS) prints.shift();
+      prints.push({ x: c.x + Math.cos(yaw) * side, y: top + 0.02, z: c.z - Math.sin(yaw) * side, yaw, t: 0, s: c.kind === 'villager' ? 1 : c.kind === 'bear' || c.kind === 'moose' ? 1.4 : 0.8 });
+    }
+  }
+  for (let i = prints.length - 1; i >= 0; i--) if ((prints[i].t += dt) > 30) prints.splice(i, 1);
+  printMesh.count = prints.length;
+  prints.forEach((f, i) => { const k = Math.max(0, 1 - f.t / 30); prE.set(0, f.yaw, 0); prQ.setFromEuler(prE); prP.set(f.x, f.y, f.z); prS.set(f.s * k, 1, f.s * k); prM.compose(prP, prQ, prS); printMesh.setMatrixAt(i, prM); });
+  printMesh.instanceMatrix.needsUpdate = true;
 }
 let skateT = 0;
 function skateSounds(dt) {   // now and then a skater near the camera swishes across the ice
@@ -2724,7 +2747,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); batTick(dt); fallSpray(); dragonflyTick(dt); } rainRings(dt);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); batTick(dt); fallSpray(); dragonflyTick(dt); footprints(dt); } rainRings(dt);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
