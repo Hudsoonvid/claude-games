@@ -1425,6 +1425,32 @@ function geeseTick(dt) {
   geese.instanceMatrix.needsUpdate = true;
   if (f.z > D + Math.max(W, D) * 0.5) flight = null;
 }
+// ---- gulls: by day a few white gulls wheel over the fishing boats, or over a stretch of open sea
+const GULLS = 7, gulls = new THREE.InstancedMesh(gooseGeo, new THREE.MeshBasicMaterial({ color: 0xe9ecee, side: THREE.DoubleSide }), GULLS);   // unlit, so they read as white from below too
+gulls.frustumCulled = false; gulls.visible = false; grid.add(gulls);
+let gullT = 0, gullAt = null, gullCd = 3;
+function gullTick(dt) {
+  gullT += dt;
+  if ((gullCd -= dt) <= 0) {   // pick what to circle: a boat that's out, else open sea, else nothing
+    gullCd = 20;
+    const out = boats.filter((b) => b.mode !== 'moored');
+    if (night > 0.4 || world.raining || state.storm) gullAt = null;
+    else if (out.length) { const b = out[(Math.random() * out.length) | 0]; gullAt = { boat: b, x: b.x, z: b.z }; }
+    else { gullAt = null; for (let k = 0; k < 40 && !gullAt; k++) { const x = 6 + Math.random() * (W - 12), z = 6 + Math.random() * (D - 12); if (world.depthAt(x, z) > 1.2 && world.depthAt(x + 5, z) > 0.6 && world.depthAt(x - 5, z) > 0.6) gullAt = { x, z }; } }
+  }
+  if (gullAt?.boat && !boats.includes(gullAt.boat)) gullCd = 0;   // its boat is gone (or the world changed)
+  gulls.visible = !!gullAt; if (!gullAt) return;
+  if (gullAt.boat) { gullAt.x += (gullAt.boat.x - gullAt.x) * Math.min(1, dt); gullAt.z += (gullAt.boat.z - gullAt.z) * Math.min(1, dt); }
+  const base = Math.max(world.surfAt(gullAt.x, gullAt.z), RIM) + 7;
+  for (let i = 0; i < GULLS; i++) {
+    const r = 3 + (i % 3) * 1.6, a = gullT * (0.35 + (i % 4) * 0.07) * (i % 2 ? 1 : -1) + i * 0.9;
+    gp.set(gullAt.x + Math.cos(a) * r, base + Math.sin(gullT * 0.5 + i) * 1.2 + (i % 3), gullAt.z + Math.sin(a) * r);
+    const flap = Math.sin(gullT * (i % 3 ? 5 : 2) + i) * (Math.sin(gullT * 0.4 + i) > 0 ? 0.45 : 0.08);   // flap, then glide
+    ge.set(0, -a + (i % 2 ? 0 : Math.PI), flap + (i % 2 ? 0.25 : -0.25), 'YXZ'); gq.setFromEuler(ge); gs.set(1.1, 1.1, 1.1);
+    gm.compose(gp, gq, gs); gulls.setMatrixAt(i, gm);
+  }
+  gulls.instanceMatrix.needsUpdate = true;
+}
 // ---- minimap: a small top-down map of land, water and villages; click it to look there
 let mapOn = false; try { mapOn = localStorage.getItem('brimful-map') === '1'; } catch { /* unavailable */ }
 $('gMap').checked = mapOn; $('minimap').classList.toggle('on', mapOn);
@@ -2389,7 +2415,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); } rainRings(dt);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); } rainRings(dt);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
@@ -2627,4 +2653,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
