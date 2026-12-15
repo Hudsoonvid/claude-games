@@ -1241,6 +1241,31 @@ function leavesTick(dt) {
   });
   leafMesh.instanceMatrix.needsUpdate = true; if (leafMesh.instanceColor) leafMesh.instanceColor.needsUpdate = true;
 }
+// ---- raindrop rings: in rain, little rings spread and fade on the water near where you are looking
+const RINGS = 140, ringMesh = new THREE.InstancedMesh(new THREE.RingGeometry(0.78, 1, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }), RINGS);
+ringMesh.frustumCulled = false; ringMesh.renderOrder = 3; for (let i = 0; i < RINGS; i++) ringMesh.setColorAt(i, new THREE.Color(0)); ringMesh.count = 0; grid.add(ringMesh);
+const drops = []; let dropAcc = 0; const rgM = new THREE.Matrix4(), rgC = new THREE.Color(), rgQ = new THREE.Quaternion(), rgS = new THREE.Vector3(), rgP = new THREE.Vector3();
+function rainRings(dt) {
+  if (world.raining && !state.paused) {
+    dropAcc += dt * (state.storm ? 110 : 60) * (saver ? 0.5 : 1);
+    const cx = cam.tx + W / 2, cz = cam.tz + D / 2, r = Math.min(30, Math.max(10, cam.dist * 0.35));
+    for (let tries = 0; dropAcc >= 1 && tries < 60; tries++) {
+      const x = cx + (Math.random() * 2 - 1) * r, z = cz + (Math.random() * 2 - 1) * r, sy = world.surfAt(x, z);
+      if (sy < 0 || world.depthAt(x, z) < 0.15) continue;
+      dropAcc -= 1; if (drops.length >= RINGS) drops.shift();
+      drops.push({ x, y: sy + 0.04, z, t: 0, life: 0.6 + Math.random() * 0.5, r: 0.22 + Math.random() * 0.2 });
+    }
+    if (dropAcc > 4) dropAcc = 4;
+  }
+  for (let i = drops.length - 1; i >= 0; i--) { drops[i].t += dt; if (drops[i].t > drops[i].life) drops.splice(i, 1); }
+  ringMesh.count = drops.length;
+  drops.forEach((d, i) => {
+    const k = d.t / d.life;
+    rgP.set(d.x, d.y, d.z); rgS.setScalar(0.03 + d.r * k); rgM.compose(rgP, rgQ, rgS); ringMesh.setMatrixAt(i, rgM);
+    rgC.setScalar((1 - k) * (1 - k)); ringMesh.setColorAt(i, rgC);
+  });
+  ringMesh.instanceMatrix.needsUpdate = true; ringMesh.instanceColor.needsUpdate = true;
+}
 // ---- geese: in autumn a V of geese crosses the sky now and then, flapping, heading south
 const GEESE = 11, gooseGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.55, 0, 0.1), new THREE.Vector3(0, 0, 0.35), new THREE.Vector3(0.55, 0, 0.1), new THREE.Vector3(0, 0, -0.35), new THREE.Vector3(0, 0, 0.35), new THREE.Vector3(0.55, 0, 0.1)]);
 gooseGeo.setIndex([0, 1, 3, 1, 2, 3]); gooseGeo.computeVertexNormals();
@@ -2222,7 +2247,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) wearHats(); if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); }
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) wearHats(); if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); } rainRings(dt);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
