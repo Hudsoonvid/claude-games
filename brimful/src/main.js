@@ -1098,6 +1098,34 @@ function geeseTick(dt) {
   geese.instanceMatrix.needsUpdate = true;
   if (f.z > D + Math.max(W, D) * 0.5) flight = null;
 }
+// ---- minimap: a small top-down map of land, water and villages; click it to look there
+let mapOn = false; try { mapOn = localStorage.getItem('brimful-map') === '1'; } catch { /* unavailable */ }
+$('gMap').checked = mapOn; $('minimap').classList.toggle('on', mapOn);
+$('gMap').onchange = (e) => { mapOn = e.target.checked; $('minimap').classList.toggle('on', mapOn); try { localStorage.setItem('brimful-map', mapOn ? '1' : '0'); } catch { /* unavailable */ } mapT = 99; };
+let mapT = 99;
+const mapCol = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
+function drawMap(dt) {
+  if (!mapOn) return; mapT += dt; if (mapT < 1.5) return; mapT = 0;
+  const cv = $('minimap'), g = cv.getContext('2d'), img = g.createImageData(160, 160), d = img.data, sc = Math.max(W, D) / 160;
+  for (let py = 0; py < 160; py++) for (let px = 0; px < 160; px++) {
+    const x = Math.floor(px * sc), z = Math.floor(py * sc), k = (py * 160 + px) * 4;
+    if (x >= W || z >= D) { d[k + 3] = 0; continue; }
+    const gy = world.groundY(x, z), m = world.get(x, gy - 1, z), depth = world.depthAt(x + 0.5, z + 0.5);
+    let c = m === 3 ? mapCol(BIO[world.biome[x + z * W]].turf) : mapCol(MATERIAL_COLORS[m] ?? 0x888888);
+    if (depth > 0.05) { const t = Math.min(1, depth / 4); c = [60 - 30 * t, 150 - 50 * t, 200 - 40 * t]; }
+    const shade = 0.75 + Math.min(0.35, gy / 80);   // higher ground a little lighter
+    d[k] = c[0] * shade; d[k + 1] = c[1] * shade; d[k + 2] = c[2] * shade; d[k + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  for (const v of critters.villages) { g.fillStyle = v.ruin ? '#777' : hex(v.colour); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.arc(v.x / sc, v.z / sc, 4, 0, 6.283); g.fill(); g.stroke(); }
+  const vx = (camGoal.tx + W / 2) / sc, vz = (camGoal.tz + D / 2) / sc;   // where the camera is looking
+  g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2; g.strokeRect(vx - 8, vz - 8, 16, 16);
+}
+$('minimap').addEventListener('pointerdown', (e) => {
+  e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(), sc = Math.max(W, D);
+  camGoal.tx = Math.max(-W * 0.6, Math.min(W * 0.6, (e.clientX - r.left - 5) / (r.width - 10) * sc - W / 2));
+  camGoal.tz = Math.max(-D * 0.6, Math.min(D * 0.6, (e.clientY - r.top - 5) / (r.height - 10) * sc - D / 2)); mapT = 99;
+});
 function buildMill(x, z) { const at = world.windmill(x, z); if (at) addMill(at); return at; }
 // ---- lighthouses: a slow beam sweeps the water at night
 const lights = [];   // { at, g }
@@ -1976,7 +2004,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) wearHats(); if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); }
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) wearHats(); if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); }
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);

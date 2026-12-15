@@ -30,6 +30,9 @@
   #censusChron { list-style:none; margin:0; padding:0 2px; display:grid; gap:7px; font-size:13px; }
   #censusChron small { display:block; opacity:.55; font-size:11px; }
   #censusChron .zero { opacity:.5; }
+  #minimap { position:fixed; right:14px; bottom:120px; width:132px; height:132px; padding:5px; border-radius:14px; cursor:pointer; pointer-events:auto; display:none; image-rendering:pixelated; }
+  #minimap.on { display:block; } body.hideui #minimap { display:none; }
+  @media (max-width: 560px) { #minimap { width:96px; height:96px; bottom:150px; } }
   #census .ms { display:grid; grid-template-columns:1fr 1fr; gap:4px 10px; font-size:12px; margin-bottom:6px; } #census .ms span { opacity:.4; } #census .ms span.done { opacity:1; } #census .ms span::before { content:"○ "; } #census .ms span.done::before { content:"● "; color:#d9774a; }
   #censusGraph { width:100%; height:75px; display:block; border-radius:8px; background:rgba(0,0,0,.035); }
   #census .key { display:flex; flex-wrap:wrap; white-space:nowrap; gap:12px; font-size:11px; opacity:.7; margin:5px 2px 0; } #census .key i { display:inline-block; width:9px; height:3px; border-radius:2px; margin-right:4px; vertical-align:middle; }
@@ -152,6 +155,7 @@
   </div>
 </div>
 
+<canvas id="minimap" class="panel" width="160" height="160" title="Map: click to look there"></canvas>
 <div id="census" class="panel sheet"><div id="censusDate" class="date"></div><h4>Villages</h4><div id="censusVillages"></div><h4>Population</h4><canvas id="censusGraph" width="560" height="150"></canvas><div id="censusKey" class="key"></div><h4>Chronicle</h4><ol id="censusChron"></ol><h4>Milestones <small id="msCount" style="opacity:.55"></small></h4><div id="censusMs" class="ms"></div><h4>Living here</h4><div id="censusList"></div><h4>The world</h4><div id="censusWorld"></div></div>
 
 <div id="worlds" class="panel sheet">
@@ -186,6 +190,7 @@
   <div class="row"><label for="gAnimals">Animals</label><select id="gAnimals"><option value="low">Low poly</option><option value="detailed">Detailed</option></select></div>
   <div class="row"><label for="gContainer">Container</label><select id="gContainer"><option value="planter">Clay planter</option><option value="glass">Glass tank</option><option value="crate">Wooden crate</option><option value="none">None</option></select></div>
   <div class="row"><label for="gSeasons">Seasons and passing weather</label><input type="checkbox" id="gSeasons" checked></div>
+  <div class="row"><label for="gMap">Minimap</label><input type="checkbox" id="gMap"></div>
   <div class="row"><label for="gSaver">Battery saver (30 fps)</label><input type="checkbox" id="gSaver"></div>
   <div class="row"><label for="gDisasters">Natural disasters (eruptions, dust storms, lightning)</label><input type="checkbox" id="gDisasters" checked></div>
   <div class="row"><label for="gCine">Drift into a slow orbit after two idle minutes (C starts it any time)</label><input type="checkbox" id="gCine" checked></div>
