@@ -1339,6 +1339,32 @@ function kiteTick(dt) {
   kites.push({ c, g, string, t: 0, life: 30 + Math.random() * 30, dir: Math.random() * 6.283, ph: Math.random() * 6 });
   if (booted && Math.random() < 0.25) chronicle(`${c.name || 'A villager'} of ${critters.villages[c.vid]?.name || 'the wilds'} flew a kite`);
 }
+// ---- snowball fights: on snowy winter days villagers near each other lob snowballs back and forth
+const snowballGeo = new THREE.SphereGeometry(0.09, 8, 6), snowballMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+let snowCd = 8;
+function snowballTick(dt) {
+  if ((snowCd -= dt) > 0) return;
+  snowCd = 2 + Math.random() * 5;
+  const winter = state.seasons && Math.floor(state.year * 4) === 3;
+  if (!winter || night > 0.4) return;
+  const cx = cam.tx + W / 2, cz = cam.tz + D / 2, r = Math.max(16, cam.dist * 0.5);
+  const vs = critters.list.filter((c) => c.kind === 'villager' && !c.dead && !c.swim && !c.onIce && c !== critters.possessed && Math.abs(c.x - cx) < r && Math.abs(c.z - cz) < r && (world.get(Math.floor(c.x), Math.floor(c.y), Math.floor(c.z)) === SNOW || world.get(Math.floor(c.x), Math.floor(c.y - 0.5), Math.floor(c.z)) === SNOW));   // standing in the snow layer
+  if (vs.length < 2) return;
+  const a = vs[(Math.random() * vs.length) | 0], b = vs.filter((o) => o !== a && Math.hypot(o.x - a.x, o.z - a.z) < 6 && Math.hypot(o.x - a.x, o.z - a.z) > 1.2)[0];
+  if (!b) return;
+  const m = new THREE.Mesh(snowballGeo, snowballMat); m.castShadow = true; grid.add(m); live.add(m);
+  const x0 = a.x, y0 = a.y + 1.1, z0 = a.z, d = Math.hypot(b.x - a.x, b.z - a.z); let t = 0;
+  a.walk = false; a.heading = Math.atan2(b.x - a.x, b.z - a.z);
+  transients.push((dt2) => {
+    t += dt2 / (0.35 + d * 0.08); const k = Math.min(1, t);
+    m.position.set(x0 + (b.x - x0) * k, y0 + (b.y + 0.9 - y0) * k + Math.sin(k * Math.PI) * (0.6 + d * 0.15), z0 + (b.z - z0) * k);
+    if (k < 1) return false;
+    fx.burst(m.position.x, m.position.y, m.position.z, 10, 0xffffff, 1.4); grid.remove(m); live.delete(m);
+    if (Math.hypot(m.position.x - cx, m.position.z - cz) < 20) sound.blip(240 + Math.random() * 60, 0.06, 'triangle', 0.025);
+    if (!b.dead && Math.random() < 0.6) snowCd = Math.min(snowCd, 0.6);   // the target throws one back
+    return true;
+  });
+}
 // ---- geese: in autumn a V of geese crosses the sky now and then, flapping, heading south
 const GEESE = 11, gooseGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.55, 0, 0.1), new THREE.Vector3(0, 0, 0.35), new THREE.Vector3(0.55, 0, 0.1), new THREE.Vector3(0, 0, -0.35), new THREE.Vector3(0, 0, 0.35), new THREE.Vector3(0.55, 0, 0.1)]);
 gooseGeo.setIndex([0, 1, 3, 1, 2, 3]); gooseGeo.computeVertexNormals();
@@ -2325,7 +2351,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); } rainRings(dt);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); } rainRings(dt);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
@@ -2560,4 +2586,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, fallen, get frames() { return frames; } };
