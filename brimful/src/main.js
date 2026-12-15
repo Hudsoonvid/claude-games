@@ -424,6 +424,8 @@ const MILESTONES = [
   ['catch', 'Fishers land 100 fish', () => critters.villages.reduce((n, v) => n + (v.fish || 0), 0) >= 100],
   ['leaves', 'Leaves fall in autumn', () => fallen.some((f) => !f.k && f.rest < 0)],
   ['petals', 'Blossom on the wind', () => fallen.some((f) => f.k)],
+  ['kite', 'A kite on the breeze', () => kites.length > 0],
+  ['skate', 'Skating on the ice', () => critters.list.some((c) => c.kind === 'villager' && c.onIce && !c.dead)],
   ['whale', 'See a whale breach', () => state.chron.some((e) => e.t === 'A whale breached')],
   ['star', 'Wish on a shooting star', () => starWished],
   ['year', 'A full year passes', () => state.yearN >= 2],
@@ -592,6 +594,7 @@ const cine = {
 function cineSubject() {
   const pick = [];
   for (const b of boats) if (b.mode !== 'moored') pick.push(() => ({ label: b.mode === 'fish' ? `A fisher of ${b.v.name}, waiting for a bite` : `A fisher of ${b.v.name}, rowing`, at: () => (b.g.parent && boats.includes(b) ? [b.g.position.x, b.g.position.y, b.g.position.z] : null) }));
+  for (const k of kites) pick.push(() => ({ label: `${k.c.name || 'A villager'} flying a kite`, at: () => (kites.includes(k) ? [k.c.x, k.c.y + 3, k.c.z] : null) }));
   if (balloon) pick.push(() => ({ label: 'A balloon drifting over', at: () => (balloon ? [balloon.g.position.x, balloon.g.position.y, balloon.g.position.z] : null) }));
   critters.villages.forEach((v) => { if (!v.ruin) pick.push(() => ({ label: `${v.name}, a ${TIERS[v.tier ?? 0]} of ${critters.population(critters.villages.indexOf(v))} people`, at: () => (critters.villages.includes(v) ? [v.x + 0.5, world.groundY(v.x, v.z) + 1, v.z + 0.5] : null) })); });
   const alive = critters.list.filter((c) => !c.dead);
