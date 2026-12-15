@@ -1540,7 +1540,13 @@ function syncClocks() {
     g.position.set(x + 0.5, y + 7.5, z + 0.5); grid.add(g); clockFaces.set(key, g);
   }
 }
+let bellTod = 0;
 function tickClocks() {
+  if (clockFaces.size && bellTod < 0.5 && state.tod >= 0.5 && state.tod - bellTod < 0.1) {   // the clock towers ring at noon
+    const cx = cam.tx + W / 2, cz = cam.tz + D / 2;
+    for (const v of critters.villages) if (v.clock) { const d = Math.hypot(v.clock[0] - cx, v.clock[2] - cz); if (d < 50) { const vol = 0.05 * (1 - d / 50); for (let k = 0; k < 3; k++) setTimeout(() => { sound.blip(392, 2.2, 'sine', vol); sound.blip(784, 1.4, 'sine', vol * 0.4); }, k * 900); break; } }
+  }
+  bellTod = state.tod;
   for (const g of clockFaces.values()) for (const [hour, minute] of g.userData.hands) { hour.rotation.z = -state.tod * Math.PI * 4; minute.rotation.z = -state.tod * Math.PI * 48; }   // the day is two turns of the hour hand
 }
 // ---- gulls: by day a few white gulls wheel over the fishing boats, or over a stretch of open sea
