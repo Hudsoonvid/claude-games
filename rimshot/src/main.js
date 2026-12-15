@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { XREstimatedLight } from 'three/examples/jsm/webxr/XREstimatedLight.js';
+import { textures as hwTextures } from './hardware.js';
 import { AudioEngine } from './audio/engine.js';
-import { Kit, PRESETS, KINDS } from './kit.js';
+import { Kit, Piece, PRESETS, KINDS } from './kit.js';
 import { Environment } from './env.js';
 import { Stick, stepStick, updateStickVisual, STICK, DEFAULT_PHYSICS } from './physics.js';
 import { Transport, Metronome } from './transport.js';
@@ -24,7 +26,7 @@ const DEFAULTS = {
   haptics: true, pedalInvert: false, spatial: true, snareBuzz: true, inputOffset: 0,
   quality: (navigator.deviceMemory && navigator.deviceMemory < 4) ? 'light' : 'standard',
   noteStyle: 'both', autoKick: false, showRoom: false, ghostKit: false, kit: 'classic',
-  kitOffset: { height: 0, forward: 0, yaw: 0 },
+  kitOffset: { height: 0, forward: 0, yaw: 0 }, shadows: true, hitGlow: false, tomResonance: true,
 };
 
 const HEAD = new THREE.Vector3(0, 1.2, 0.05); // seated head position in kit space, for facing panels
@@ -56,8 +58,11 @@ class App {
     renderer.toneMappingExposure = 1.05;
     renderer.xr.enabled = true;
     renderer.xr.setReferenceSpaceType('local-floor');
+    renderer.shadowMap.enabled = s.shadows;
+    Piece.glow = s.hitGlow;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     const scene = (this.scene = new THREE.Scene());
-    const pm = new THREE.PMREMGenerator(renderer);
+    const pm = (this.pmrem = new THREE.PMREMGenerator(renderer));
     scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
     this.camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.03, 120);
     this.camera.position.set(0.05, 1.42, 0.62);
@@ -70,11 +75,28 @@ class App {
 
     this.env = new Environment(scene);
     this.env.set(s.room);
+    this.setupShadows(this.env.key1, { near: 0.5, far: 9 });
+    this.env.key1.position.set(0.9, 3.4, 1.3);
+    this.env.key1.target.position.set(0, 0.55, -0.45);
+    scene.add(this.env.key1.target);
+    // mixed reality: the kit's shadows fall on the real floor, and real-world lighting is used when the
+    // headset can estimate it
+    this.shadowCatcher = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShadowMaterial({ opacity: 0.42 }));
+    this.shadowCatcher.rotation.x = -Math.PI / 2;
+    this.shadowCatcher.position.y = 0.001;
+    this.shadowCatcher.receiveShadow = true;
+    this.shadowCatcher.visible = false;
+    scene.add(this.shadowCatcher);
+    this.defaultEnvMap = scene.environment;
+    this.xrLight = new XREstimatedLight(renderer);
+    this.xrLight.addEventListener('estimationstart', () => this.useEstimatedLight(true));
+    this.xrLight.addEventListener('estimationend', () => this.useEstimatedLight(false));
 
     // audio + kit
     this.audio = new AudioEngine();
     this.audio.spatial = s.spatial;
     this.audio.snareWires = s.snareBuzz;
+    this.audio.tomResonance = s.tomResonance;
     this.kit = new Kit();
     scene.add(this.kit.root);
     this.kit.on('add', (p) => { this.audio.attachPiece(p); this.placeAudio(p); });
@@ -139,6 +161,7 @@ class App {
     this.ui = new DesktopUI(this, this.tabs);
     this.setMode('free');
 
+    this.captureRoomEnv();
     this.last = performance.now() / 1000;
     renderer.setAnimationLoop((t, frame) => this.frame(t, frame));
     this.setupStart();
@@ -241,7 +264,7 @@ class App {
     try {
       const session = await navigator.xr.requestSession(mode, {
         requiredFeatures: ['local-floor'],
-        optionalFeatures: ['bounded-floor', 'hand-tracking', 'layers'],
+        optionalFeatures: ['bounded-floor', 'hand-tracking', 'layers', ...(mode === 'immersive-ar' ? ['light-estimation'] : [])],
       });
       this.isAR = mode === 'immersive-ar';
       await this.renderer.xr.setSession(session);
@@ -250,11 +273,15 @@ class App {
         session.updateTargetFrameRate(Math.max(...session.supportedFrameRates)).catch(() => {});
       }
       this.renderer.xr.setFoveation?.(0.25);
-      if (this.isAR) this.env.setVisible(this.settings.showRoom);
+      if (this.isAR) { this.env.setVisible(this.settings.showRoom); if (!this.settings.showRoom) this.scene.environment = this.defaultEnvMap; }
+      this.shadowCatcher.visible = this.isAR && !this.settings.showRoom;
       this.menu.mesh.visible = true;
       this.audio.ctx.resume();
       session.addEventListener('end', () => {
         this.isAR = false;
+        this.shadowCatcher.visible = false;
+        this.useEstimatedLight(false);
+        this.scene.environment = this.roomEnvRT?.texture || this.defaultEnvMap;
         this.env.setVisible(true);
         this.menu.mesh.visible = false;
         for (const k of ['left', 'right']) { this.sticks[k].has = false; }
@@ -268,41 +295,108 @@ class App {
 
   // ---------------------------------------------------------------- scene helpers
 
+  // A lathe-turned hickory stick (7A-ish: 13.7 mm, long taper, acorn tip), grip at the origin, tip at -Z.
   makeStickMesh() {
-    const g = new THREE.Group();
-    const wood = new THREE.MeshStandardMaterial({ color: 0xd8b07a, roughness: 0.55 });
-    const geo = new THREE.CylinderGeometry(0.0045, 0.0072, STICK.length, 12);
+    const L = STICK.length;
+    const prof = [
+      [0, 0], [0.0042, 0.0004], [0.006, 0.0016], [0.0067, 0.0035], [0.00685, 0.007],
+      [0.00685, L * 0.62], [0.0062, L * 0.75], [0.0052, L * 0.86], [0.0043, L * 0.925], [0.0040, L * 0.935],
+      [0.0047, L * 0.948], [0.0054, L * 0.962], [0.0055, L * 0.972], [0.0047, L * 0.986], [0.003, L * 0.995], [0.0008, L * 0.9995], [0, L],
+    ].map(([r, y]) => new THREE.Vector2(r, y));
+    const geo = new THREE.LatheGeometry(prof, 20);
     geo.rotateX(-Math.PI / 2);
-    geo.translate(0, 0, -(STICK.tipFromGrip - STICK.length / 2));
-    const shaft = new THREE.Mesh(geo, wood);
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.0062, 12, 8), wood);
-    tip.scale.set(1, 1, 1.4);
-    tip.position.z = -STICK.tipFromGrip;
-    const tape = new THREE.Mesh(new THREE.CylinderGeometry(0.0078, 0.0078, 0.09, 12).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.9 }));
-    tape.position.z = 0.04;
-    g.add(shaft, tip, tape);
+    geo.translate(0, 0, L - STICK.tipFromGrip);
+    geo.computeVertexNormals();
+    const wood = new THREE.MeshPhysicalMaterial({ map: hwTextures().hickory, roughness: 0.5, clearcoat: 0.35, clearcoatRoughness: 0.4 });
+    const stick = new THREE.Mesh(geo, wood);
+    stick.castShadow = true;
+    const g = new THREE.Group();
+    g.add(stick);
     return g;
   }
 
+  // Reflections and image-based light come from the room you're in: render it into a cube map from
+  // just above the kit (the kit itself is left out), so the chrome and cymbals mirror the real space.
+  captureRoomEnv() {
+    if (this.isAR) return;
+    const hide = [this.kit.root, this.stickMeshes.left, this.stickMeshes.right, this.shadowCatcher];
+    const vis = hide.map((o) => o.visible);
+    hide.forEach((o) => { o.visible = false; });
+    const g = this.env.group;
+    const env = this.scene.environment;
+    this.scene.environment = this.defaultEnvMap;
+    g.position.set(0, -1.15, 0.35);
+    g.updateMatrixWorld(true);
+    const rt = this.pmrem.fromScene(this.scene, 0.015, 0.05, 60);
+    g.position.set(0, 0, 0);
+    g.updateMatrixWorld(true);
+    hide.forEach((o, i) => { o.visible = vis[i]; });
+    this.roomEnvRT?.dispose();
+    this.roomEnvRT = rt;
+    this.scene.environment = this.estimating ? env : rt.texture;
+    this.scene.environmentIntensity = 1.25;
+  }
+
+  setupShadows(light, { near = 0.5, far = 9, size = 1.5 } = {}) {
+    light.castShadow = true;
+    light.shadow.mapSize.set(2048, 2048);
+    const c = light.shadow.camera;
+    c.left = c.bottom = -size; c.right = c.top = size; c.near = near; c.far = far;
+    c.updateProjectionMatrix();
+    light.shadow.bias = -0.0004;
+    light.shadow.normalBias = 0.012;
+    light.shadow.radius = 4;
+  }
+
+  // In mixed reality, light the kit with the headset's estimate of the real room's light.
+  useEstimatedLight(on) {
+    if (on === !!this.estimating) return;
+    this.estimating = on;
+    const xl = this.xrLight;
+    if (on) {
+      this.scene.add(xl);
+      this.setupShadows(xl.directionalLight, { near: -4, far: 6 });
+      this.env.key1.visible = this.env.hemi.visible = false;
+      if (xl.environment) this.scene.environment = xl.environment;
+    } else {
+      this.scene.remove(xl);
+      this.env.key1.visible = this.env.hemi.visible = true;
+      this.scene.environment = this.isAR ? this.defaultEnvMap : (this.roomEnvRT?.texture || this.defaultEnvMap);
+    }
+  }
+
+  // A wooden mechanical metronome on a small side table next to the hi-hat.
   makeMetronome() {
     const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 4), new THREE.MeshStandardMaterial({ color: 0x5a341c, roughness: 0.8, metalness: 0, flatShading: true }));
+    const wood = new THREE.MeshPhysicalMaterial({ color: 0x6b3a1c, map: hwTextures().shellGrain, roughness: 0.45, clearcoat: 0.8, clearcoatRoughness: 0.15 });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.078, 0.17, 4, 1), wood);
     body.rotation.y = Math.PI / 4;
+    body.position.y = 0.005;
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.12), new THREE.MeshStandardMaterial({ color: 0x1a120c, roughness: 0.7 }));
+    face.position.set(0, -0.005, 0.0335); face.rotation.x = -0.36;
+    const scale = new THREE.Mesh(new THREE.PlaneGeometry(0.012, 0.1), new THREE.MeshStandardMaterial({ color: 0xd8c9a0, metalness: 0.6, roughness: 0.35 }));
+    scale.position.set(0.016, -0.002, 0.036); scale.rotation.x = -0.36;
     const arm = new THREE.Group();
-    const rod = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.13, 0.004), new THREE.MeshStandardMaterial({ color: 0xdddddd, metalness: 1, roughness: 0.2 }));
-    rod.position.y = 0.065;
-    const weight = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.012, 0.01), new THREE.MeshStandardMaterial({ color: 0xc9a04a, metalness: 1, roughness: 0.3 }));
-    weight.position.y = 0.09;
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.0016, 0.0016, 0.15, 6), new THREE.MeshStandardMaterial({ color: 0xdddddd, metalness: 1, roughness: 0.2 }));
+    rod.position.y = 0.075;
+    const weight = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.014, 4), new THREE.MeshStandardMaterial({ color: 0xc9a04a, metalness: 1, roughness: 0.3 }));
+    weight.position.y = 0.1;
     arm.add(rod, weight);
-    arm.position.set(0, -0.06, 0.03);
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), new THREE.MeshBasicMaterial({ color: 0x331111 }));
-    lamp.position.set(0, -0.04, 0.045);
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1, 6), new THREE.MeshStandardMaterial({ color: 0x777777, metalness: 1, roughness: 0.3 }));
-    pole.position.y = -0.58;
-    g.add(body, arm, lamp, pole);
+    arm.position.set(0, -0.06, 0.045);
+    arm.rotation.x = -0.36;
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.006, 10, 8), new THREE.MeshBasicMaterial({ color: 0x331111 }));
+    lamp.position.set(0, -0.068, 0.058);
+    const tableTop = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.022, 40), wood);
+    tableTop.position.y = -0.091;
+    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1, 12), new THREE.MeshStandardMaterial({ color: 0x2b2d31, metalness: 0.85, roughness: 0.4 }));
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.02, 32), new THREE.MeshStandardMaterial({ color: 0x1d1e21, metalness: 0.7, roughness: 0.5 }));
+    for (const m of [body, tableTop, pedestal, foot, arm.children[0], arm.children[1]]) { m.castShadow = true; m.receiveShadow = true; }
+    g.add(body, face, scale, arm, lamp, tableTop, pedestal, foot);
     g.position.set(-0.74, 0.98, -0.5);
     this.metroArm = arm;
     this.metroLamp = lamp;
+    this.metroPedestal = pedestal;
+    this.metroFoot = foot;
     return g;
   }
 
@@ -334,7 +428,8 @@ class App {
   strike(piece, zone, vel, opts = {}) {
     if (!this.audio.ctx || !piece) return;
     const time = this.audio.now;
-    const res = this.audio.hit(piece, zone, vel, { openness: opts.openness });
+    const pos = opts.point && piece.radius ? Math.hypot(opts.point.x, opts.point.z) / piece.radius : undefined;
+    const res = this.audio.hit(piece, zone, vel, { openness: opts.openness, pos });
     piece.react(vel, opts.point);
     this.env.hit(vel);
     const open = piece.kind === 'hihat' ? (opts.openness ?? this.audio.hat.openness) : undefined;
@@ -342,7 +437,7 @@ class App {
     this.highway.onHit(piece, zone, vel, time);
     this.rudiments.onHit(piece, zone, vel, time, opts.hand);
     const z = this.audio.bank?.[{ kick: 'kick', snare: 'snare', tom: 'tom', crash: 'crash', ride: 'ride', hihat: 'hihat' }[piece.kind]];
-    this.lastHit = { piece, zone: res?.zone?.startsWith('o') ? `${zone} · open ${Math.round(open * 100)}%` : zone, vel, layer: res?.layer, take: res?.take, L: z ? Object.values(z)[0].L : 0, hand: opts.hand, predicted: opts.predicted };
+    this.lastHit = { piece, zone: res?.zone?.startsWith('o') ? `${zone} · open ${Math.round(open * 100)}%` : zone, vel, layer: res?.layer, take: res?.take, blend: res?.blend, L: z ? Object.values(z)[0].L : 0, hand: opts.hand, predicted: opts.predicted };
     if (this.editMode && piece.id !== this.selectedId) { this.selectedId = piece.id; this.refreshSoon(); }
     if (!this.renderer.xr.isPresenting && opts.hand && (opts.hand === 'L' || opts.hand === 'R')) this.deskStrike(opts.hand === 'L' ? 'left' : 'right', piece, opts.point);
   }
@@ -577,7 +672,7 @@ class App {
 
   // ---------------------------------------------------------------- settings
 
-  setRoom(k) { this.settings.room = k; this.env.set(k); if (this.isAR) this.env.setVisible(this.settings.showRoom); this.audio.setRoom(k); this.setReverb(this.settings.reverb); this.save(); }
+  setRoom(k) { this.settings.room = k; this.env.set(k); this.captureRoomEnv(); if (this.isAR) this.env.setVisible(this.settings.showRoom); this.audio.setRoom(k); this.setReverb(this.settings.reverb); this.save(); }
   setReverb(v) {
     this.settings.reverb = v;
     if (this.audio.ctx) {
@@ -588,7 +683,22 @@ class App {
   }
   setVolume(v) { this.settings.volume = v; if (this.audio.ctx) this.audio.master.gain.setTargetAtTime(0.9 * v, this.audio.now, 0.03); this.save(); }
   setSpatial(v) { this.settings.spatial = v; this.audio.setSpatial(v); this.save(); }
-  setShowRoom(v) { this.settings.showRoom = v; this.env.setVisible(v || !this.isAR); this.save(); }
+  setShadows(v) {
+    this.settings.shadows = v;
+    this.renderer.shadowMap.enabled = v;
+    this.scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
+    this.save();
+  }
+
+  setHitGlow(v) { this.settings.hitGlow = v; Piece.glow = v; this.save(); }
+
+  setShowRoom(v) {
+    this.settings.showRoom = v;
+    this.env.setVisible(v || !this.isAR);
+    this.shadowCatcher.visible = this.isAR && !v;
+    if (this.isAR && !this.estimating) this.scene.environment = v ? (this.roomEnvRT?.texture || this.defaultEnvMap) : this.defaultEnvMap;
+    this.save();
+  }
 
   setGhost(v) {
     this.settings.ghostKit = v;
@@ -631,7 +741,7 @@ class App {
   lastHitText() {
     const h = this.lastHit;
     if (!h) return '—';
-    return `${h.piece.name} · ${h.zone} · vel ${Math.round(h.vel * 127)}${h.layer !== undefined ? ` · layer ${h.layer + 1}/${h.L} take ${h.take + 1}` : ''}${h.predicted ? ' · predicted' : ''}`;
+    return `${h.piece.name} · ${h.zone} · vel ${Math.round(h.vel * 127)}${h.layer !== undefined ? ` · layer ${h.layer + 1}/${h.L} take ${h.take + 1}` : ''}${h.blend !== undefined ? ` · ${h.blend}% toward edge` : ''}${h.predicted ? ' · predicted' : ''}`;
   }
 
   // ---------------------------------------------------------------- UI glue
@@ -691,6 +801,10 @@ class App {
     const on = this.transport.running && (this.metronome.enabled || this.metronome.countInOnly);
     const b = this.transport.beat;
     this.metroArm.rotation.z = on ? Math.sin(b * Math.PI) * 0.45 : this.metroArm.rotation.z * 0.9;
+    const floor = this.kit.floorY() - this.metroDevice.position.y; // floor height in the metronome's frame
+    this.metroPedestal.scale.y = Math.max(0.05, -0.102 - floor);
+    this.metroPedestal.position.y = (-0.102 + floor) / 2;
+    this.metroFoot.position.y = floor + 0.01;
     this.metroFlash = Math.max(0, (this.metroFlash || 0) - dt * 6);
     this.metroLamp.material.color.setRGB(0.2 + this.metroFlash * (this.metroAccent ? 1 : 0.4), 0.07 + this.metroFlash * (this.metroAccent ? 0.3 : 0.9), 0.07 + this.metroFlash * 0.2);
   }
@@ -740,6 +854,25 @@ class App {
       mesh.visible = true;
     }
     for (const g of Object.values(this.grabs)) if (g) this.updateGrab(g);
+    this.updatePress(dt);
+  }
+
+  // A stick left resting on (or buried into) a head mutes it after a moment: dead strokes and
+  // stick-on-head muting. The head also shows the dent.
+  updatePress(dt) {
+    for (const p of this.kit.pieces) {
+      if (p.surface !== 'drum') continue;
+      let depth = 0;
+      for (const side of ['left', 'right']) {
+        const st = this.sticks[side];
+        if (!st.has) continue;
+        const l = st.tip.clone().applyMatrix4(p.invMatrix);
+        if (Math.hypot(l.x, l.z) < p.radius * 0.96 && l.y < -0.002 && l.y > -0.06) depth = Math.max(depth, -l.y);
+      }
+      p.press = Math.min(1, depth / 0.02);
+      p.pressT = depth > 0 ? (p.pressT || 0) + dt : 0;
+      if (p.pressT > 0.045) this.audio.damp(p, 0.1, 0.035);
+    }
   }
 
   stickHit(side, hit) {
@@ -814,6 +947,17 @@ class App {
         p.chokeHeld = true;
         this.chokes[side].push(p);
         if (this.settings.haptics) this.xr.haptic(side, 0.4, 14);
+      }
+    }
+    // mute a drum by laying your hand on its head
+    for (const p of this.kit.pieces) {
+      if (p.surface !== 'drum') continue;
+      const l = h.pos.clone().applyMatrix4(p.invMatrix);
+      if (Math.hypot(l.x, l.z) < p.radius + 0.02 && l.y > -0.04 && l.y < 0.09) {
+        this.audio.damp(p, 0.05, 0.05);
+        p.chokeHeld = true;
+        this.chokes[side].push(p);
+        if (this.settings.haptics) this.xr.haptic(side, 0.3, 12);
       }
     }
   }

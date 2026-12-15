@@ -74,7 +74,7 @@ export function buildTabs(app) {
         { type: 'stepper', label: 'Kit height', get: () => Math.round(app.kit.offset.height * 100), set: (v) => app.setKitOffset('height', v / 100), step: 1, fmt: (v) => `${v > 0 ? '+' : ''}${v} cm` },
         { type: 'stepper', label: 'Kit distance', get: () => Math.round(app.kit.offset.forward * 100), set: (v) => app.setKitOffset('forward', v / 100), step: 1, fmt: (v) => `${v > 0 ? '+' : ''}${v} cm` },
         { type: 'button', label: 'Calibrate height to my sticks', press: () => app.calibrate(), hint: 'hold both stick tips where the snare should be' },
-        { type: 'choice', label: 'Finish', options: [['#8c1c22', 'Wine'], ['#151515', 'Black'], ['#2b4a6b', 'Blue'], ['#c9c2b4', 'Pearl'], ['#5a6b2a', 'Olive']], get: () => app.kit.color, set: (v) => app.setKitColor(v) },
+        { type: 'choice', label: 'Finish', options: [['#8c1c22', 'Wine'], ['#151515', 'Black'], ['#2b4a6b', 'Blue'], ['#c9c2b4', 'Pearl'], ['#5a6b2a', 'Olive'], ['#c99a62', 'Maple']], get: () => app.kit.color, set: (v) => app.setKitColor(v) },
       ],
     },
     {
@@ -85,6 +85,8 @@ export function buildTabs(app) {
         { type: 'stepper', label: 'Click volume', get: () => Math.round(app.metronome.volume * 100), set: (v) => { app.metronome.volume = Math.max(0, Math.min(150, v)) / 100; s.clickVol = app.metronome.volume; app.save(); }, step: 10, fmt: (v) => `${v}%` },
         { type: 'toggle', label: 'Show room (passthrough)', get: () => s.showRoom, set: (v) => app.setShowRoom(v), show: () => app.isAR },
         { type: 'toggle', label: 'Ghost kit (align to e-kit)', get: () => s.ghostKit, set: (v) => app.setGhost(v) },
+        { type: 'toggle', label: 'Shadows', get: () => s.shadows, set: (v) => app.setShadows(v) },
+        { type: 'toggle', label: 'Glow on hits', hint: 'off = heads and cymbals look like real ones', get: () => s.hitGlow, set: (v) => app.setHitGlow(v) },
       ],
     },
     {
@@ -103,6 +105,7 @@ export function buildTabs(app) {
       id: 'audio', label: 'Audio', controls: [
         { type: 'toggle', label: '3D audio (HRTF)', get: () => s.spatial, set: (v) => app.setSpatial(v) },
         { type: 'toggle', label: 'Snare buzz from kick/toms', get: () => s.snareBuzz, set: (v) => { s.snareBuzz = v; app.audio.snareWires = v; app.save(); } },
+        { type: 'toggle', label: 'Toms ring in sympathy', get: () => s.tomResonance, set: (v) => { s.tomResonance = v; app.audio.tomResonance = v; app.save(); } },
         { type: 'stepper', label: 'Input offset', get: () => s.inputOffset, set: (v) => { s.inputOffset = Math.max(-80, Math.min(80, v)); app.highway.inputOffset = s.inputOffset; app.save(); }, step: 2, fmt: (v) => `${v > 0 ? '+' : ''}${v} ms` },
         { type: 'choice', label: 'Sample bank', options: Object.entries(QUALITY).map(([k, q]) => [k, q.label.split(' ')[0]]), get: () => s.quality, set: (v) => { s.quality = v; app.save(); app.toast('Sample bank changes apply on next launch'); } },
         { type: 'info', label: 'Latency', get: () => app.latencyText() },

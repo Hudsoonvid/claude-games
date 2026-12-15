@@ -47,12 +47,27 @@ function tex(name) {
         g.fillRect(x * 32 + (y % 2) * 16 + 1, y * 16 + 1, 30, 14);
       }
     }, [8, 3]),
-    rug: () => canvasTex(512, 512, (g, w, h) => {
-      g.fillStyle = '#6b1f1f'; g.beginPath(); g.arc(w / 2, h / 2, w / 2, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = '#d4a34a'; g.lineWidth = 10;
-      for (const r of [0.46, 0.4, 0.22]) { g.beginPath(); g.arc(w / 2, h / 2, w * r, 0, Math.PI * 2); g.stroke(); }
-      g.fillStyle = '#1e3f5a';
-      for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; g.beginPath(); g.arc(w / 2 + Math.cos(a) * w * 0.31, h / 2 + Math.sin(a) * h * 0.31, 18, 0, Math.PI * 2); g.fill(); }
+    // a worn wool rug: wine field, navy and sand borders, small repeating motifs, woven grain
+    rug: () => canvasTex(1024, 768, (g, w, h) => {
+      g.fillStyle = '#4e1d1f'; g.fillRect(0, 0, w, h);
+      const band = (inset, width, col) => { g.strokeStyle = col; g.lineWidth = width; g.strokeRect(inset, inset, w - inset * 2, h - inset * 2); };
+      band(26, 40, '#1f2838'); band(56, 8, '#b89766'); band(74, 22, '#3a2a22'); band(92, 5, '#b89766');
+      for (let y = 140; y < h - 120; y += 56) for (let x = 140; x < w - 120; x += 56) {
+        const cx = x + ((y / 56) % 2) * 28, cy = y;
+        g.fillStyle = (x + y) % 112 === 0 ? '#6a2a24' : '#3c1518';
+        g.beginPath(); g.moveTo(cx, cy - 16); g.lineTo(cx + 12, cy); g.lineTo(cx, cy + 16); g.lineTo(cx - 12, cy); g.closePath(); g.fill();
+        g.fillStyle = '#9a7a52'; g.fillRect(cx - 2, cy - 2, 4, 4);
+      }
+      g.fillStyle = '#2b3446'; g.beginPath(); g.ellipse(w / 2, h / 2, 120, 80, 0, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#b89766'; g.lineWidth = 4; g.beginPath(); g.ellipse(w / 2, h / 2, 104, 66, 0, 0, Math.PI * 2); g.stroke();
+      const img = g.getImageData(0, 0, w, h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const n = (Math.random() - 0.5) * 22 + ((x + y) % 3 === 0 ? -6 : 0) + (y % 4 === 0 ? -5 : 0);
+        const wear = Math.exp(-(((x - w / 2) / 260) ** 2 + ((y - h * 0.58) / 180) ** 2)) * 26; // scuffed where the throne sits
+        for (let c = 0; c < 3; c++) img.data[i + c] = Math.max(0, Math.min(255, img.data[i + c] + n + wear * (c === 2 ? 0.6 : 0.8)));
+      }
+      g.putImageData(img, 0, 0);
     }),
     stage: () => canvasTex(256, 256, (g, w, h) => {
       g.fillStyle = '#151518'; g.fillRect(0, 0, w, h);
@@ -74,6 +89,7 @@ function box(w, h, d, mat, x, y, z) {
 function roomShell(g, { w, d, h, wall, floor, ceil = 0x1a1a1a, back = 0 }) {
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(w, d), floor);
   fl.rotation.x = -Math.PI / 2; fl.position.z = back;
+  fl.receiveShadow = true;
   g.add(fl);
   const ce = new THREE.Mesh(new THREE.PlaneGeometry(w, d), std({ color: ceil }));
   ce.rotation.x = Math.PI / 2; ce.position.set(0, h, back);
@@ -86,18 +102,32 @@ function roomShell(g, { w, d, h, wall, floor, ceil = 0x1a1a1a, back = 0 }) {
   }
 }
 
-function rug(g, r = 1.3) {
-  const m = new THREE.Mesh(new THREE.CircleGeometry(r, 48), std({ map: tex('rug'), roughness: 1 }));
-  m.rotation.x = -Math.PI / 2; m.position.set(0, 0.004, -0.35);
+function rug(g) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.008, 1.75), std({ map: tex('rug'), roughness: 1 }));
+  m.position.set(0, 0.004, -0.3);
+  m.receiveShadow = true;
   g.add(m);
 }
 
 function throne(g) {
-  const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.16, 0.08, 24), std({ color: 0x111111, roughness: 0.6 }));
-  seat.position.set(0, 0.52, 0.08);
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.48, 8), new THREE.MeshStandardMaterial({ color: 0xcccccc, metalness: 1, roughness: 0.25 }));
-  post.position.set(0, 0.24, 0.08);
-  g.add(seat, post);
+  const prof = [[0, 0], [0.15, 0], [0.168, 0.012], [0.176, 0.04], [0.172, 0.068], [0.158, 0.084], [0.12, 0.092], [0, 0.094]].map(([x, y]) => new THREE.Vector2(x, y));
+  const fabric = std({ color: 0x18181a, roughness: 0.85, map: tex('carpet') });
+  const seat = new THREE.Mesh(new THREE.LatheGeometry(prof, 40), fabric);
+  seat.position.set(0, 0.5, 0.08);
+  const chrome = new THREE.MeshStandardMaterial({ color: 0xd8dce2, metalness: 1, roughness: 0.18 });
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.46, 12), chrome);
+  post.position.set(0, 0.27, 0.08);
+  const parts = [seat, post];
+  for (let i = 0; i < 3; i++) {
+    const a = i / 3 * Math.PI * 2 + 0.3;
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.36, 8), chrome);
+    leg.position.set(Math.cos(a) * 0.13, 0.11, 0.08 + Math.sin(a) * 0.13);
+    leg.lookAt(Math.cos(a) * 0.29, 0, 0.08 + Math.sin(a) * 0.29);
+    leg.rotateX(Math.PI / 2);
+    parts.push(leg);
+  }
+  for (const p of parts) { p.castShadow = true; p.receiveShadow = true; }
+  g.add(...parts);
 }
 
 function spotCone(color, len = 6, radius = 1.2) {
@@ -141,7 +171,7 @@ export class Environment {
     this.scene.background = new THREE.Color(bg);
     this.scene.fog = key === 'arena' ? new THREE.Fog(0x05050c, 8, 40) : key === 'club' ? new THREE.Fog(0x0b0a10, 6, 18) : null;
     if (key === 'booth') {
-      roomShell(g, { w: 2.8, d: 2.8, h: 2.3, back: -0.4, wall: std({ map: tex('foam') }), floor: std({ map: tex('carpet') }) });
+      roomShell(g, { w: 2.8, d: 2.8, h: 2.3, back: -0.4, ceil: 0x3a3d44, wall: std({ map: tex('foam') }), floor: std({ map: tex('carpet') }) });
       const lamp = new THREE.PointLight(0xffd7a8, 1.6, 6, 1.2);
       lamp.position.set(0, 2.1, -0.4);
       g.add(lamp);
@@ -150,7 +180,7 @@ export class Environment {
       g.add(fixture);
       this.hemi.intensity = 0.5; this.key1.intensity = 0.8;
     } else if (key === 'studio') {
-      roomShell(g, { w: 7, d: 6, h: 3.2, back: -0.8, wall: std({ color: 0x8a7a68 }), floor: std({ map: tex('wood'), roughness: 0.55 }) });
+      roomShell(g, { w: 7, d: 6, h: 3.2, back: -0.8, ceil: 0x8a8178, wall: std({ color: 0x8a7a68 }), floor: std({ map: tex('wood'), roughness: 0.55 }) });
       const panelMat = std({ map: tex('wood'), color: 0xcaa27a });
       for (let i = 0; i < 6; i++) {
         const p = box(0.9, 1.3, 0.12, panelMat, -2.6 + i * 1.05, 1.6, -3.7);

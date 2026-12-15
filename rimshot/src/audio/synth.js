@@ -136,6 +136,16 @@ function renderTom(zone, v, r) {
   return fadeTail(normalize(out), SR);
 }
 
+// A tom ringing in sympathy: head modes only, no stick, swelling in over a few milliseconds.
+function renderTomReso(v, r) {
+  const out = buf(1.3);
+  const f0 = TOM.f0 * (1 + (r() - 0.5) * 0.008);
+  membrane(out, r, f0, { amps: TOM.amps, decays: TOM.decays, lowW: 1, highW: 0.35, decayK: 1.25 + 0.2 * v, glide: 0.01, glideTau: 0.05 });
+  const n = Math.round(0.012 * SR);
+  for (let i = 0; i < n; i++) out[i] *= i / n;
+  return fadeTail(normalize(out), SR);
+}
+
 // ---------------------------------------------------------------- cymbals
 
 const CYM = {
@@ -291,6 +301,7 @@ export function planBank(qualityKey = 'standard') {
   add('kick', 'center', q.vl, q.rr, seeded(renderKick, 'kick'));
   for (const z of ['center', 'edge', 'rim', 'rimshot']) add('snare', z, q.vl, q.rr, seeded((v, r) => renderSnare(z, v, r), 'snare', z));
   for (const z of ['center', 'edge', 'rim', 'rimshot']) add('tom', z, q.vl, q.rr, seeded((v, r) => renderTom(z, v, r), 'tom', z));
+  add('tom', 'reso', 2, 2, seeded(renderTomReso, 'tomreso'));
 
   const cymCache = new Map();
   const cym = (type, zone, rr) => {
@@ -344,4 +355,4 @@ export async function renderBank(plan, makeBuffer, onProgress, sliceMs = 24) {
 }
 
 // Exposed for tests / tooling.
-export const _render = { renderKick, renderSnare, renderTom, cymbalComponents, cymbalMix, hatComponents, hatMix, renderChick, renderSplash, renderBuzz };
+export const _render = { renderKick, renderSnare, renderTom, renderTomReso, cymbalComponents, cymbalMix, hatComponents, hatMix, renderChick, renderSplash, renderBuzz };

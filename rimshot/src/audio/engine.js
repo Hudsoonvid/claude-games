@@ -1,6 +1,7 @@
 // The audio engine: velocity-layered round-robin banks, per-piece HRTF spatialisation,
 // convolution reverb per room, hi-hat pedal state machine, cymbal chokes and swells,
-// and sympathetic snare buzz.
+// sympathetic snare buzz and tom resonance, strike-position timbre, and muting (dead strokes,
+// hands or sticks resting on a head).
 import { planBank, renderBank, BANK_SR, REF, HAT_STATES } from './synth.js';
 import { ROOMS, makeIR } from './rooms.js';
 
@@ -11,6 +12,18 @@ const MAX_VOICES = 12;
 
 // Ghost notes sit about 20 dB under a full stroke.
 export const dynamics = (v) => 0.03 + 0.97 * Math.pow(Math.max(0, Math.min(1, v)), 1.7);
+
+const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// Where on the surface a hit lands changes the sound continuously: on a drum, moving out from the
+// centre brings in the higher head modes and ring; on a cymbal, moving out across the bow brings in
+// the crashy edge. Returns [zoneA, zoneB, mix 0..1] or null. pos = distance from centre / radius.
+export function positionBlend(inst, zone, pos) {
+  if (pos == null || !Number.isFinite(pos)) return null;
+  if ((inst === 'snare' || inst === 'tom') && (zone === 'center' || zone === 'edge')) return ['center', 'edge', smooth(0.28, 0.9, pos)];
+  if ((inst === 'crash' || inst === 'ride') && (zone === 'bow' || zone === 'edge')) return ['bow', 'edge', smooth(0.7, 0.97, pos)];
+  return null;
+}
 
 export class AudioEngine {
   constructor() {
@@ -23,6 +36,7 @@ export class AudioEngine {
     this.hat = { openness: 0, lastT: 0, speed: 0, closedAt: -1, chickVel: 0, piece: null };
     this.spatial = true;
     this.snareWires = true;
+    this.tomResonance = true;
     this.buzzAmount = 1;
     this.roomKey = 'studio';
     this.listeners = new Set();
@@ -215,7 +229,7 @@ export class AudioEngine {
   // ------------------------------------------------------------ playing
 
   // Main entry: a strike on a piece. Returns info used for UI telemetry.
-  hit(piece, zone, vel, { when, openness, choke } = {}) {
+  hit(piece, zone, vel, { when, openness, choke, pos } = {}) {
     if (!this.ctx || !this.bank || !piece.audio) return null;
     const t = Math.max(when ?? this.ctx.currentTime, this.ctx.currentTime);
     vel = Math.max(0.001, Math.min(1, vel));
@@ -236,10 +250,32 @@ export class AudioEngine {
           v.g.gain.setTargetAtTime(v.level, t, 0.02);
         }
       }
-      const vv = this.voice(piece, s.buffer, base * (ZONE_GAIN[zone] ?? 1), t, rate, { zone });
-      if ((choke ?? piece.chokeHeld) && vv) this.release(vv, t + 0.05, 0.02);
-      out = { zone, layer: s.layer, take: s.take };
-      if ((inst === 'kick' || inst === 'tom') && this.snareWires) this.sympathetic(piece, vel, t);
+      if (inst === 'snare' || inst === 'tom' || inst === 'kick') {
+        // the stick (or beater) touching a ringing head stops part of its vibration
+        for (const v of piece.audio.voices) {
+          if (v.released || v.zone === 'reso') continue;
+          v.level *= 0.6;
+          v.g.gain.setTargetAtTime(v.level, t, 0.006);
+        }
+      }
+      const blend = positionBlend(inst, zone, pos);
+      const voices = [];
+      if (blend && this.bank[inst][blend[0]] && this.bank[inst][blend[1]]) {
+        const [za, zb, m] = blend;
+        const sb = this.pick(inst, zb, vel);
+        const ga = Math.cos(m * Math.PI / 2), gb = Math.sin(m * Math.PI / 2);
+        const zg = (ZONE_GAIN[za] ?? 1) * (1 - m) + (ZONE_GAIN[zb] ?? 1) * m;
+        const sa = za === zone ? s : this.pick(inst, za, vel);
+        const sB = zb === zone ? s : sb;
+        if (sa && ga > 0.05) voices.push(this.voice(piece, sa.buffer, base * zg * ga, t, rate, { zone: za }));
+        if (sB && gb > 0.05) voices.push(this.voice(piece, sB.buffer, base * zg * gb, t, rate, { zone: zb }));
+        out = { zone, layer: s.layer, take: s.take, blend: Math.round(m * 100) };
+      } else {
+        voices.push(this.voice(piece, s.buffer, base * (ZONE_GAIN[zone] ?? 1), t, rate, { zone }));
+        out = { zone, layer: s.layer, take: s.take };
+      }
+      if (choke ?? piece.chokeHeld) for (const vv of voices) if (vv) this.release(vv, t + 0.05, 0.02);
+      if (inst === 'kick' || inst === 'tom' || inst === 'snare') this.sympathetic(piece, vel, t);
     }
     for (const fn of this.listeners) fn(piece, zone, vel, t);
     return out;
@@ -263,16 +299,41 @@ export class AudioEngine {
     return info;
   }
 
-  // Kick and tom hits rattle the snare wires a little.
+  // Kick and tom hits rattle the snare wires a little, and the toms ring along with loud kick, snare
+  // and tom hits nearby (each at its own pitch).
   sympathetic(piece, vel, t) {
+    if (this.tomResonance && vel > 0.3) {
+      for (const tom of this.pieces) {
+        if (tom === piece || tom.kind !== 'tom' || !tom.audio || tom.chokeHeld) continue;
+        const prox = piece.center && tom.center ? Math.max(0.2, 1 - piece.center.distanceTo(tom.center) / 1.4) : 0.5;
+        const amt = (piece.kind === 'kick' ? 0.05 : 0.035) * ((vel - 0.3) / 0.7) * prox;
+        const s = amt > 0.003 && this.pick('tom', 'reso', vel);
+        if (s) this.voice(tom, s.buffer, amt * PIECE_GAIN.tom, t + 0.006, this.rate(tom), { zone: 'reso' });
+      }
+    }
     const sn = this.snare;
-    if (!sn || !sn.audio || vel < 0.35) return;
+    if (!this.snareWires || piece === sn || piece.kind === 'snare' || !sn || !sn.audio || vel < 0.35) return;
     const amt = (piece.kind === 'kick' ? 0.06 : 0.09) * ((vel - 0.35) / 0.65) * this.buzzAmount;
     let prox = 1;
     if (piece.center && sn.center) prox = Math.max(0.3, 1 - piece.center.distanceTo(sn.center) / 1.2);
     const s = this.pick('buzz', 'wires', vel);
     if (!s || amt * prox < 0.002) return;
     this.voice(sn, s.buffer, amt * prox * (PIECE_GAIN.snare), t + 0.004, 1, { zone: 'buzz' });
+  }
+
+  // Something resting on the head (a buried stick, a hand): the ring dies quickly but not instantly.
+  damp(piece, amount = 0.12, tc = 0.04) {
+    if (!piece.audio || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    for (const v of piece.audio.voices) {
+      if (v.released || v.damped) continue;
+      v.damped = true;
+      v.level *= amount;
+      const cur = v.g.gain.value;
+      v.g.gain.cancelScheduledValues(t);
+      v.g.gain.setValueAtTime(cur, t);
+      v.g.gain.setTargetAtTime(v.level, t, tc);
+    }
   }
 
   choke(piece, tc = 0.03, when) {

@@ -8,8 +8,8 @@ the cymbals. The kick and hi-hat are on the triggers, and you can choke a cymbal
 and record loops over the backing band, drill rudiments against a timing bar, or play charts on a note highway.
 You can import your own `.mid` and `.chart` files.
 
-Every sound is synthesised offline when the game starts and rendered into a multi-sampled bank. The rooms are made
-with procedural textures. There are no audio or image files.
+Every sound is synthesised offline when the game starts and rendered into a multi-sampled bank. The kit, the
+hardware and the rooms are modelled and textured in code. There are no audio or image files.
 
 ## Play
 
@@ -43,6 +43,7 @@ with the mouse, the keyboard or a MIDI kit.
 | Kick | Right trigger (press faster = harder) | `Space` |
 | Hi-hat pedal | Left trigger: released = closed, pressed = open (can be inverted) | Hold `Shift` to open |
 | Choke a cymbal | Grip with a hand or stick tip on the cymbal | `X` chokes everything |
+| Mute a drum | Grip with your hand on the head, or leave a stick resting in it (dead stroke) | — |
 | Metronome / menu | `X` / `Y` (tap menu buttons with a stick) | `M` / `Tab` |
 | Start-stop mode / loop record | `A` / `B` | `Enter` / `R` |
 | Kit height / distance | Left / right thumbstick ↕ | Kit tab |
@@ -71,6 +72,27 @@ poly-aftertouch cymbal chokes. MIDI learn can remap any pad.
   pulse scales with velocity. A second spring, driven by wrist angular acceleration, adds fulcrum whip to the
   stick. Matched and traditional grip set the stick angle in each hand.
 
+### Looks (`src/hardware.js`, `src/kit.js`)
+- **Real hardware at real sizes.** Drums have triple-flange hoops with ears, tension rods and washers, tube lugs,
+  badges and breather vents. The snare has a throw-off, a butt plate and wires under a translucent snare-side head.
+  The kick has wooden hoops with an inlay, claws and T-rods, spurs, a port in the front head, raw wood inside, and a
+  pedal with a cam, chain, footboard and felt beater. Rack toms hang on L-arms; floor toms stand on three legs.
+  Cymbals sit on boom stands with tilters, felts, sleeves and wing nuts. The hi-hat has a clutch, a pull rod, a
+  tripod and a footboard that moves with the pedal. The snare sits in a basket stand. Every stand is re-posed
+  when you move a piece in the kit builder.
+- **Physically based materials.** Shells are clear lacquer over maple grain. Heads are coated, with a worn playing
+  area and stick marks. Cymbals are bronze with concentric lathing grooves and hammer marks, using normal maps.
+  Sticks are lathe-turned hickory with a taper and an acorn tip.
+- **Room reflections and shadows.** Each room is captured into an environment map, so chrome and cymbals reflect
+  the space you're in. A key light casts soft shadows from the kit, sticks and stands onto the floor and the rug.
+- **Heads that move.** A strike dents the head at the contact point, sends a ripple out from it and flexes the
+  whole membrane for a moment. A stick pressed into a head leaves a visible dent. Amplitudes are a few
+  millimetres, like a real head.
+- Nothing glows on a hit unless you turn on *Glow on hits* in the Room tab. *Shadows* can be turned off there for
+  slower PCs.
+- **Mixed reality.** In passthrough, the kit's shadows fall on your real floor through a shadow-catcher plane. If
+  the headset supports WebXR light estimation, the kit is lit and reflected by the real room's light.
+
 ### Audio (`src/audio/`)
 - **Multi-sampled bank, rendered at start-up** from physically inspired models: modal drum shells, noise snares
   and inharmonic cymbal partials. The standard quality has **8 velocity layers × 4 round-robins** per zone
@@ -79,7 +101,13 @@ poly-aftertouch cymbal chokes. MIDI learn can remap any pad.
 - **Hi-hat state machine.** The pedal is continuous from 0 to 1. Hits crossfade between **5 rendered openness
   states**. Closing the hat chokes ringing open notes and plays a foot **chick** if you close it fast. A quick
   tap-and-release gives a pedal **splash**.
-- **Snare buzz.** Kick and tom hits excite the snare wires.
+- **Strike position is continuous.** Between the centre and the edge of a drum, or the bow and the edge of a
+  cymbal, the two zone samples are blended by the exact distance from the centre. The sound gets brighter and
+  rings more gradually as you move out, with no sudden switch at one radius.
+- **Re-strikes and muting.** A new hit damps what the head was already doing, as the stick does on a real head.
+  A stick left resting in the head after a stroke (a dead stroke) or a hand laid on it mutes the drum quickly.
+- **Sympathetic resonance.** Kick and tom hits excite the snare wires. Loud kick, snare and tom hits make the
+  other toms ring quietly at their own pitch, louder for toms nearer the hit.
 - **Cymbal choking** with a short exponential release. Re-striking a crash ducks the older voices, so swells build
   without clipping. A limiter sits on the master bus.
 - **HRTF spatial audio.** Every piece and the metronome has its own `PannerNode` at its real position.
@@ -128,6 +156,8 @@ npm test
   only sub-stepping catches, a 12-stroke roll, upstroke rejection and predictive firing.
 - `tests/charts.test.js`: `.chart` parsing and round-trip export, tempo maps, GM and `PART DRUMS` MIDI parsing,
   and checks on the built-in songs and rudiments.
+- `tests/audio.test.js`: the centre-to-edge and bow-to-edge position blend, and checks that sympathetic tom
+  resonance swells in without a stick attack.
 
 ## Layout
 
@@ -135,7 +165,8 @@ npm test
 src/
   main.js          app, XR session, frame loop, strike pipeline
   physics.js       stick model, sub-stepped sweeps, rebound and whip springs
-  kit.js           pieces, presets, meshes, kit builder data
+  kit.js           pieces, presets, kit builder data, head/cymbal reactions, stand layout
+  hardware.js      hoops, lugs, rods, stands, pedals, PBR materials and generated textures, vibrating heads
   audio/           DSP helpers, offline synthesis bank, engine (HRTF, reverb, hi-hat), rooms
   input/           WebXR controllers, WebMIDI, desktop keyboard/mouse
   modes/           highway, rudiment trainer, looper, built-in songs and stems, chart/MIDI parsers
