@@ -1846,7 +1846,9 @@ function useTool(first) {
     if (c) possess(c); else toast('Click a creature to ride along');
     return;
   }
-  const hit = pick(); if (!hit) return;
+  let hit = pick();
+  if (!hit && type === 'aurora') { const x = Math.round(camGoal.tx + W / 2), z = Math.round(camGoal.tz + D / 2); hit = { p: { x, y: world.groundY(x, z), z } }; }   // a sky power works even when you click the sky
+  if (!hit) return;
   toolTick++;
   const R = state.size * 0.75, Ri = Math.ceil(R), p = hit.p, at = hit.c || p;
   const each = (cx, cy, cz, fn) => {
