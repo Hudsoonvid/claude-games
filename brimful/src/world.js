@@ -55,6 +55,7 @@ const GRAV = 38, WDT = 1 / 60;
 
 export class World {
   constructor() {
+    this.bloom = 1;   // seasonal growth: above 1 in spring, below 1 in winter
     this.tick = 0; this.events = []; this.raining = false;
     this.alloc();
   }
@@ -607,10 +608,10 @@ export class World {
         case TURF:
           if (OPAQUE[up] || up === LAVA || under) { if (rnd() < 0.4) { mat[i] = SOIL; this.markDirty(x, z); } }
           else if (up === AIR && rnd() < 0.012 && BIO[this.biome[c]].shroom && this.shaded(x, y, z)) { mat[i + WD] = MUSH; aux[i + WD] = ri(256); this.markDirty(x, z); }
-          else if (up === AIR && rnd() < 0.05 && this.moist(x, y, z)) { mat[i + WD] = TUFT; aux[i + WD] = ri(256); this.markDirty(x, z); }
+          else if (up === AIR && rnd() < 0.05 * this.bloom && this.moist(x, y, z)) { mat[i + WD] = TUFT; aux[i + WD] = ri(256); this.markDirty(x, z); }   // spring growth runs faster
           break;
         case TUFT:
-          if (y === 0 || mat[i - WD] !== TURF || (cd[c] > 0.3 && cs[c] > y + 0.3)) { mat[i] = AIR; this.markDirty(x, z); }
+          if (y === 0 || mat[i - WD] !== TURF || (cd[c] > 0.3 && cs[c] > y + 0.3) || (this.bloom < 1 && rnd() < (1 - this.bloom) * 0.06)) { mat[i] = AIR; this.markDirty(x, z); }   // and dies back in winter
           break;
         case WEED: {
           const below = y > 0 ? mat[i - WD] : STONE;
