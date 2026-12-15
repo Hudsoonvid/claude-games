@@ -369,14 +369,14 @@ export class Critters {
 
   clear() { for (const c of this.list) this.scene.remove(c.mesh); this.list = []; this.villages = []; for (const k of KIND_IDS) this.counts[k] = 0; this.possessed = null; }
 
-  serialize() { return this.list.filter((c) => !c.dead).map((c) => [c.kind, +c.x.toFixed(1), +c.y.toFixed(1), +c.z.toFixed(1), c.food, +c.hx.toFixed(0), +c.hz.toFixed(0), c.meal || 0, c.name, c.vid ?? -1, c.skills || 0]); }
+  serialize() { return this.list.filter((c) => !c.dead).map((c) => [c.kind, +c.x.toFixed(1), +c.y.toFixed(1), +c.z.toFixed(1), c.food, +c.hx.toFixed(0), +c.hz.toFixed(0), c.meal || 0, c.name, c.vid ?? -1, c.skills || 0, c.young ? Math.round(c.age) + 1 : 0]); }
   deserialize(arr) {
     this.clear();
     const OLD = ['minnow', 'duck', 'frog', 'mossback', 'rabbit', 'villager', 'butterfly', 'songbird', 'glimmer'];
     for (const a of arr || []) {
       const k = typeof a[0] === 'number' ? OLD[a[0]] : a[0]; if (!KINDS[k]) continue;
       const c = this.spawn(k, a[1], a[2], a[3], true);
-      if (c) { c.food = a[4] || 0; if (a.length > 5) { c.hx = a[5]; c.hz = a[6]; c.meal = a[7] || 0; if (a[8]) c.name = a[8]; if (a[9] >= 0) c.vid = a[9]; if (a[10]) c.skills = a[10]; } }
+      if (c) { c.food = a[4] || 0; if (a.length > 5) { c.hx = a[5]; c.hz = a[6]; c.meal = a[7] || 0; if (a[8]) c.name = a[8]; if (a[9] >= 0) c.vid = a[9]; if (a[10]) c.skills = a[10]; if (a[11]) { c.young = true; c.age = a[11] - 1; c.size = Math.min(1, 0.5 + c.age / 180); } } }
     }
   }
 
