@@ -2514,7 +2514,17 @@ function makeThumb() {
 const downloadsNs = window.claude?.use ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
 function takePhoto() {
   photoDue = false;
-  renderer.domElement.toBlob(async (blob) => {
+  // a postcard caption in the corner: the world's name and the day, in a soft rounded label
+  const src = renderer.domElement, out = document.createElement('canvas'); out.width = src.width; out.height = src.height;
+  const g2 = out.getContext('2d'); g2.drawImage(src, 0, 0);
+  const sc = Math.max(1, src.width / 1400), title = state.name || 'Brimful', sub = dateLabel();
+  g2.font = `600 ${Math.round(22 * sc)}px Georgia, 'Times New Roman', serif`; const tw = g2.measureText(title).width;
+  g2.font = `${Math.round(14 * sc)}px system-ui, sans-serif`; const sw = g2.measureText(sub).width;
+  const pad = 14 * sc, bw = Math.max(tw, sw) + pad * 2, bh = 62 * sc, bx = 18 * sc, by = out.height - bh - 18 * sc;
+  g2.fillStyle = 'rgba(253, 249, 240, 0.86)'; g2.beginPath(); g2.roundRect(bx, by, bw, bh, 12 * sc); g2.fill();
+  g2.fillStyle = '#3a2e26'; g2.font = `600 ${Math.round(22 * sc)}px Georgia, 'Times New Roman', serif`; g2.fillText(title, bx + pad, by + 28 * sc);
+  g2.fillStyle = 'rgba(58, 46, 38, 0.7)'; g2.font = `${Math.round(14 * sc)}px system-ui, sans-serif`; g2.fillText(sub, bx + pad, by + 50 * sc);
+  out.toBlob(async (blob) => {
     if (!blob) { toast('Could not take a picture here'); return; }
     const filename = `${(state.name || 'brimful').replace(/[^\w -]+/g, '').trim() || 'brimful'} - ${dateLabel().replace(/[^\w ,-]+/g, '')}.png`;
     sound.blip(1200, 0.08, 'square', 0.03);
