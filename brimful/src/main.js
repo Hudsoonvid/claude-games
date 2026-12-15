@@ -1682,6 +1682,26 @@ function syncMaypoles() {
   }
 }
 function turnMaypoles(t) { for (const g of maypoles.values()) g.userData.spin.rotation.y = t * 0.25; }
+// ---- beehives: a straw skep on a little stand, with a few bees looping round it by day
+const skepMat = new THREE.MeshLambertMaterial({ color: 0xd8b25a, flatShading: true }), beeMat = new THREE.MeshBasicMaterial({ color: 0x2a2010 }), beeGold = new THREE.MeshBasicMaterial({ color: 0xf2c030 });
+const hives = new Map();
+function syncHives() {
+  const want = new Set(critters.villages.filter((v) => v.hive).map((v) => v.hive.join(',')));
+  for (const [k, g] of hives) if (!want.has(k)) { grid.remove(g); hives.delete(k); }
+  for (const v of critters.villages) {
+    if (!v.hive) continue; const key = v.hive.join(','); if (hives.has(key)) continue;
+    const g = new THREE.Group(), stand = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 0.5), crowMats.pole); stand.position.y = 0.175;
+    const skep = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 7, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.3, 1), skepMat); skep.position.y = 0.35; skep.castShadow = true;
+    for (let r = 0; r < 3; r++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.3 - r * 0.07, 0.025, 4, 14), skepMat); ring.rotation.x = Math.PI / 2; ring.position.y = 0.38 + r * 0.12; g.add(ring); }
+    const door = new THREE.Mesh(new THREE.CircleGeometry(0.06, 8), beeMat); door.position.set(0, 0.42, 0.29); g.add(stand, skep, door);
+    g.userData.bees = []; for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.035, 5, 4), i % 2 ? beeMat : beeGold); g.add(b); g.userData.bees.push(b); }
+    g.position.set(v.hive[0] + 0.5, v.hive[1], v.hive[2] + 0.5); grid.add(g); hives.set(key, g);
+  }
+}
+function buzz(t) {
+  const out = night < 0.4 && !world.raining && !(state.seasons && Math.floor(state.year * 4) === 3);
+  for (const g of hives.values()) g.userData.bees.forEach((b, i) => { b.visible = out; if (out) { const a = t * (1.6 + i * 0.3) + i * 1.7; b.position.set(Math.cos(a) * (0.5 + (i % 2) * 0.3), 0.6 + Math.sin(t * 3 + i) * 0.2, Math.sin(a * 1.3) * (0.5 + (i % 2) * 0.3)); } });
+}
 // ---- clock faces: each clock tower shows the time of day on all four sides
 const clockFaces = new Map(), faceMat = new THREE.MeshBasicMaterial({ color: 0xf4ecd8 }), handMat = new THREE.MeshBasicMaterial({ color: 0x2a2420 }), rimMat = new THREE.MeshLambertMaterial({ color: 0x6a4a2e });
 function syncClocks() {
@@ -2773,7 +2793,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); batTick(dt); fallSpray(); dragonflyTick(dt); footprints(dt); } rainRings(dt);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); batTick(dt); fallSpray(); dragonflyTick(dt); footprints(dt); } rainRings(dt);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
@@ -2941,7 +2961,7 @@ function frame(now) {
 
   statT += dt;
   if (statT > 0.5) {
-    statT = 0; if (selected || selectedVillage >= 0) syncCard(); banners.sync(); syncClocks(); syncStalls(); syncStreetLamps(); syncScarecrows(); syncXmas(); syncMaypoles(); lightStreetLamps();
+    statT = 0; if (selected || selectedVillage >= 0) syncCard(); banners.sync(); syncClocks(); syncStalls(); syncStreetLamps(); syncScarecrows(); syncXmas(); syncMaypoles(); syncHives(); lightStreetLamps();
     critters.villages.forEach((v, i) => { // hamlets grow into villages and villages into towns
       const pop = critters.population(i), tier = pop >= 20 && v.hall ? 3 : pop >= 15 ? 2 : pop >= 6 ? 1 : 0;
       if (v.tier === undefined) v.tier = tier;
@@ -2977,6 +2997,12 @@ function frame(now) {
         for (let k = 0; k < 30 && !v.maypole; k++) {
           const a = rnd() * 6.283, r = 3 + rnd() * 2, x = Math.round(v.x + Math.cos(a) * r), z = Math.round(v.z + Math.sin(a) * r), y = world.groundY(x, z), m = world.get(x, y, z);
           if (!world.wet(x, y, z) && (m === 0 || m === TUFT) && OPAQUE[world.get(x, y - 1, z)]) { v.maypole = [x, y, z]; if (booted) chronicle(`${v.name} raised a maypole for spring`); }
+        }
+      }
+      if (v.tier >= 1 && !v.hive && rnd() < 0.12) {   // a village keeps bees in a straw skep at its edge
+        for (let k = 0; k < 30 && !v.hive; k++) {
+          const a = rnd() * 6.283, r = 6 + rnd() * 4, x = Math.round(v.x + Math.cos(a) * r), z = Math.round(v.z + Math.sin(a) * r), y = world.groundY(x, z), m = world.get(x, y, z);
+          if (x > 2 && z > 2 && x < W - 3 && z < D - 3 && !world.wet(x, y, z) && (m === 0 || m === TUFT) && OPAQUE[world.get(x, y - 1, z)]) v.hive = [x, y, z];
         }
       }
       if (v.tier >= 1 && !v.scarecrow && rnd() < 0.15) {   // a village with a field puts up a scarecrow beside it
@@ -3058,4 +3084,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
