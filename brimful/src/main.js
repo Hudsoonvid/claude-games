@@ -600,7 +600,7 @@ function cineSubject() {
   const alive = critters.list.filter((c) => !c.dead);
   for (let k = 0; k < 4 && alive.length; k++) {
     const c = alive[(Math.random() * alive.length) | 0];
-    pick.push(() => ({ label: c.kind === 'villager' && c.name ? `${c.name} of ${critters.villages[c.vid]?.name || 'the wilds'}` : `${/^[aeiou]/.test(c.kind) ? 'An' : 'A'} ${c.kind}, ${describe(c, world, night).toLowerCase()}`, at: () => (c.dead ? null : [c.x, c.y + 0.5, c.z]) }));
+    pick.push(() => ({ label: c.kind === 'villager' && c.name ? `${c.name} of ${critters.villages[c.vid]?.name || 'the wilds'}` : c.name ? `${c.name} the ${c.kind}, ${describe(c, world, night).toLowerCase()}` : `${/^[aeiou]/.test(c.kind) ? 'An' : 'A'} ${c.kind}, ${describe(c, world, night).toLowerCase()}`, at: () => (c.dead ? null : [c.x, c.y + 0.5, c.z]) }));
   }
   for (let k = 0; k < 6 && pick.length; k++) {   // keep away from the walls so the camera has room
     const i = (Math.random() * pick.length) | 0, sub = pick[i](), at = sub.at();
@@ -2057,7 +2057,7 @@ critters.onEvent = (t, c, extra) => {
   else if (t === 'founded' && booted) { toast(`A new village: ${c.name}`); chronicle(`${c.name} was founded`); }
   else if (t === 'born' && booted) chronicle(`${c.name} was born in ${vname(c)}`);
   else if (t === 'died' && booted) chronicle(`${c.name || 'A villager'} of ${vname(c)} was lost`);
-  else if (t === 'hunt' && booted && Math.random() < 0.35) chronicle(`A fox caught a${/^[aeiou]/.test(c.kind) ? 'n' : ''} ${c.kind}`);
+  else if (t === 'hunt' && booted && (c.name || Math.random() < 0.35)) chronicle(c.name ? `A fox caught ${c.name} the ${c.kind}` : `A fox caught a${/^[aeiou]/.test(c.kind) ? 'n' : ''} ${c.kind}`);
   else if (t === 'howl') { sound.blip(300, 1.2, 'sine', 0.035); setTimeout(() => sound.blip(390, 1.0, 'sine', 0.03), 500); if (booted && Math.random() < 0.15) chronicle('Wolves howled in the night'); }
   else if (t === 'dam') { sound.blip(180, 0.06, 'square', 0.04); if (booted && Math.random() < 0.08) chronicle('Beavers worked on their dam'); }
   else if (t === 'plop') sound.blip(520 + Math.random() * 200, 0.08, 'sine', 0.035);
@@ -2140,10 +2140,15 @@ function villageCard(i) {
 }
 function b0(v) { const b = boats.find((o) => o.v === v); return b.mode === 'fish' ? ' out fishing' : b.mode === 'moored' ? ' moored' : ' on the water'; }
 // renaming a village: click its name on the card, type, press Enter
-$('cardName').addEventListener('focus', () => { const v = critters.villages[selectedVillage]; if (selectedVillage >= 0 && !selected && v) { $('cardName').textContent = v.name; const r = document.createRange(); r.selectNodeContents($('cardName')); getSelection().removeAllRanges(); getSelection().addRange(r); } });
+$('cardName').addEventListener('focus', () => { const v = selected ? { name: selected.name || '' } : critters.villages[selectedVillage]; if (selected || (selectedVillage >= 0 && v)) { $('cardName').textContent = v.name; const r = document.createRange(); r.selectNodeContents($('cardName')); getSelection().removeAllRanges(); getSelection().addRange(r); } });
 $('cardName').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); $('cardName').blur(); } if (e.key === 'Escape') { $('cardName').textContent = ''; $('cardName').blur(); } });
 $('cardName').addEventListener('blur', () => {
-  const v = critters.villages[selectedVillage], name = $('cardName').textContent.replace(/\s+/g, ' ').trim().slice(0, 28);
+  const name = $('cardName').textContent.replace(/\s+/g, ' ').trim().slice(0, 28);
+  if (selected) {   // a creature: villagers keep a name, animals may be given one
+    if (name && name !== selected.name) { const was = selected.name; selected.name = name; chronicle(was ? `${was} is now called ${name}` : `A ${selected.kind} was named ${name}`); toast(`Named ${name}`); }
+    syncCard(); return;
+  }
+  const v = critters.villages[selectedVillage];
   if (v && name && name !== v.name) { const old = v.name; v.name = name; chronicle(`${old} was renamed ${name}`); toast(`Renamed to ${name}`); }
   if (selectedVillage >= 0) villageCard(selectedVillage);
 });
@@ -2153,8 +2158,8 @@ function syncCard() {
   const k = (selected.young ? 'young ' : '') + selected.kind, an = /^[aeiou]/.test(k) ? 'An ' : 'A ';
   const vil = selected.kind === 'villager' && critters.villages[selected.vid];
   const craft = selected.kind === 'villager' && critters.craftOf(selected);
-  $('cardName').contentEditable = 'false'; $('cardName').title = '';
-  $('cardName').textContent = selected.name ? `${selected.name} of ${vil ? vil.name : 'nowhere yet'}${craft ? ', ' + craft : ''}` : an + k;
+  const nm = $('cardName'); nm.contentEditable = 'plaintext-only'; nm.title = selected.kind === 'villager' ? 'Click to rename' : 'Click to give it a name';
+  if (document.activeElement !== nm) nm.textContent = selected.kind === 'villager' && selected.name ? `${selected.name} of ${vil ? vil.name : 'nowhere yet'}${craft ? ', ' + craft : ''}` : selected.name ? `${selected.name} the ${k}` : an + k;
   $('cardWhat').textContent = describe(selected, world, night);
 }
 $('cardRide').onclick = () => { if (selected && !selected.dead) { const c = selected; unfollow(); inspect(null); possess(c); } };
