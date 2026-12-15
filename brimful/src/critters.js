@@ -35,7 +35,7 @@ export const KINDS = {
   crocodile: { name: 'crocodile', cap: 10, hint: 'WASD swim or crawl · Space hop' },
   parrot: { name: 'parrot', cap: 24, hint: 'WASD fly · Space up · Shift down' },
   crab: { name: 'crab', cap: 25, hint: 'WASD scuttle · Space hop' },
-  villager: { name: 'villager', cap: 40, hint: 'WASD walk · Space jump' },
+  villager: { name: 'villager', cap: 60, hint: 'WASD walk · Space jump' },
   bee: { name: 'bee', cap: 40, hint: 'WASD fly · Space up · Shift down' },
   butterfly: { name: 'butterfly', cap: 45, hint: 'WASD fly · Space up · Shift down' },
   songbird: { name: 'songbird', cap: 30, hint: 'WASD fly · Space up · Shift down' },

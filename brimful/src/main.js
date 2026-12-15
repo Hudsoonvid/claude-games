@@ -2786,7 +2786,7 @@ function frame(now) {
   if (statT > 0.5) {
     statT = 0; if (selected || selectedVillage >= 0) syncCard(); banners.sync(); syncClocks(); syncStalls();
     critters.villages.forEach((v, i) => { // hamlets grow into villages and villages into towns
-      const pop = critters.population(i), tier = pop >= 28 && v.hall ? 3 : pop >= 15 ? 2 : pop >= 6 ? 1 : 0;
+      const pop = critters.population(i), tier = pop >= 20 && v.hall ? 3 : pop >= 15 ? 2 : pop >= 6 ? 1 : 0;
       if (v.tier === undefined) v.tier = tier;
       else if (tier > v.tier) { v.tier = tier; chronicle(`${v.name} grew into a ${TIERS[tier]}`); toast(`${v.name} is now a ${TIERS[tier]}`); }
       // a village with nobody left is abandoned after a while and slowly falls to ruin; newcomers can resettle it
