@@ -1138,7 +1138,9 @@ function makeBoat() {
   const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0.5, 0.75, 0.6), new THREE.Vector3(0.55, -0.4, 0.75)]);
   const fline = new THREE.Line(lineGeo, lineMat); fline.visible = false; g.add(fline);
   const bob = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 4), hatMat(0xe03020)); bob.position.set(0.55, 0.0, 0.75); bob.visible = false; g.add(bob);
-  g.scale.setScalar(1.35); g.userData = { oars, rod, fline, bob }; return g;
+  const pole = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.5, 0.03), lanternHandle); pole.position.set(0, 0.3, 0.52); g.add(pole);
+  const lamp = new THREE.Mesh(lanternGeo, lanternMat); lamp.position.set(0, 0.57, 0.52); lamp.scale.setScalar(1.3); lamp.visible = false; g.add(lamp);   // lit after dark
+  g.scale.setScalar(1.35); g.userData = { oars, rod, fline, bob, lamp }; return g;
 }
 function deepCell(x0, z0, rMin, rMax, need = 0.7) {   // a random spot of open water in a ring around (x0, z0)
   for (let k = 0; k < 60; k++) {
@@ -1166,7 +1168,8 @@ function boatTick(dt) {
     }
   }
   for (const b of boats) {
-    const { oars, rod, fline, bob } = b.g.userData, s = world.surfAt(b.x, b.z);
+    const { oars, rod, fline, bob, lamp } = b.g.userData, s = world.surfAt(b.x, b.z);
+    lamp.visible = night > 0.45;
     b.t -= dt;
     if (b.mode === 'moored') {
       if (b.t <= 0 && night < 0.35 && !state.storm) { b.target = deepCell(b.home[0], b.home[1], 5, 22, 1.0); b.t = 6; if (b.target) { b.mode = 'out'; if (Math.random() < 0.15) chronicle(`A fisher from ${b.v.name} rowed out`); } }
