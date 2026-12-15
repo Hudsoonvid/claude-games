@@ -3,6 +3,8 @@
 // Water is NOT voxels: it is a shallow-water (virtual pipes) simulation on a grid twice as
 // fine as the voxels, flowing over the terrain's height field with momentum and waves.
 import { BIO } from './biomes.js';
+const HOT_NAMES = ['Savanna', 'Jungle', 'Desert', 'Badlands', 'Mangrove', 'Tropical', 'Rainforest', 'Baobab plains', 'Coral coast', 'Dune sea', 'Cactus desert', 'Saguaro hills', 'Black sands', 'Paddies', 'Copper canyon', 'Salt flats', 'Scrubland', 'Olive grove', 'Bamboo', 'Highveld', 'Ember woods', 'Ashlands'];
+const HOT = BIO.map((b) => (HOT_NAMES.includes(b.name) ? 1 : 0));   // lands where water never freezes
 export let W = 64, H = 40, D = 64, WD = W * D, N = WD * H, CX = 4, CZ = 4;
 export const RIM = 13;            // height of the planter wall; above it things spill out
 export const CH = 16;
@@ -402,6 +404,19 @@ export class World {
         else if (mat[i] === TUFT && rnd() < 0.3) this.set(x, y, z, SNOW, 1);
       }
     }
+    if (this.winter) {   // a cold winter skins still, shallow water over with ice, spreading in from the shore
+      const n = Math.max(2, (WD / 500) | 0), mat = this.mat;
+      for (let k = 0; k < n; k++) {
+        const x = 1 + ri(W - 2), z = 1 + ri(D - 2), c = x + z * W;
+        if (this.cd[c] < 0.05 || this.cd[c] > 2.2 || HOT[this.biome[c]] || rnd() > 0.35) continue;
+        let edge = false;
+        for (let d = 0; d < 4 && !edge; d++) { const nx = x + DX[d], nz = z + DZ[d], nc = nx + nz * W, ty = this.groundY(nx, nz) - 1; edge = this.cd[nc] < 0.05 && ty >= 0 && mat[nx + W * (nz + D * ty)] !== AIR; }
+        if (!edge) continue;
+        const b = this.bed[c] | 0, k = Math.max(1, Math.min(3, Math.round(this.cd[c])));   // even a thin edge freezes solid
+        this.takeWater(x, z, this.cd[c] + 0.5);
+        for (let j = 0; j < k; j++) if (this.get(x, b + j, z) === AIR || this.get(x, b + j, z) === WEED) this.set(x, b + j, z, ICE);
+      }
+    }
     this.stepWater();
 
     // Regions where nothing has moved lately sleep. Anything that can act on its own (lava, steam, fire, springs,
@@ -690,7 +705,7 @@ export class World {
           let hot = false;
           for (let d = 0; d < 4 && !hot; d++) { const nm = this.get(x + DX[d], y, z + DZ[d]); hot = nm === LAVA || nm === FIRE; }
           if (hot || up === LAVA || up === FIRE || (y > 0 && mat[i - WD] === LAVA)) this.melt(x, y, z);
-          else if (!this.snowing && !BIO[this.biome[c]].snowy && rnd() < (y > 0 && mat[i - WD] === AIR ? 0.2 : 0.02)) this.melt(x, y, z);   // lake ice breaks up when the cold passes
+          else if (!this.snowing && !this.winter && !BIO[this.biome[c]].snowy && rnd() < (y > 0 && mat[i - WD] === AIR ? 0.2 : 0.02)) this.melt(x, y, z);   // lake ice breaks up when the cold passes
           break;
         }
         case LAVA:
