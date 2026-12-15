@@ -1444,6 +1444,29 @@ function geeseTick(dt) {
   geese.instanceMatrix.needsUpdate = true;
   if (f.z > D + Math.max(W, D) * 0.5) flight = null;
 }
+// ---- bats: on warm evenings a few bats flit about the trees near the camera at dusk
+const BATS = 6, bats = new THREE.InstancedMesh(gooseGeo, new THREE.MeshBasicMaterial({ color: 0x1c1820, side: THREE.DoubleSide }), BATS);
+bats.frustumCulled = false; bats.visible = false; grid.add(bats);
+const batState = Array.from({ length: BATS }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 })); let batT = 0, batHome = null, batCd = 0;
+function batTick(dt) {
+  const season = state.seasons ? Math.floor(state.year * 4) : 1, dusk = state.tod > 0.72 && state.tod < 0.9;
+  if (!dusk || season === 3 || season === 0 || world.raining) { bats.visible = false; batHome = null; return; }
+  if (!batHome || (batCd -= dt) <= 0) {   // roost near a tree close to where you are looking
+    batCd = 25; const cx = cam.tx + W / 2, cz = cam.tz + D / 2; batHome = null;
+    for (let k = 0; k < 40 && !batHome; k++) { const x = Math.floor(cx + (Math.random() - 0.5) * 30), z = Math.floor(cz + (Math.random() - 0.5) * 30); if (x > 2 && z > 2 && x < W - 2 && z < D - 2 && world.get(x, world.groundY(x, z) - 1, z) === LEAF) batHome = [x + 0.5, world.groundY(x, z) + 2, z + 0.5]; }
+    if (!batHome) { bats.visible = false; return; }
+    for (const b of batState) { b.x = batHome[0]; b.y = batHome[1]; b.z = batHome[2]; }
+  }
+  batT += dt; bats.visible = true;
+  batState.forEach((b, i) => {
+    if (Math.random() < dt * 4) { b.vx = (Math.random() - 0.5) * 7; b.vy = (Math.random() - 0.5) * 2.5; b.vz = (Math.random() - 0.5) * 7; }   // sudden darting turns
+    b.vx += (batHome[0] - b.x) * dt * 0.8; b.vy += (batHome[1] + 1.5 - b.y) * dt * 1.2; b.vz += (batHome[2] - b.z) * dt * 0.8;
+    b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+    gp.set(b.x, b.y, b.z); ge.set(0, Math.atan2(b.vx, b.vz), Math.sin(batT * 22 + i * 2) * 0.7, 'YXZ'); gq.setFromEuler(ge); gs.set(0.45, 0.45, 0.45);
+    gm.compose(gp, gq, gs); bats.setMatrixAt(i, gm);
+  });
+  bats.instanceMatrix.needsUpdate = true;
+}
 // ---- gulls: by day a few white gulls wheel over the fishing boats, or over a stretch of open sea
 const GULLS = 7, gulls = new THREE.InstancedMesh(gooseGeo, new THREE.MeshBasicMaterial({ color: 0xe9ecee, side: THREE.DoubleSide }), GULLS);   // unlit, so they read as white from below too
 gulls.frustumCulled = false; gulls.visible = false; grid.add(gulls);
@@ -2466,7 +2489,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); } rainRings(dt);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); batTick(dt); } rainRings(dt);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
