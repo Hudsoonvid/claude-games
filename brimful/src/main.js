@@ -1152,23 +1152,28 @@ const leafMesh = new THREE.InstancedMesh(leafGeo, new THREE.MeshLambertMaterial(
 leafMesh.frustumCulled = false; for (let i = 0; i < LEAVES; i++) leafMesh.setColorAt(i, new THREE.Color(0xd9622b)); leafMesh.count = 0; grid.add(leafMesh);   // the colour buffer exists before the shader compiles
 const leafCols = [0xd9622b, 0xe8a032, 0xc0392b, 0xf0c040, 0xa8562a, 0xd88a2a].map((c) => new THREE.Color(c));
 const fallen = []; let leafAcc = 0, leafKey = '';
+const petalCols = new Map(); function petalCol(bio) { const c = Math.random() < 0.5 || !bio.flowers ? bio.petals : bio.flowers[(Math.random() * bio.flowers.length) | 0]; if (!petalCols.has(c)) petalCols.set(c, new THREE.Color(c)); return petalCols.get(c); }
 const lfM = new THREE.Matrix4(), lfQ = new THREE.Quaternion(), lfE = new THREE.Euler(), lfS = new THREE.Vector3(), lfP = new THREE.Vector3();
 function floorUnder(x, y, z) { for (let k = Math.floor(y); k > 0; k--) { const m = world.get(x, k - 1, z); if (OPAQUE[m] || m === SNOW) return k; } return 0; }
 function leavesTick(dt) {
   const season = state.seasons ? Math.floor(state.year * 4) : -1, autumn = season === 2;
-  const rate = (autumn ? 40 : state.storm && season !== 3 ? 6 : 0) * (1 + U.uWind.value) * (saver ? 0.5 : 1);
+  const spring = season === 0 || season === 1 || !state.seasons;
+  const rate = (autumn ? 40 : state.storm && season !== 3 ? 6 : spring ? 14 : 0) * (1 + U.uWind.value) * (saver ? 0.5 : 1);
   const key = `${state.seed}|${state.preset}|${W}x${D}`; if (key !== leafKey) { leafKey = key; fallen.length = 0; }   // a new world starts with none in the air
   leafAcc += rate * dt;
   const cx = cam.tx + W / 2, cz = cam.tz + D / 2, r = Math.min(26, Math.max(10, cam.dist * 0.3));
   for (let tries = 0; leafAcc >= 1 && tries < 40; tries++) {
     const x = Math.floor(cx + (Math.random() * 2 - 1) * r), z = Math.floor(cz + (Math.random() * 2 - 1) * r);
     if (x < 1 || z < 1 || x > W - 2 || z > D - 2) continue;
+    const bio = BIO[world.biome[x + z * W]] || BIO[0];
+    if (bio.evergreen || (!autumn && !state.storm && !bio.petals)) continue;   // pines keep their needles; outside autumn only blossom sheds
     let y = world.groundY(x, z) - 1;
     if (world.get(x, y, z) !== LEAF) continue;
+    const petal = !autumn && bio.petals;
     while (y > 1 && world.get(x, y - 1, z) === LEAF) y--;   // drop from the underside of the canopy
     leafAcc -= 1;
     if (fallen.length >= LEAVES) fallen.shift();
-    fallen.push({ x: x + Math.random(), y: y - 0.05, z: z + Math.random(), vx: 0, vz: 0, ph: Math.random() * 6.28, sp: 1.5 + Math.random() * 2, rest: -1, c: leafCols[(Math.random() * leafCols.length) | 0] });
+    fallen.push({ x: x + Math.random(), y: y - 0.05, z: z + Math.random(), vx: 0, vz: 0, ph: Math.random() * 6.28, sp: 1.5 + Math.random() * 2, rest: -1, c: petal ? petalCol(bio) : leafCols[(Math.random() * leafCols.length) | 0], k: petal ? 0.6 : 1 });
   }
   if (leafAcc > 3) leafAcc = 3;
   const wind = U.uWind.value, t = performance.now() / 1000;
@@ -1187,7 +1192,7 @@ function leavesTick(dt) {
     const resting = f.rest >= 0, k = resting ? Math.max(0, 1 - Math.max(0, f.rest - 4) / 2) : 1;
     if (resting && world.surfAt(f.x, f.z) > 0) f.y = world.surfAt(f.x, f.z) + 0.02;   // floats on water
     lfE.set(resting ? -Math.PI / 2 : Math.sin(f.ph) * 1.1, f.ph * 0.6, resting ? 0 : Math.cos(f.ph * 1.3) * 0.8); lfQ.setFromEuler(lfE);
-    lfP.set(f.x, f.y, f.z); lfS.setScalar(k); lfM.compose(lfP, lfQ, lfS); leafMesh.setMatrixAt(i, lfM); leafMesh.setColorAt(i, f.c);
+    lfP.set(f.x, f.y, f.z); lfS.setScalar(k * (f.k || 1)); lfM.compose(lfP, lfQ, lfS); leafMesh.setMatrixAt(i, lfM); leafMesh.setColorAt(i, f.c);
   });
   leafMesh.instanceMatrix.needsUpdate = true; if (leafMesh.instanceColor) leafMesh.instanceColor.needsUpdate = true;
 }
@@ -2177,11 +2182,9 @@ function frame(now) {
     if (world.get(x, y, z) === 19 && world.get(x, y - 1, z) === 16) fx.emit(x + 0.5, y + 0.6, z + 0.5, 0.25 + Math.random() * 0.3, 0.9, (Math.random() - 0.5) * 0.3, 0xd9d6d0, 4, -0.012);
   }
   // petals and leaves drift down in the blossom and autumn biomes
-  const fall = U.uAutumn.value;   // in autumn every broadleaf wood sheds turning leaves too
-  const AUTUMN_LEAVES = [0xd9722a, 0xe3a02c, 0xb8442a, 0xc8602a];
-  if (!state.paused && gfx.motes) for (let k = 0; k < 2 + Math.round(fall * 6); k++) {
+  if (!state.paused && gfx.motes) for (let k = 0; k < 2; k++) {
     const x = ri(W), z = ri(D), bio = BIO[world.biome[x + z * W]];
-    const pc = bio.petals || (fall > 0.3 && !bio.evergreen && rnd() < fall ? AUTUMN_LEAVES[ri(4)] : 0);
+    const pc = bio.petals;   // turning leaves are flakes of their own (leavesTick)
     if (!pc) continue;
     const y = world.groundY(x, z) - 1;
     if (world.get(x, y, z) !== 9) continue;
