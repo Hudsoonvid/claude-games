@@ -348,6 +348,7 @@ for (const [id, label] of TABS) { const b = document.createElement('button'); b.
   $('sub').append(f);
 }
 BIOMES.forEach((bm, i) => { const b = document.createElement('button'); b.dataset.i = i; b.innerHTML = `<i style="background:${hex(bm.hex)}"></i>${bm.name}`; b.onclick = () => { state.biome = i; syncSub(); }; $('sub').append(b); });
+$('tools').addEventListener('wheel', (e) => { const el = $('tools'); if (el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { el.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });   // long tool rows scroll with a mouse wheel too
 $('sub').addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { $('sub').scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });   // a mouse wheel scrolls the row sideways
 function syncSub() { $('sub').classList.toggle('open', state.tool === 'biome'); for (const b of $('sub').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.i === state.biome); }
 function setTab(id) {
