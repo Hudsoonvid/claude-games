@@ -1462,7 +1462,7 @@ function batTick(dt) {
     if (Math.random() < dt * 4) { b.vx = (Math.random() - 0.5) * 7; b.vy = (Math.random() - 0.5) * 2.5; b.vz = (Math.random() - 0.5) * 7; }   // sudden darting turns
     b.vx += (batHome[0] - b.x) * dt * 0.8; b.vy += (batHome[1] + 1.5 - b.y) * dt * 1.2; b.vz += (batHome[2] - b.z) * dt * 0.8;
     b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-    gp.set(b.x, b.y, b.z); ge.set(0, Math.atan2(b.vx, b.vz), Math.sin(batT * 22 + i * 2) * 0.7, 'YXZ'); gq.setFromEuler(ge); gs.set(0.45, 0.45, 0.45);
+    gp.set(b.x, b.y, b.z); ge.set(0, Math.atan2(b.vx, b.vz), Math.sin(batT * 22 + i * 2) * 0.7, 'YXZ'); gq.setFromEuler(ge); gs.set(0.8, 0.8, 0.8);
     gm.compose(gp, gq, gs); bats.setMatrixAt(i, gm);
   });
   bats.instanceMatrix.needsUpdate = true;
