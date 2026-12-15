@@ -215,6 +215,10 @@ export const PRESETS = [
     const d = Math.abs((((r / 7 - a) % 1) + 1) % 1 - 0.5);
     return 6 + (1 - sstep(0.12, 0.3, d)) * 12 * sstep(3, 8, r) + c.n(x, z) * 2;
   }, { sand: atollSand }),
+  // ---------------------------------------------------------------- fourth batch: worlds made for the boats, the falling leaves and the blossom
+  P('fishcoves', 'Fishing coves', 'Water', 'Hamlets round sheltered coves full of fish', [0, 37, 18, 9], (c, x, z) => 2 + (z / D) * 15 + c.n(x, z) * 6 + c.nn(x, z, 9, 31) * 4 + c.hp(c, x, z), { hp: hillsAndPonds(6, 12), pondN: 3, pondR: [4, 7], villages: 1.7, trees: 0.9 }),
+  P('autumnhollow', 'Autumn hollows', 'Gentle', 'Maple and aspen round still pools, leaves on the wind', [29, 31, 2, 29], (c, x, z) => 12.5 + c.n(x, z) * 7 + c.hp(c, x, z), { hp: hillsAndPonds(8, 12), pondN: 3, trees: 1.5, villages: 1.1 }),
+  P('blossomlakes', 'Blossom lakes', 'Water', 'Cherry and wisteria around lily lakes', [36, 45, 3, 36], (c, x, z) => 11.5 + c.n(x, z) * 5 + c.hp(c, x, z), { hp: hillsAndPonds(5, 12), pondN: 4, pondR: [5, 9], trees: 1.3, villages: 1.2 }),
   // ---------------------------------------------------------------- special
   P('random', 'Surprise me', 'Special', 'Any of the above, with mixed-up biomes', [0], null),
   P('flat', 'Flat sandbox', 'Special', 'Level ground, nothing else', [0], () => 12, { wl: 0, trees: 0, tufts: 0.2, villages: 0 }),
