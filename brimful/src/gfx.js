@@ -24,7 +24,7 @@ export const U = {
   uDetail: { value: 1 },
   uCloud: { value: 0 },                      // strength of drifting cloud shadows
   uAutumn: { value: 0 }, uWinter: { value: 0 }, uAurora: { value: 0 }, uRainbow: { value: 0 }, uMoonPhase: { value: 0.5 }, uComet: { value: 0 }, uCometDir: { value: new THREE.Vector3(0.5, 0.55, -0.66).normalize() },
-  uRain: { value: 0 }, uWet: { value: 0 },
+  uRain: { value: 0 }, uWet: { value: 0 }, uWind: { value: 0.3 },
 };
 
 const NOISE = /* glsl */ `
@@ -46,7 +46,7 @@ const NOISE = /* glsl */ `
   }
 `;
 const DECL = /* glsl */ `
-  uniform float uTime, uNight, uCaustic, uUnder, uDetail, uCloud, uRain, uWet, uAutumn, uWinter; uniform vec3 uSky; uniform sampler2D uWater; uniform vec2 uWorld;
+  uniform float uTime, uNight, uCaustic, uUnder, uDetail, uCloud, uRain, uWet, uWind, uAutumn, uWinter; uniform vec3 uSky; uniform sampler2D uWater; uniform vec2 uWorld;
   varying vec3 vWPos; varying vec3 vWNrm;
 `;
 const VERT_OUT = /* glsl */ `
@@ -107,6 +107,17 @@ const SUBMERGE = /* glsl */ `
 // Terrain: texel grain, underwater light, ice sheen.
 export function patchSolid(mat) {
   return patch(mat, {
+    // tree crowns sway in the wind: each corner moves by a function of where it is, so neighbouring blocks stay joined
+    vertex: /* glsl */ `
+      float leafy = 1.0 - step(0.02, min(abs(color.a - 0.95), abs(color.a - 0.85)));
+      if (leafy > 0.5) {
+        vec3 wp = (modelMatrix * vec4(position, 1.0)).xyz;
+        float gust = sin(uTime * 0.6 + wp.x * 0.12 + wp.z * 0.09) * 0.5 + 0.5;
+        float amp = (0.03 + 0.09 * gust) * (0.4 + uWind);
+        transformed.x += amp * sin(uTime * 1.3 + wp.y * 0.4 + wp.x * 0.3);
+        transformed.z += amp * 0.7 * cos(uTime * 1.1 + wp.y * 0.5 + wp.z * 0.3);
+      }
+    `,
     frag: {
       color_fragment: /* glsl */ `
         float iceHint = step(vColor.a, 0.75);

@@ -1904,6 +1904,7 @@ function updateSky() {
     state.dry = (state.dry ?? 0) * 0.97 + dryN / 32 * 0.03;
     U.uAurora.value = Math.min(1, state.cold * 2.2 + U.uWinter.value * 0.5) * (1 - overcast * 0.6); }
   U.uMoonPhase.value = ((state.day - 1 + state.tod) % 8) / 8;
+  U.uWind.value += ((state.storm ? 1.6 : world.raining ? 0.8 : state.dust ? 1.2 : 0.3) - U.uWind.value) * 0.01;   // trees thrash in storms
   // a comet visits for about three nights, every month or two of game days; it rises and fades over its stay
   if (!state.comet && state.day > 3 && state.day % 37 === 0 && state.tod > 0.7 && state.tod < 0.72 && rnd() < 0.5) { state.comet = { from: state.day, dir: [rnd() - 0.5, 0.13 + rnd() * 0.12, rnd() - 0.5] }; chronicle('A comet appeared in the night sky'); }
   if (state.comet) { const age = state.day + state.tod - state.comet.from; U.uComet.value = age > 3.2 ? 0 : Math.sin(Math.min(1, age / 3.2) * Math.PI); U.uCometDir.value.set(...state.comet.dir).normalize(); if (age > 3.2) state.comet = null; } else U.uComet.value = 0;

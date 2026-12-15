@@ -97,7 +97,7 @@ function cube(x, y, z, m, i) {
       if (k === 0) sh0 = sh; else if (k === 1) sh1 = sh; else if (k === 2) sh2 = sh; else sh3 = sh;
     }
     // alpha doubles as a material hint for the shader: 0.5 = ice
-    S.quad(Q, a === 0 ? (s ? 1 : -1) : 0, a === 1 ? (s ? 1 : -1) : 0, a === 2 ? (s ? 1 : -1) : 0, r, g, b, m === ICE ? 0.5 : evergreen ? 0.85 : 1, sh0, sh1, sh2, sh3);
+    S.quad(Q, a === 0 ? (s ? 1 : -1) : 0, a === 1 ? (s ? 1 : -1) : 0, a === 2 ? (s ? 1 : -1) : 0, r, g, b, m === ICE ? 0.5 : evergreen ? 0.85 : m === LEAF ? 0.95 : 1, sh0, sh1, sh2, sh3);
   }
 }
 
