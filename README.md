@@ -15,6 +15,7 @@ works offline once installed.
 | [`games/hextris/`](games/hextris/) | Hextris (GPL-3.0) |
 | [`games/radius-raid/`](games/radius-raid/) | Radius Raid (MIT) |
 | [`games/astray/`](games/astray/) | Astray (public domain) |
+| [`chess/`](chess/) | Self-contained chess sparring bot with adjustable Elo (not yet linked from the hub) |
 
 See [`CREDITS.md`](CREDITS.md) for authors, licences and what was changed.
 
