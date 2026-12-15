@@ -1485,6 +1485,31 @@ function batTick(dt) {
   });
   bats.instanceMatrix.needsUpdate = true;
 }
+// ---- dragonflies: on warm days a few dart and hover low over ponds near the camera
+const FLIES = 5, flyGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0.22), new THREE.Vector3(0, 0, -0.22), new THREE.Vector3(-0.2, 0, 0.06), new THREE.Vector3(0.2, 0, 0.06), new THREE.Vector3(-0.17, 0, -0.04), new THREE.Vector3(0.17, 0, -0.04)]);
+flyGeo.setIndex([0, 2, 1, 0, 1, 3, 1, 4, 0, 1, 0, 5]);
+const flies = new THREE.InstancedMesh(flyGeo, new THREE.MeshBasicMaterial({ color: 0x1fd0c0, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }), FLIES);
+flies.frustumCulled = false; flies.visible = false; grid.add(flies);
+const flyState = Array.from({ length: FLIES }, () => ({ x: 0, y: 0, z: 0, vx: 0, vz: 0, hold: 0 })); let flyHome = null, flyCd = 0, flyT = 0;
+function dragonflyTick(dt) {
+  const season = state.seasons ? Math.floor(state.year * 4) : 1;
+  if (night > 0.3 || world.raining || season === 3 || season === 0 && state.seasons && state.year * 4 < 0.5) { flies.visible = false; flyHome = null; return; }
+  if (!flyHome || (flyCd -= dt) <= 0) {   // a pond near where you are looking
+    flyCd = 30; const cx = cam.tx + W / 2, cz = cam.tz + D / 2; flyHome = null;
+    for (let k = 0; k < 40 && !flyHome; k++) { const x = cx + (Math.random() - 0.5) * 30, z = cz + (Math.random() - 0.5) * 30, s = world.surfAt(x, z); if (x > 3 && z > 3 && x < W - 3 && z < D - 3 && s > 0 && world.depthAt(x, z) > 0.3 && world.depthAt(x, z) < 2.5) flyHome = [x, s, z]; }
+    if (!flyHome) { flies.visible = false; return; }
+    for (const f of flyState) { f.x = flyHome[0] + (Math.random() - 0.5) * 3; f.z = flyHome[2] + (Math.random() - 0.5) * 3; f.y = flyHome[1] + 0.6; }
+  }
+  flyT += dt; flies.visible = true;
+  flyState.forEach((f, i) => {
+    if ((f.hold -= dt) <= 0) { f.hold = 0.4 + Math.random() * 1.2; const a = Math.random() * 6.283, sp = Math.random() < 0.4 ? 0 : 3 + Math.random() * 3; f.vx = Math.cos(a) * sp; f.vz = Math.sin(a) * sp; }   // hover, then dart
+    f.vx += (flyHome[0] - f.x) * dt * 1.5; f.vz += (flyHome[2] - f.z) * dt * 1.5;
+    f.x += f.vx * dt; f.z += f.vz * dt; f.y = flyHome[1] + 0.5 + Math.sin(flyT * 3 + i) * 0.15;
+    gp.set(f.x, f.y, f.z); ge.set(0, Math.atan2(f.vx, f.vz), Math.sin(flyT * 40 + i) * 0.25, 'YXZ'); gq.setFromEuler(ge); gs.set(1.7, 1.7, 1.7);
+    gm.compose(gp, gq, gs); flies.setMatrixAt(i, gm);
+  });
+  flies.instanceMatrix.needsUpdate = true;
+}
 // ---- gulls: by day a few white gulls wheel over the fishing boats, or over a stretch of open sea
 const GULLS = 7, gulls = new THREE.InstancedMesh(gooseGeo, new THREE.MeshBasicMaterial({ color: 0xe9ecee, side: THREE.DoubleSide }), GULLS);   // unlit, so they read as white from below too
 gulls.frustumCulled = false; gulls.visible = false; grid.add(gulls);
@@ -2508,7 +2533,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); batTick(dt); fallSpray(); } rainRings(dt);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); batTick(dt); fallSpray(); dragonflyTick(dt); } rainRings(dt);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
