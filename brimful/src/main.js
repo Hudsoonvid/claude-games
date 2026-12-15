@@ -303,12 +303,15 @@ const TOOLS = [
   { id: 'wither', tab: 'powers', label: 'Wither', type: 'wither', color: '#8a7a5a', glyph: '✗', gc: '#fff' },
   { id: 'windmill', tab: 'build', label: 'Windmill', type: 'windmill', color: '#efe6d2', glyph: '✣' },
   { id: 'lighthouse', tab: 'build', label: 'Lighthouse', type: 'lighthouse', color: '#e8e4dc', glyph: '⛯' },
+  { id: 'pier', tab: 'build', label: 'Pier', type: 'pier', color: '#b08a5a', glyph: '⊏', gc: '#fff' },
+  { id: 'boat', tab: 'build', label: 'Boat', type: 'boat', color: '#8a5a34', glyph: '⛵', gc: '#fff' },
   { id: 'hall', tab: 'build', label: 'Town hall', type: 'hall', color: '#9d9ca6', glyph: '⌂', gc: '#fff' },
 ];
 const toolById = Object.fromEntries(TOOLS.map((t) => [t.id, t]));
 const TABS = [['earth', 'Earth'], ['life', 'Life'], ['build', 'Build'], ['powers', 'Powers']];
 
 const TIPS = {
+  pier: 'Click dry shore beside water: planks reach out over it', boat: 'Click open water: the nearest village gets a rowboat to fish from',
   look: 'Drag to look around', sand: 'Pour sand: it slides into dunes', soil: 'Pour soil: holds steeper slopes and grows turf near water',
   stone: 'Build solid stone', water: 'Pour water: it flows, pools and spills', lava: 'Pour lava: sets things alight and turns to basalt in water',
   ice: 'Build ice: melts next to heat', spring: 'A block that wells up water forever', drain: 'A block that swallows water',
@@ -1140,6 +1143,7 @@ function deepCell(x0, z0, rMin, rMax, need = 0.7) {   // a random spot of open w
   return null;
 }
 let boatScan = 0;
+function addBoat(v, home, wait) { const g = makeBoat(); grid.add(g); live.add(g); const b = { v, g, home, x: home[0], z: home[1], yaw: Math.random() * 6.283, mode: 'moored', t: wait, target: null, row: 0, roll: 0, pitch: 0 }; boats.push(b); return b; }
 function boatTick(dt) {
   for (let i = boats.length - 1; i >= 0; i--) { const b = boats[i]; if (!critters.villages.includes(b.v) || !b.g.parent) { if (b.g.parent) grid.remove(b.g); live.delete(b.g); boats.splice(i, 1); } }
   if ((boatScan -= dt) <= 0) {   // now and then a village by deep water gets a boat
@@ -1147,8 +1151,7 @@ function boatTick(dt) {
     for (const v of critters.villages) {
       if (v.ruin || boats.some((b) => b.v === v) || boats.length >= 8 || (v.tier || 0) < 1 && Math.random() < 0.5) continue;
       const home = deepCell(v.x + 0.5, v.z + 0.5, 3, 16, 0.8); if (!home) continue;
-      const g = makeBoat(); grid.add(g); live.add(g);
-      boats.push({ v, g, home, x: home[0], z: home[1], yaw: Math.random() * 6.283, mode: 'moored', t: 5 + Math.random() * 20, target: null, row: 0, roll: 0, pitch: 0 });
+      addBoat(v, home, 5 + Math.random() * 20);
     }
   }
   for (const b of boats) {
@@ -1776,6 +1779,30 @@ function useTool(first) {
       });
       if (first) sound.blip(160, 0.4, 'sawtooth', 0.04);
       break;
+    case 'boat': {
+      if (!first) break;
+      const fx0 = at.x + 0.5, fz0 = at.z + 0.5;
+      if (world.depthAt(fx0, fz0) < 0.6) { toast('A boat needs open water'); break; }
+      let best = null, bd = 48; for (const v of critters.villages) { const d = Math.hypot(v.x - fx0, v.z - fz0); if (!v.ruin && d < bd) { bd = d; best = v; } }
+      if (!best) { toast('A boat needs a village nearby to crew it'); break; }
+      if (boats.length >= 16) { toast('The water is crowded with boats already'); break; }
+      addBoat(best, [fx0, fz0], 1); world.ripple(fx0, fz0, 0.15); sound.blip(440, 0.2, 'triangle', 0.06); chronicle(`${best.name} launched a rowboat`);
+      break;
+    }
+    case 'pier': {
+      if (!first) break;
+      let built = 0;
+      const spots = []; for (let oz = -2; oz <= 2; oz++) for (let ox = -2; ox <= 2; ox++) spots.push([at.x + ox, at.z + oz]);
+      spots.sort((a, b) => Math.hypot(a[0] - at.x, a[1] - at.z) - Math.hypot(b[0] - at.x, b[1] - at.z));   // the clicked cell first, then its neighbours
+      for (const [px, pz] of spots) {
+        if (built || world.depthAt(px + 0.5, pz + 0.5) > 0) continue;
+        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]].sort((a, b) => world.depthAt(px + b[0] * 3 + 0.5, pz + b[1] * 3 + 0.5) - world.depthAt(px + a[0] * 3 + 0.5, pz + a[1] * 3 + 0.5));   // deepest water first
+        for (const [dx, dz] of dirs) if (!built && world.depthAt(px + dx * 2 + 0.5, pz + dz * 2 + 0.5) > 0.3) built = world.pier(px, pz, dx, dz, 7);
+      }
+      if (built) { sound.blip(330, 0.2, 'triangle', 0.07); const v = critters.villages.find((o) => Math.hypot(o.x - at.x, o.z - at.z) < 22); if (v) v.pier = true; }
+      else toast('Click dry shore right beside water to build a pier');
+      break;
+    }
     case 'lighthouse':
       if (!first) break;
       if (buildLight(at.x, at.z)) sound.blip(300, 0.25, 'triangle', 0.07); else toast('A lighthouse needs a dry 3×3 patch with room above');
