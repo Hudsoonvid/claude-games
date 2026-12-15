@@ -1121,10 +1121,21 @@ function drawMap(dt) {
   const vx = (camGoal.tx + W / 2) / sc, vz = (camGoal.tz + D / 2) / sc;   // where the camera is looking
   g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2; g.strokeRect(vx - 8, vz - 8, 16, 16);
 }
+// the map turns with the camera so that up on the map is the way the camera faces
+let mapAngle = 0;
+const mapFwd = new THREE.Vector3();
+function turnMap() {
+  if (!mapOn) return;
+  camera.getWorldDirection(mapFwd); if (Math.hypot(mapFwd.x, mapFwd.z) < 1e-3) return;
+  mapAngle = -Math.PI / 2 - Math.atan2(mapFwd.z, mapFwd.x);
+  $('minimap').style.transform = `rotate(${mapAngle}rad)`;
+}
 $('minimap').addEventListener('pointerdown', (e) => {
-  e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(), sc = Math.max(W, D);
-  camGoal.tx = Math.max(-W * 0.6, Math.min(W * 0.6, (e.clientX - r.left - 5) / (r.width - 10) * sc - W / 2));
-  camGoal.tz = Math.max(-D * 0.6, Math.min(D * 0.6, (e.clientY - r.top - 5) / (r.height - 10) * sc - D / 2)); mapT = 99;
+  e.stopPropagation(); const el = e.currentTarget, r = el.getBoundingClientRect(), sc = Math.max(W, D), size = el.offsetWidth - 10;
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2, dx = e.clientX - cx, dy = e.clientY - cy, c = Math.cos(-mapAngle), sn = Math.sin(-mapAngle);
+  const u = (dx * c - dy * sn) / size + 0.5, v = (dx * sn + dy * c) / size + 0.5;   // undo the turn to find the map spot
+  camGoal.tx = Math.max(-W * 0.6, Math.min(W * 0.6, u * sc - W / 2));
+  camGoal.tz = Math.max(-D * 0.6, Math.min(D * 0.6, v * sc - D / 2)); mapT = 99;
 });
 function buildMill(x, z) { const at = world.windmill(x, z); if (at) addMill(at); return at; }
 // ---- lighthouses: a slow beam sweeps the water at night
@@ -2004,7 +2015,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) wearHats(); if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); }
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) wearHats(); if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); }
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
