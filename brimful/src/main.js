@@ -1012,8 +1012,22 @@ function markNamed() {
   }
 }
 function heartsFaceCamera(t) { for (const c of critters.list) if (c.heart && c.heart.visible) { c.heart.quaternion.copy(c.mesh.quaternion).invert().multiply(camera.quaternion); c.heart.position.y += Math.sin(t * 2.5 + c.x) * 0.002; } }
+const brollyCols = [0xe0504a, 0x3a86d0, 0xf0c03a, 0x52b870, 0xb866d0, 0xf08a3a].map((c) => new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide, emissive: c, emissiveIntensity: 0.25 }));
+function umbrellas() {   // in the rain each villager out of the water carries an umbrella of their own colour
+  const wet = world.raining && !world.snowing;
+  for (const c of critters.list) {
+    if (c.kind !== 'villager' || c.dead) continue;
+    const want = wet && !c.swim && !c.onIce;
+    if (want && !c.brolly) {
+      const g = new THREE.Group(), i = [...(c.name || 'x')].reduce((n, ch) => n + ch.charCodeAt(0), 0) % brollyCols.length;
+      const canopy = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.28, 8, 1, true), brollyCols[i]); canopy.position.y = 0.42; canopy.castShadow = true;
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.6, 4), crowMats.pole); shaft.position.y = 0.12;
+      g.add(canopy, shaft); g.position.set(0.18, (headY || 1.2) - 0.15, 0); c.mesh.add(g); c.brolly = g;
+    } else if (!want && c.brolly) { c.mesh.remove(c.brolly); c.brolly = null; }
+  }
+}
 function wearHats() {
-  markNamed();
+  markNamed(); umbrellas();
   for (const c of critters.list) {
     if (c.kind !== 'villager' || c.dead) continue;
     const craft = critters.craftOf(c) || '';
