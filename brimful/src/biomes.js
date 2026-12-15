@@ -72,4 +72,8 @@ export const BIO = [
   B('Poppy fields', 0x84b04e, 0x68983e, 0x8cba56, 0xbcdc7c, [0x56984a, 0x62a454, 0x4a8a40], 'round', { trees: 0.2, tufts: 3.4, flowers: [0xe0281e, 0xf03a2a, 0xc81e14, 0x1a1a1a] }),
   B('Snow plum', 0xd8e2e0, 0xb8c6c4, 0xd0dcda, 0xf4fafa, [0xf4d4dc, 0xffe4ea, 0xe8c4ce], 'round', { trees: 1.1, tufts: 0.4, trunk: [3, 2], snowy: true, petals: 0xffd8e2 }),
   B('Lotus marsh', 0x5e9a5a, 0x467e48, 0x66a460, 0x9ccc8a, [0x3e8a4e, 0x4a9a58, 0x347a44], 'tall', { trees: 0.5, tufts: 2.4, trunk: [3, 2], flowers: [0xf08ab0, 0xffb0cc, 0xffffff] }),
+  B('Snowy birch', 0xdce6e4, 0xbccac8, 0xd4dedc, 0xf6fbfa, [0xe0d890, 0xd4cc80, 0xeae2a0], 'slender', { trees: 1.6, tufts: 0.4, trunk: [5, 3], snowy: true }),
+  B('Lilac hills', 0x76ac52, 0x5c9444, 0x7eb45a, 0xb0d880, [0xb48ad8, 0xc49ae6, 0xa47ac8], 'bush', { trees: 1.3, tufts: 1.8, trunk: [1, 2], petals: 0xc8a8ec, flowers: [0xc8a8ec, 0xffffff] }),
+  B('Daffodil dale', 0x80b850, 0x64a042, 0x88c058, 0xbce07a, [0x56984a, 0x62a454, 0x4a8a40], 'round', { trees: 0.5, tufts: 3.2, flowers: [0xffe040, 0xfff0a0, 0xffffff, 0xffb820] }),
+  B('Moss hollow', 0x3e7a3a, 0x2c6230, 0x46863e, 0x74b060, [0x2e6a36, 0x3a7a40, 0x24582c], 'round', { trees: 2.0, tufts: 2.4, trunk: [4, 3], evergreen: true, shroom: 3 }),
 ];

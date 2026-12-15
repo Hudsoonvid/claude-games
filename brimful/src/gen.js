@@ -227,6 +227,10 @@ export const PRESETS = [
   P('poppies', 'Poppy downs', 'Gentle', 'Red poppies rolling over chalky hills', [61, 61, 0, 32], (c, x, z) => 12.5 + c.n(x, z) * 6 + c.hp(c, x, z), { hp: hillsAndPonds(4, 9), trees: 0.4, tufts: 1.4, villages: 1.2 }),
   P('snowplum', 'Plum blossom in snow', 'Wild', 'White and pink blossom over a snowy hillside', [62, 62, 26, 23], (c, x, z) => 12.5 + c.n(x, z) * 7 + c.hp(c, x, z), { hp: hillsAndPonds(5, 10), trees: 1.2, villages: 0.8 }),
   P('lotus', 'Lotus ponds', 'Water', 'Pink lotus among many still ponds', [63, 63, 0, 6], (c, x, z) => 12 + c.n(x, z) * 3 + c.hp(c, x, z), { hp: hillsAndPonds(3, 6), pondN: 5, pondR: [3, 6], trees: 0.6, villages: 1 }),
+  P('snowbirch', 'Snowy birchwood', 'Wild', 'Pale birches standing in deep snow', [64, 64, 26, 23], (c, x, z) => 12.5 + c.n(x, z) * 6 + c.hp(c, x, z), { hp: hillsAndPonds(5, 10), trees: 1.3, villages: 1.1 }),
+  P('lilacs', 'Lilac hills', 'Gentle', 'Lilac bushes in bloom over soft hills', [65, 65, 0, 32], (c, x, z) => 12.5 + c.n(x, z) * 7 + c.hp(c, x, z), { hp: hillsAndPonds(6, 10), trees: 1.1, villages: 1.1 }),
+  P('daffodils', 'Daffodil dales', 'Gentle', 'Yellow daffodils along a winding stream', [66, 66, 3, 0], (c, x, z) => 9 + sstep(1.5, 6, Math.abs(z - meander(c, x, 0.2))) * 4 + c.n(x, z) * 4, { trees: 0.6, villages: 1.2 }),
+  P('mosshollow', 'Moss hollow', 'Wild', 'Deep green woods thick with mushrooms', [67, 67, 1, 54], (c, x, z) => 12 + c.n(x, z) * 6 + c.hp(c, x, z), { hp: hillsAndPonds(5, 8), trees: 1.4, villages: 0.5 }),
   // ---------------------------------------------------------------- special
   P('random', 'Surprise me', 'Special', 'Any of the above, with mixed-up biomes', [0], null),
   P('flat', 'Flat sandbox', 'Special', 'Level ground, nothing else', [0], () => 12, { wl: 0, trees: 0, tufts: 0.2, villages: 0 }),
