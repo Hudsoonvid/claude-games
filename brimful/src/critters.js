@@ -90,7 +90,9 @@ const eyes = (g, x, y, z, s = 0.08) => g.add(part(G.body, M.eye, s, s, s, x, y, 
 const SETS = { detailed: {}, low: {} };
 let MODELS = SETS.low;
 export let animalStyle = 'low';
-export function setAnimalStyle(s) { animalStyle = s === 'detailed' ? 'detailed' : 'low'; MODELS = SETS[animalStyle]; }
+let modelsLoaded = false;
+export const hasDetailed = () => Object.keys(SETS.detailed).length > 0;   // the lite build ships only the low-poly set
+export function setAnimalStyle(s) { animalStyle = s === 'detailed' && (hasDetailed() || !modelsLoaded) ? 'detailed' : 'low'; MODELS = SETS[animalStyle]; }
 function parseGlb(data, into) {
   return new Promise((ok) => {
     try {
@@ -101,7 +103,7 @@ function parseGlb(data, into) {
   });
 }
 export function loadModels() {
-  return Promise.all([parseGlb(animalsGlb, SETS.detailed), parseGlb(animalsLowGlb, SETS.low)]).then((r) => { MODELS = SETS[animalStyle]; return r[0] || r[1]; });
+  return Promise.all([parseGlb(animalsGlb, SETS.detailed), parseGlb(animalsLowGlb, SETS.low)]).then((r) => { modelsLoaded = true; if (!hasDetailed()) animalStyle = 'low'; MODELS = SETS[animalStyle]; return r[0] || r[1]; });
 }
 // Fold a model's static pieces together so a creature costs a few draw calls instead of a dozen:
 // one mesh per tint slot, one vertex-coloured mesh for everything of fixed colour; hinged parts stay separate.

@@ -8,7 +8,7 @@ import { generate, WORLD_TYPES } from './gen.js';
 import { BIO } from './biomes.js';
 import themeMp3 from './music/theme.mp3?inline';
 import { buildChunk, MATERIAL_COLORS, WATER_COLOR, BIOMES, setGrassDensity, setEdgeSolid } from './mesher.js';
-import { setAnimalStyle, Critters, KINDS, KIND_IDS, setNightGlow, loadModels, setCritterShadows, describe, townName } from './critters.js';
+import { setAnimalStyle, hasDetailed, Critters, KINDS, KIND_IDS, setNightGlow, loadModels, setCritterShadows, describe, townName } from './critters.js';
 import { Fx } from './fx.js';
 import { Sound } from './audio.js';
 import { U, patchSolid, patchGlow, patchFlora, makeWater, makeSky, makeMotes, makeMist, makePost } from './gfx.js';
@@ -448,6 +448,7 @@ const showHelp = (v) => $('help').classList.toggle('open', v);
 $('bHelp').onclick = () => showHelp(true);
 // ---- music: a calm theme made with ElevenLabs, looped quietly under the soundscape; starts on the first click
 // played through Web Audio so the loop is seamless; a plain <audio> element is the fallback
+if (themeMp3.length < 20) $('gMusic').closest('.row').style.display = 'none';   // lite build: no music
 const music = new Audio(themeMp3); music.loop = true; music.preload = 'auto';
 let musicOn = true, musicVol = 0.35, musicBuf = null, musicSrc = null, musicGain = null, musicLoading = false;
 try { const m = JSON.parse(localStorage.getItem('brimful-music') || 'null'); if (m) { musicOn = !!m.on; musicVol = +m.vol || 0; } } catch { /* unavailable */ }
@@ -2162,7 +2163,8 @@ addEventListener('pagehide', autosave);
 setTab('earth'); setTool('sand'); setSize(2); setTimeMode('auto');
 applyGfx(false);
 setAnimalStyle(gfx.animals || 'low');
-loadModels().then(() => {   // the Blender-made creature models unpack first, then the world starts
+loadModels().then(() => {
+  if (!hasDetailed()) $('gAnimals').closest('.row').style.display = 'none';   // lite build: no detailed set to switch to   // the Blender-made creature models unpack first, then the world starts
   if (!restore(ls.get(AUTO_KEY))) { newWorld('valley', W, D); showHelp(true); }
   resize();
   remesh(999);

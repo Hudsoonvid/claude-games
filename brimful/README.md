@@ -25,6 +25,8 @@ Then open the printed local URL. `npm run build` produces a single self-containe
 
 **Just want to play?** [`brimful.html`](brimful.html) is the whole game in one file (about 3 MB): code, styles and the 3D animal models are all inside it, with no network requests. Download it and open it in any modern browser, even offline. To refresh it after changes: `npm run build && cp dist/index.html brimful.html`.
 
+[`brimful-lite.html`](brimful-lite.html) is a lighter copy (about 1.6 MB) without the music or the detailed animal models, for places that limit file size. To embed either in Google Sites, host the file (GitHub Pages, Netlify Drop and the like) and use Insert → Embed → By URL; pasting the whole file as embed code is too large. Rebuild it with `BRIMFUL_LITE=1 npm run build && cp dist-lite/index.html brimful-lite.html`.
+
 ## Controls
 
 | Action | Mouse / keyboard | Touch |
