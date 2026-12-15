@@ -711,7 +711,8 @@ export class Critters {
       if (c.seat === undefined) c.seat = rnd() * 6.283;
       const fx = vil.x + 0.5, fz = vil.z + 0.5, tx = fx + Math.cos(c.seat) * 2.2, tz = fz + Math.sin(c.seat) * 2.2, d = Math.hypot(tx - c.x, tz - c.z);
       if (d < 26) {
-        if (d > 0.6) { c.walk = true; return Math.atan2(tx - c.x, tz - c.z); }
+        const fd = Math.hypot(fx - c.x, fz - c.z);
+        if (d > 0.9 && (fd > 3.4 || fd < 1.2) && !(c.circle && fd < 3.8 && fd > 1)) { c.walk = true; c.retarget = Math.max(0.25, d / 1.7 * 0.9); return Math.atan2(tx - c.x, tz - c.z); }   // walk until near the fire, re-planning on arrival rather than overshooting
         c.walk = false; c.circle = true;
         if (rnd() < 0.004) this.onEvent('song', c, vil);
         return Math.atan2(fx - c.x, fz - c.z);   // face the fire
