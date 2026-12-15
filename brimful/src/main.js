@@ -1146,6 +1146,51 @@ function boatTick(dt) {
     b.g.position.set(b.x, s + 0.02, b.z); b.g.rotation.set(b.pitch, b.yaw, b.roll, 'YXZ');
   }
 }
+// ---- falling leaves: in autumn orange and gold leaves flutter down from the trees near where you are looking
+const LEAVES = 180, leafGeo = new THREE.PlaneGeometry(0.26, 0.18);
+const leafMesh = new THREE.InstancedMesh(leafGeo, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), LEAVES);
+leafMesh.frustumCulled = false; for (let i = 0; i < LEAVES; i++) leafMesh.setColorAt(i, new THREE.Color(0xd9622b)); leafMesh.count = 0; grid.add(leafMesh);   // the colour buffer exists before the shader compiles
+const leafCols = [0xd9622b, 0xe8a032, 0xc0392b, 0xf0c040, 0xa8562a, 0xd88a2a].map((c) => new THREE.Color(c));
+const fallen = []; let leafAcc = 0, leafKey = '';
+const lfM = new THREE.Matrix4(), lfQ = new THREE.Quaternion(), lfE = new THREE.Euler(), lfS = new THREE.Vector3(), lfP = new THREE.Vector3();
+function floorUnder(x, y, z) { for (let k = Math.floor(y); k > 0; k--) { const m = world.get(x, k - 1, z); if (OPAQUE[m] || m === SNOW) return k; } return 0; }
+function leavesTick(dt) {
+  const season = state.seasons ? Math.floor(state.year * 4) : -1, autumn = season === 2;
+  const rate = (autumn ? 40 : state.storm && season !== 3 ? 6 : 0) * (1 + U.uWind.value) * (saver ? 0.5 : 1);
+  const key = `${state.seed}|${state.preset}|${W}x${D}`; if (key !== leafKey) { leafKey = key; fallen.length = 0; }   // a new world starts with none in the air
+  leafAcc += rate * dt;
+  const cx = cam.tx + W / 2, cz = cam.tz + D / 2, r = Math.min(26, Math.max(10, cam.dist * 0.3));
+  for (let tries = 0; leafAcc >= 1 && tries < 40; tries++) {
+    const x = Math.floor(cx + (Math.random() * 2 - 1) * r), z = Math.floor(cz + (Math.random() * 2 - 1) * r);
+    if (x < 1 || z < 1 || x > W - 2 || z > D - 2) continue;
+    let y = world.groundY(x, z) - 1;
+    if (world.get(x, y, z) !== LEAF) continue;
+    while (y > 1 && world.get(x, y - 1, z) === LEAF) y--;   // drop from the underside of the canopy
+    leafAcc -= 1;
+    if (fallen.length >= LEAVES) fallen.shift();
+    fallen.push({ x: x + Math.random(), y: y - 0.05, z: z + Math.random(), vx: 0, vz: 0, ph: Math.random() * 6.28, sp: 1.5 + Math.random() * 2, rest: -1, c: leafCols[(Math.random() * leafCols.length) | 0] });
+  }
+  if (leafAcc > 3) leafAcc = 3;
+  const wind = U.uWind.value, t = performance.now() / 1000;
+  for (let i = fallen.length - 1; i >= 0; i--) {
+    const f = fallen[i];
+    if (f.rest >= 0) { f.rest += dt; if (f.rest > 6) { fallen.splice(i, 1); } continue; }
+    f.ph += dt * f.sp;
+    f.vx += (Math.sin(f.ph) * 0.9 + wind * 0.8 - f.vx) * Math.min(1, dt * 2); f.vz += (Math.cos(f.ph * 0.7) * 0.6 + wind * 0.4 - f.vz) * Math.min(1, dt * 2);
+    f.x += f.vx * dt; f.z += f.vz * dt; f.y -= (0.32 + Math.abs(Math.sin(f.ph)) * 0.28) * dt;
+    if (f.x < 0.5 || f.z < 0.5 || f.x > W - 0.5 || f.z > D - 0.5) { fallen.splice(i, 1); continue; }
+    const s = world.surfAt(f.x, f.z), g = floorUnder(f.x | 0, f.y, f.z | 0), floor = Math.max(s, g);
+    if (f.y <= floor + 0.02) { f.y = floor + 0.02; f.rest = 0; }
+  }
+  leafMesh.count = fallen.length;
+  fallen.forEach((f, i) => {
+    const resting = f.rest >= 0, k = resting ? Math.max(0, 1 - Math.max(0, f.rest - 4) / 2) : 1;
+    if (resting && world.surfAt(f.x, f.z) > 0) f.y = world.surfAt(f.x, f.z) + 0.02;   // floats on water
+    lfE.set(resting ? -Math.PI / 2 : Math.sin(f.ph) * 1.1, f.ph * 0.6, resting ? 0 : Math.cos(f.ph * 1.3) * 0.8); lfQ.setFromEuler(lfE);
+    lfP.set(f.x, f.y, f.z); lfS.setScalar(k); lfM.compose(lfP, lfQ, lfS); leafMesh.setMatrixAt(i, lfM); leafMesh.setColorAt(i, f.c);
+  });
+  leafMesh.instanceMatrix.needsUpdate = true; if (leafMesh.instanceColor) leafMesh.instanceColor.needsUpdate = true;
+}
 // ---- geese: in autumn a V of geese crosses the sky now and then, flapping, heading south
 const GEESE = 11, gooseGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.55, 0, 0.1), new THREE.Vector3(0, 0, 0.35), new THREE.Vector3(0.55, 0, 0.1), new THREE.Vector3(0, 0, -0.35), new THREE.Vector3(0, 0, 0.35), new THREE.Vector3(0.55, 0, 0.1)]);
 gooseGeo.setIndex([0, 1, 3, 1, 2, 3]); gooseGeo.computeVertexNormals();
@@ -2093,7 +2138,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) wearHats(); if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); }
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) wearHats(); if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); }
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
@@ -2328,4 +2373,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, boats, boatScan: () => { boatScan = 0; }, get frames() { return frames; } };
+window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, boats, boatScan: () => { boatScan = 0; }, fallen, get frames() { return frames; } };

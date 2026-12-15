@@ -71,7 +71,7 @@ Then open the printed local URL. `npm run build` produces a single self-containe
   beneath. Weather steps from clear
   to rain, storm (overcast, lightning) and snow, which settles in drifts and skins lakes with ice. Also tornado
   and surge. Dry worlds get dust storms instead of rain; rainbows follow the rain; morning mist pools over water;
-  northern lights hang over snowy lands; the moon waxes and wanes; shooting stars cross clear nights; starlings wheel at
+  northern lights hang over snowy lands; autumn leaves flutter down from the trees and float on ponds; the moon waxes and wanes; shooting stars cross clear nights; starlings wheel at
   dusk; a hot-air balloon drifts over on fine days; volcanoes erupt; whales breach in deep seas; ice is slippery.
   Natural disasters can be switched off in Settings. U hides the interface for photos, and the Photo button (K) saves a
   picture of the world.
