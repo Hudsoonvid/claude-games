@@ -716,7 +716,8 @@ export class World {
   }
 
   // a small plank-and-thatch hut on a 3x3 footprint; returns false if it does not fit
-  hut(x, y, z) {
+  hut(x, y, z, grand = false) {
+    if (grand) return this.townhouse(x, y, z) || this.hut(x, y, z);   // a city builds in stone when there's room
     if (x < 2 || z < 2 || x > W - 3 || z > D - 3 || y < 1 || y > H - 5) return false;
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       if (!OPAQUE[this.get(x + dx, y - 1, z + dz)] || this.wet(x + dx, y, z + dz)) return false;
@@ -732,6 +733,27 @@ export class World {
     }
     this.set(x, y + 3, z, THATCH);
     if (this.get(x, y + 4, z) === AIR) this.set(x, y + 4, z, LAMP);
+    return true;
+  }
+  // a city townhouse: two storeys of stone with plank corners and a window band, under a thatched roof with a lamp
+  townhouse(x, y, z) {
+    if (x < 2 || z < 2 || x > W - 3 || z > D - 3 || y < 1 || y > H - 9) return false;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      if (!OPAQUE[this.get(x + dx, y - 1, z + dz)] || this.wet(x + dx, y, z + dz)) return false;
+      for (let dy = 0; dy < 6; dy++) { const m = this.get(x + dx, y + dy, z + dz); if (m !== AIR && m !== TUFT && m !== SEED && m !== SNOW) return false; }
+    }
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      const wall = dx !== 0 || dz !== 0, door = dx === 0 && dz === 1, corner = dx !== 0 && dz !== 0, mid = wall && !corner;
+      this.set(x + dx, y, z + dz, wall && !door ? STONE : AIR);
+      this.set(x + dx, y + 1, z + dz, wall ? STONE : AIR);
+      this.set(x + dx, y + 2, z + dz, wall ? PLANK : PLANK);   // the upper floor
+      this.set(x + dx, y + 3, z + dz, wall ? (mid ? PLANK : STONE) : AIR);   // stone corners, shuttered windows between
+      this.set(x + dx, y + 4, z + dz, THATCH);
+      for (let k = y - 1; k >= y - 3 && !OPAQUE[this.get(x + dx, k, z + dz)]; k--) this.set(x + dx, k, z + dz, STONE);
+      if (this.get(x + dx, y - 1, z + dz) === TURF) this.set(x + dx, y - 1, z + dz, SOIL);
+    }
+    this.set(x, y + 5, z, THATCH);
+    if (this.get(x, y + 6, z) === AIR) this.set(x, y + 6, z, LAMP);   // one lamp, so it counts as one home
     return true;
   }
   clearFor(x, y, z, h) { // a 3x3 patch of solid dry ground with h cells of room above

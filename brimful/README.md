@@ -59,7 +59,7 @@ Then open the printed local URL. `npm run build` produces a single self-containe
   lantern-lit huts and raise families. Every village has a name and a coloured pennant by its hearth, its people wear
   footpaths into the grass, and settlers who build far from home found new villages. The menu under the title lists
   each village and its population. Ride along with any of them in
-  third or first person. Villages grow from hamlet to village to town to city (with a clock tower whose four faces tell the time of day and whose bell rings at noon, and a market of striped stalls), raise town halls, windmills, lighthouses and
+  third or first person. Villages grow from hamlet to village to town to city (with a clock tower whose four faces tell the time of day and whose bell rings at noon, a market of striped stalls, and two-storey stone townhouses), raise town halls, windmills, lighthouses and
   piers, keep rowboats that fish by day, lay roads with walkable bridges to their neighbours, send traders along them, gather round the village fire at dusk to sing, hold fireworks festivals each
   season, carry lanterns after dark, build snowmen in winter and grow pumpkins in autumn. A village left empty is
   abandoned and falls to ruin until someone resettles it. Click a village's flag with the Look tool to see its card.

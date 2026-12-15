@@ -818,7 +818,7 @@ export class Critters {
       const a = rnd() * 6.283, r = 3 + rnd() * 4, hx = Math.round(c.x + Math.cos(a) * r), hz = Math.round(c.z + Math.sin(a) * r), hy = w.groundY(hx, hz);
       const top = w.get(hx, hy - 1, hz);
       const nHuts = this.find(c, THATCH, 9, 30) ? 1 : 0, roll = rnd();
-      const made = (top === TURF || top === SOIL) && Math.abs(hy - c.y) < 2.5 && (nHuts && roll < 0.2 ? w.well(hx, hy, hz) : nHuts && roll < 0.38 ? w.tower(hx, hy, hz) : w.hut(hx, hy, hz));
+      const made = (top === TURF || top === SOIL) && Math.abs(hy - c.y) < 2.5 && (nHuts && roll < 0.2 ? w.well(hx, hy, hz) : nHuts && roll < 0.38 ? w.tower(hx, hy, hz) : w.hut(hx, hy, hz, (this.villages[c.vid]?.tier || 0) >= 3));
       if (made) {
         c.food = 0; c.hx = hx; c.hz = hz; this.fx.burst(hx + 0.5, hy + 1.5, hz + 0.5, 16, 0xd9b65a, 3); this.skill(c, 'builder', 2.5); this.onEvent('build', c);
       }
