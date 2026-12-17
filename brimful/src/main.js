@@ -735,7 +735,7 @@ function newWorld(preset, w = W, d = D, seedText = randomSeed()) {
   try { unfollow(); } catch { /* not set up yet */ }
   state.seed = seedText;
   release(); resetScene();
-  state.preset = preset; state.name = ''; state.day = 1; state.yearN = 1; state.chron = []; state.hist = []; state.festival = null; state.away = {}; state.rainbow = 0; try { prints.length = 0; state.decor = []; syncDecor(); } catch { /* not set up yet */ } state.hay = []; try { syncHay(); } catch { /* not set up yet */ } state.auroraT = 0; state.starfallT = 0; state.comet = null; state.ms = []; state.msQuiet = 2; state.dust = false; state.dustV = 0; state.dry = undefined; vents = []; ventT = 0; eruptT = 0; eruptCd = 90 + rnd() * 90; syncMills([]); syncLights([]); if (balloon) { grid.remove(balloon.g); balloon = null; } syncBridges([]); syncSnowmen([]); syncPumpkins([]);
+  state.preset = preset; state.name = ''; state.day = 1; state.yearN = 1; state.chron = []; state.hist = []; state.festival = null; state.away = {}; state.rainbow = 0; try { prints.length = 0; state.decor = []; syncDecor(); } catch { /* not set up yet */ } state.hay = []; try { syncHay(); } catch { /* not set up yet */ } state.shrooms = []; try { syncShrooms(); } catch { /* not set up yet */ } state.auroraT = 0; state.starfallT = 0; state.comet = null; state.ms = []; state.msQuiet = 2; state.dust = false; state.dustV = 0; state.dry = undefined; vents = []; ventT = 0; eruptT = 0; eruptCd = 90 + rnd() * 90; syncMills([]); syncLights([]); if (balloon) { grid.remove(balloon.g); balloon = null; } syncBridges([]); syncSnowmen([]); syncPumpkins([]);
   critters.clear();
   if (w !== WM.W || d !== WM.D) world.resize(w, d);
   const villages = generate(world, preset, seedText);
@@ -747,13 +747,13 @@ function newWorld(preset, w = W, d = D, seedText = randomSeed()) {
   remesh(9999); water.update(world);   // fully drawn before the first frame
   autosave();
 }
-const snapshot = () => ({ v: 2, w: world.serialize(), c: critters.serialize(), tod: state.tod, tm: state.timeMode, preset: state.preset, rain: world.raining, storm: state.storm, snow: world.snowing, name: state.name, year: state.year, seasons: state.seasons, seed: state.seed, villages: critters.villages, day: state.day, yearN: state.yearN, chron: state.chron, hist: state.hist, comet: state.comet, mills: mills.map((m) => m.at), lights: lights.map((l) => l.at), bridges: bridges.map((b) => b.at), snowmen: snowmen.map((m) => m.at), pumpkins: pumpkins.map((p) => p.at), hay: state.hay || [], decor: state.decor || [], boats: boats.map((b) => [critters.villages.indexOf(b.v), +b.home[0].toFixed(1), +b.home[1].toFixed(1)]), away: state.away, ms: state.ms });
+const snapshot = () => ({ v: 2, w: world.serialize(), c: critters.serialize(), tod: state.tod, tm: state.timeMode, preset: state.preset, rain: world.raining, storm: state.storm, snow: world.snowing, name: state.name, year: state.year, seasons: state.seasons, seed: state.seed, villages: critters.villages, day: state.day, yearN: state.yearN, chron: state.chron, hist: state.hist, comet: state.comet, mills: mills.map((m) => m.at), lights: lights.map((l) => l.at), bridges: bridges.map((b) => b.at), snowmen: snowmen.map((m) => m.at), pumpkins: pumpkins.map((p) => p.at), hay: state.hay || [], shrooms: state.shrooms || [], decor: state.decor || [], boats: boats.map((b) => [critters.villages.indexOf(b.v), +b.home[0].toFixed(1), +b.home[1].toFixed(1)]), away: state.away, ms: state.ms });
 function restore(s) {
   if (!s || s.v !== 2 || !s.w) return false;
   try {
     release(); resetScene(); critters.clear();
     world.deserialize(s.w); buildStage(); critters.deserialize(s.c); critters.villages = Array.isArray(s.villages) ? s.villages : []; const was = booted; booted = false; critters.update(0, input, 0); booted = was; remesh(9999); water.update(world); banners.sync(true);
-    state.tod = s.tod ?? 0.36; setTimeMode(s.tm in TIME_MODES ? s.tm : 'auto'); state.preset = s.preset || 'valley'; state.name = s.name || ''; state.year = s.year ?? 0.1; state.seed = s.seed || ''; state.day = s.day || 1; state.yearN = s.yearN || 1; state.chron = Array.isArray(s.chron) ? s.chron : []; state.hist = Array.isArray(s.hist) ? s.hist : []; syncMills(s.mills); syncLights(s.lights); syncBridges(s.bridges); syncSnowmen(s.snowmen); syncPumpkins(s.pumpkins); syncBoats(s.boats); state.hay = Array.isArray(s.hay) ? s.hay : []; syncHay(); state.decor = Array.isArray(s.decor) ? s.decor : []; syncDecor(); state.away = s.away || {}; state.comet = s.comet || null; state.ms = Array.isArray(s.ms) ? s.ms : []; state.msQuiet = 2; setSeasons(s.seasons ?? true); setRain(!!s.rain || !!s.snow, !!s.storm, !!s.snow);
+    state.tod = s.tod ?? 0.36; setTimeMode(s.tm in TIME_MODES ? s.tm : 'auto'); state.preset = s.preset || 'valley'; state.name = s.name || ''; state.year = s.year ?? 0.1; state.seed = s.seed || ''; state.day = s.day || 1; state.yearN = s.yearN || 1; state.chron = Array.isArray(s.chron) ? s.chron : []; state.hist = Array.isArray(s.hist) ? s.hist : []; syncMills(s.mills); syncLights(s.lights); syncBridges(s.bridges); syncSnowmen(s.snowmen); syncPumpkins(s.pumpkins); syncBoats(s.boats); state.hay = Array.isArray(s.hay) ? s.hay : []; syncHay(); state.shrooms = Array.isArray(s.shrooms) ? s.shrooms : []; syncShrooms(); state.decor = Array.isArray(s.decor) ? s.decor : []; syncDecor(); state.away = s.away || {}; state.comet = s.comet || null; state.ms = Array.isArray(s.ms) ? s.ms : []; state.msQuiet = 2; setSeasons(s.seasons ?? true); setRain(!!s.rain || !!s.snow, !!s.storm, !!s.snow);
     syncName();
     return true;
   } catch (e) { console.warn('could not load world', e); return false; }
@@ -1678,6 +1678,39 @@ function lightStreetLamps() {   // lit after dusk, unless the town has been aban
 }
 // ---- haystacks: golden stacks in the autumn fields, gone again by spring
 const hayMat = new THREE.MeshLambertMaterial({ color: 0xd9b04a, flatShading: true }), hayTop = new THREE.MeshLambertMaterial({ color: 0xc89a38, flatShading: true }), hayMeshes = new Map();
+const shroomMeshes = new Map(), shroomStem = new THREE.MeshLambertMaterial({ color: 0xf2e8d6 }), shroomCaps = [0xc8382e, 0xb5552a, 0x9a6a44, 0xd8743a].map((c) => new THREE.MeshLambertMaterial({ color: c })), shroomSpot = new THREE.MeshLambertMaterial({ color: 0xfff8ee });
+const shroomStemGeo = new THREE.CylinderGeometry(0.05, 0.065, 0.22, 6), shroomCapGeo = new THREE.SphereGeometry(0.15, 8, 5, 0, 6.283, 0, 1.4), shroomSpotGeo = new THREE.SphereGeometry(0.03, 4, 3);
+function syncShrooms() {   // fairy rings of toadstools that come up under the trees in autumn
+  const list = state.shrooms || [], want = new Set(list.map((h) => h.join(',')));
+  for (const [k, g] of shroomMeshes) if (!want.has(k)) { grid.remove(g); shroomMeshes.delete(k); }
+  for (const h of list) {
+    const k = h.join(','); if (shroomMeshes.has(k)) continue;
+    const g = new THREE.Group(), n = 7 + (h[0] + h[2]) % 4, r = 1.1 + ((h[0] * 3 + h[2]) % 5) * 0.12, cap = shroomCaps[(h[0] * 5 + h[2] * 11) % shroomCaps.length];
+    for (let j = 0; j < n; j++) {
+      const a = j / n * 6.283 + Math.sin(j * 7.1) * 0.25, x = h[0] + 0.5 + Math.cos(a) * r, z = h[2] + 0.5 + Math.sin(a) * r, gx = Math.floor(x), gz = Math.floor(z);
+      if (gx < 0 || gz < 0 || gx >= W || gz >= D) continue;
+      const y = world.groundY(gx, gz), m = world.get(gx, y, gz);
+      if (Math.abs(y - h[1]) > 1 || world.wet(gx, y, gz) || (m !== 0 && m !== TUFT)) continue;
+      const sc = 0.75 + ((j * 13 + h[0]) % 7) * 0.08, t = new THREE.Group();
+      const stem = new THREE.Mesh(shroomStemGeo, shroomStem); stem.position.y = 0.11;
+      const top = new THREE.Mesh(shroomCapGeo, cap); top.position.y = 0.2; top.scale.y = 0.75;
+      t.add(stem, top);
+      if (cap === shroomCaps[0]) for (let q = 0; q < 3; q++) { const sp = new THREE.Mesh(shroomSpotGeo, shroomSpot), b = q * 2.1 + j; sp.position.set(Math.cos(b) * 0.09, 0.3, Math.sin(b) * 0.09); t.add(sp); }
+      t.position.set(x - h[0] - 0.5, y - h[1], z - h[2] - 0.5); t.scale.setScalar(sc); t.rotation.z = Math.sin(j * 3.3) * 0.12; g.add(t);
+    }
+    g.position.set(h[0] + 0.5, h[1], h[2] + 0.5); grid.add(g); shroomMeshes.set(k, g);
+  }
+}
+function sproutShrooms() {   // a few rings near tree trunks, on dry open ground
+  state.shrooms = [];
+  for (let tries = 0, want = Math.max(1, Math.round(W * D / 2500)); tries < 400 && state.shrooms.length < want; tries++) {
+    const x = 3 + ri(W - 6), z = 3 + ri(D - 6), y = world.groundY(x, z), m = world.get(x, y, z);
+    if (world.wet(x, y, z) || (m !== 0 && m !== TUFT) || ![TURF, SOIL, LEAF].includes(world.get(x, y - 1, z))) continue;
+    let near = false; for (let dx = -3; dx <= 3 && !near; dx++) for (let dz = -3; dz <= 3 && !near; dz++) if (world.get(x + dx, y, z + dz) === WOOD || world.get(x + dx, y + 1, z + dz) === WOOD) near = true;
+    if (near && !state.shrooms.some((o) => Math.hypot(o[0] - x, o[2] - z) < 8)) state.shrooms.push([x, y, z]);
+  }
+  syncShrooms();
+}
 function syncHay() {
   const list = state.hay || [], want = new Set(list.map((h) => h.join(',')));
   for (const [k, g] of hayMeshes) if (!want.has(k)) { grid.remove(g); hayMeshes.delete(k); }
@@ -2077,6 +2110,7 @@ function seasonTurned(prev) {   // what happens as one season gives way to the n
   const now = Math.floor(state.year * 4);
   if (prev === 3) state.yearN++;
   if (now === 0 && state.hay?.length) { state.hay = []; syncHay(); }
+  if (now === 2) sproutShrooms(); else if (state.shrooms?.length) { state.shrooms = []; syncShrooms(); }
   chronicle(`${SEASONS[now]} came`); if (critters.villages.length) state.festival = 'due'; migrate(now); tickClock();
 }
 function festivals(dt) {
@@ -3322,4 +3356,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, syncSigns, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { sproutShrooms, shroomMeshes, sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, syncSigns, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
