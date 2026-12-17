@@ -2000,8 +2000,8 @@ function henTick(dt) {
       for (let tries = 0; have < want && tries < 12; tries++) {
         const x = v.x + (Math.random() - 0.5) * 8, z = v.z + (Math.random() - 0.5) * 8; if (x < 1 || z < 1 || x > W - 2 || z > D - 2) continue;
         const y = world.groundY(x | 0, z | 0), m = world.get(x | 0, y, z | 0); if (world.wet(x | 0, y, z | 0) || (m !== 0 && m !== TUFT)) continue;
-        const g = makeHen(hens.length + vi); g.position.set(x, y, z); grid.add(g);
-        hens.push({ g, v, x, z, y, tx: x, tz: z, wait: Math.random() * 3, peck: 0 }); have++;
+        const coat = (hens.length + vi) % 3, g = makeHen(coat); g.position.set(x, y, z); grid.add(g);
+        hens.push({ g, v, x, z, y, tx: x, tz: z, wait: Math.random() * 3, peck: 0, coat, hen: true }); have++;
       }
       while (have > want) { const k = hens.findIndex((h) => h.v === v); grid.remove(hens[k].g); hens.splice(k, 1); have--; }
     });
@@ -2907,6 +2907,13 @@ $('censusPets').addEventListener('pointerdown', (e) => {
 function syncCard() {
   if (!selected && selectedVillage >= 0) { villageCard(selectedVillage); return; }
   if (!selected && selectedDog) {
+    if (selectedDog.hen) {   // a hen: no name, just what it's up to
+      const h = selectedDog; if (!hens.includes(h)) { selectedDog = null; inspect(null); return; }
+      const nm = $('cardName'); nm.contentEditable = 'false'; nm.title = '';
+      nm.textContent = `A ${['white', 'russet', 'speckled'][h.coat || 0]} hen`;
+      $('cardWhat').textContent = (night > 0.65 ? 'Roosting for the night' : h.flap > 0 ? 'Fleeing the dog!' : Math.hypot(h.tx - h.x, h.tz - h.z) > 0.15 ? 'Strutting about' : 'Pecking at the ground') + ` · ${h.v.name}`;
+      return;
+    }
     const d = selectedDog, o = d.owner; if (!dogs.includes(d)) { selectedDog = null; inspect(null); return; }
     const nm = $('cardName'); nm.contentEditable = 'false'; nm.title = '';
     nm.textContent = `${d.name}, ${o?.name ? o.name + '\u2019s' : 'a village'} dog`;
@@ -2931,9 +2938,9 @@ const endPointer = (e) => {
   if (downAt && state.tool === 'look' && !critters.possessed && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6 && performance.now() - downAt.t < 500) {
     state.mx = e.clientX; state.my = e.clientY;
     const r = gridRay(), c = critters.pick(r.o, r.d);
-    const dogHit = dogs.length ? raycaster.intersectObjects(dogs.map((d) => d.g), true)[0] : null;   // a dog under the cursor beats its owner close by
+    const pets = [...dogs, ...hens], dogHit = pets.length ? raycaster.intersectObjects(pets.map((d) => d.g), true)[0] : null;   // a dog or hen under the cursor beats a villager close by
     if (c && !dogHit) inspect(c);
-    else if (dogHit) { let g = dogHit.object; while (g && !dogs.some((d) => d.g === g)) g = g.parent; const d = dogs.find((q) => q.g === g); if (d) inspectDog(d); }
+    else if (dogHit) { let g = dogHit.object; while (g && !pets.some((d) => d.g === g)) g = g.parent; const d = pets.find((q) => q.g === g); if (d?.hen) { selected = null; selectedVillage = -1; selectedDog = d; inspect(null); sound.blip(900, 0.08, 'square', 0.02); } else if (d) inspectDog(d); }
     else {   // no creature under the click: perhaps a village banner
       const hit = raycaster.intersectObjects(banners.group.children, true)[0];   // gridRay left the shared raycaster aimed in world space
       let g = hit && hit.object; while (g && g.parent !== banners.group) g = g.parent;
