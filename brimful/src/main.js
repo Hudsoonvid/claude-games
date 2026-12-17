@@ -465,6 +465,7 @@ const MILESTONES = [
   ['chat', 'Neighbours stop to chat', () => critters.list.some((c) => c.chat && !c.dead)],
   ['hens', 'Hens about the huts', () => hens.length > 0],
   ['dog', 'A village dog', () => dogs.length > 0],
+  ['chicks', 'Chicks hatch in spring', () => chicks.length > 0],
   ['chase', 'The dog chases the hens', () => hens.some((h) => h.flap > 0)],
   ['shrooms', 'A fairy ring of toadstools', () => (state.shrooms?.length || 0) > 0],
   ['decade', 'Ten years pass', () => state.yearN >= 11],
@@ -1992,6 +1993,24 @@ function makeHen(i) {
   g.add(body, neck, tail, l1, l2, ...wings, hit); body.castShadow = true; g.userData.neck = neck; g.userData.wings = wings; g.scale.setScalar(1.25);
   return g;
 }
+// chicks: in spring a hen hatches a few, who scurry after her until summer's end
+const chicks = [], chickMat = new THREE.MeshLambertMaterial({ color: 0xffe066 }), chickBody = new THREE.SphereGeometry(0.1, 7, 5), chickHead = new THREE.SphereGeometry(0.065, 6, 4);
+function makeChick() {
+  const g = new THREE.Group(), b = new THREE.Mesh(chickBody, chickMat), hd = new THREE.Mesh(chickHead, chickMat), bk = new THREE.Mesh(henBeak, henMats.beak);
+  b.position.y = 0.1; hd.position.set(0, 0.2, 0.07); bk.rotation.x = Math.PI / 2; bk.position.set(0, 0.19, 0.14); bk.scale.setScalar(0.6);
+  g.add(b, hd, bk); return g;
+}
+function chickTick(dt, t) {
+  const season = state.seasons ? Math.floor(state.year * 4) : 0;
+  for (let k = chicks.length - 1; k >= 0; k--) { const c = chicks[k]; if (!hens.includes(c.mom) || season >= 2) { grid.remove(c.g); chicks.splice(k, 1); } }   // grown into the flock by autumn
+  for (const c of chicks) {
+    const m = c.mom, tx = m.x - Math.sin(m.g.rotation.y + c.a) * c.r, tz = m.z - Math.cos(m.g.rotation.y + c.a) * c.r, dx = tx - c.x, dz = tz - c.z, d = Math.hypot(dx, dz);
+    if (d > 6) { c.x = tx; c.z = tz; c.y = m.y; }
+    const moving = d > 0.12 && night < 0.65;
+    if (moving) { const st = Math.min(d, dt * (d > 1 ? 2.4 : 1.2)); c.x += dx / d * st; c.z += dz / d * st; const gy = world.groundY(c.x | 0, c.z | 0); if (Math.abs(gy - c.y) <= 1.01) c.y += (gy - c.y) * Math.min(1, dt * 10); c.g.rotation.y = Math.atan2(dx, dz); }
+    c.g.position.set(c.x, c.y + (moving ? Math.abs(Math.sin(t * 20 + c.a * 9)) * 0.05 : 0), c.z);
+  }
+}
 function henTick(dt) {
   if ((henCd -= dt) <= 0) {
     henCd = 3;   // match the flock to the village
@@ -2008,6 +2027,13 @@ function henTick(dt) {
       while (have > want) { const k = hens.findIndex((h) => h.v === v); grid.remove(hens[k].g); hens.splice(k, 1); have--; }
     });
   }
+  if (henCd === 3 && (!state.seasons || Math.floor(state.year * 4) === 0) && night < 0.5) for (const h of hens) {   // spring: now and then a hen hatches a brood
+    if (h.brood === state.yearN || chicks.some((c) => c.mom === h) || Math.random() > 0.12) continue;
+    h.brood = state.yearN;
+    for (let n = 2 + (Math.random() * 3 | 0), k = 0; k < n; k++) { const g = makeChick(), c = { g, mom: h, x: h.x, z: h.z, y: h.y, a: (k - (n - 1) / 2) * 0.5, r: 0.45 + k * 0.18 }; g.position.set(h.x, h.y, h.z); grid.add(g); chicks.push(c); }
+    if (booted && !state.ms?.includes('chicks')) chronicle('Chicks hatched in ' + h.v.name);
+  }
+  chickTick(dt, performance.now() / 1000);
   const t = performance.now() / 1000;
   if (hens.length && night < 0.6 && booted && Math.random() < dt * 0.25) {   // now and then a cluck from the nearest flock
     const cx = cam.tx + W / 2, cz = cam.tz + D / 2, h = hens[(Math.random() * hens.length) | 0], dist = Math.hypot(h.x - cx, h.z - cz);
@@ -3521,4 +3547,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { hens, dogs, inspectDog, sproutShrooms, shroomMeshes, sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, syncSigns, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { hens, dogs, chicks, inspectDog, sproutShrooms, shroomMeshes, sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, syncSigns, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
