@@ -242,6 +242,10 @@ export const PRESETS = [
   }, { sand: (c, x, z, h) => h < c.WL + 3, villages: 1 }),
   P('prairie', 'Golden prairie', 'Gentle', 'Waving golden grass under a big sky', [74, 74, 19, 32], (c, x, z) => 12 + c.n(x, z) * 3.5 + c.hp(c, x, z), { hp: hillsAndPonds(2, 5), pondN: 1, pondR: [3, 5], trees: 0.3, villages: 1 }),
   P('redbud', 'Redbud woods', 'Wild', 'Magenta blossom over a winding brook', [75, 75, 1, 0], (c, x, z) => 7.5 + sstep(1.5, 6, Math.abs(z - meander(c, x, 0.2))) * 5.5 + c.n(x, z) * 5, { trees: 1.2, villages: 0.9 }),
+  P('bonsai', 'Bonsai crags', 'Rugged', 'Little gnarled pines atop mossy rock towers', [76, 76, 76, 1], (c, x, z) => 13 + c.n(x, z) * 3 + sum(c.pillars, (p) => (1 - sstep(p[2] * 0.7, p[2] * 1.2, Math.hypot(x - p[0], z - p[1]))) * p[3]), { trees: 1.1, villages: 0.7 }),
+  P('frostmeadow', 'Frost meadow', 'Wild', 'Blue frost-flowers on a pale, quiet meadow', [77, 77, 5, 26], (c, x, z) => 12 + c.n(x, z) * 5 + c.hp(c, x, z), { hp: hillsAndPonds(4, 8), pondN: 2, pondR: [3, 5], trees: 0.6, villages: 0.9 }),
+  P('orangegrove', 'Orange groves', 'Gentle', 'Rows of fruiting orange trees on warm slopes', [78, 78, 21, 30], (c, x, z) => 12 + c.n(x, z) * 6 + c.hp(c, x, z), { hp: hillsAndPonds(4, 9), trees: 1.4, villages: 1.3 }),
+  P('heather', 'Heather highlands', 'Wild', 'Purple heather over high, rolling moorland', [79, 79, 25, 8], (c, x, z) => { const rg = c.ridge(x, z, 14); return 12 + c.n(x, z) * 5 + rg * rg * 10; }, { trees: 0.3, villages: 0.7 }),
   // ---------------------------------------------------------------- special
   P('random', 'Surprise me', 'Special', 'Any of the above, with mixed-up biomes', [0], null),
   P('flat', 'Flat sandbox', 'Special', 'Level ground, nothing else', [0], () => 12, { wl: 0, trees: 0, tufts: 0.2, villages: 0 }),
