@@ -246,6 +246,10 @@ export const PRESETS = [
   P('frostmeadow', 'Frost meadow', 'Wild', 'Blue frost-flowers on a pale, quiet meadow', [77, 77, 5, 26], (c, x, z) => 12 + c.n(x, z) * 5 + c.hp(c, x, z), { hp: hillsAndPonds(4, 8), pondN: 2, pondR: [3, 5], trees: 0.6, villages: 0.9 }),
   P('orangegrove', 'Orange groves', 'Gentle', 'Rows of fruiting orange trees on warm slopes', [78, 78, 21, 30], (c, x, z) => 12 + c.n(x, z) * 6 + c.hp(c, x, z), { hp: hillsAndPonds(4, 9), trees: 1.4, villages: 1.3 }),
   P('heather', 'Heather highlands', 'Wild', 'Purple heather over high, rolling moorland', [79, 79, 25, 8], (c, x, z) => { const rg = c.ridge(x, z, 14); return 12 + c.n(x, z) * 5 + rg * rg * 10; }, { trees: 0.3, villages: 0.7 }),
+  P('teagardens', 'Tea terraces', 'Gentle', 'Neat rows of tea bushes stepping down a misty hill', [80, 80, 46, 0], (c, x, z) => quant(11 + (1 - z / D) * 11 + c.n(x, z) * 5, 1.5), { trees: 1.8, villages: 1.3 }),
+  P('peatbog', 'Peat bog', 'Wild', 'Dark pools, cotton-grass and old dead trees', [81, 81, 6, 25], (c, x, z) => 8.8 + c.n(x, z) * 3.2 + c.nn(x, z, 5, 9) * 1.8, { sand: (c, x, z, h) => h < c.WL - 1, tufts: 3, trees: 0.6, villages: 0.4 }),
+  P('eucalyptus', 'Eucalyptus woods', 'Wild', 'Tall pale gums over dry, golden ground', [82, 82, 4, 27], (c, x, z) => 12 + c.n(x, z) * 6 + c.hp(c, x, z), { hp: hillsAndPonds(4, 9), pondN: 1, pondR: [3, 5], trees: 1.2, villages: 0.8 }),
+  P('clover', 'Clover hills', 'Gentle', 'Round green hills thick with clover', [83, 83, 0, 32], (c, x, z) => 12.5 + c.n(x, z) * 9 + c.hp(c, x, z), { hp: hillsAndPonds(5, 9), trees: 0.4, villages: 1.2 }),
   // ---------------------------------------------------------------- special
   P('random', 'Surprise me', 'Special', 'Any of the above, with mixed-up biomes', [0], null),
   P('flat', 'Flat sandbox', 'Special', 'Level ground, nothing else', [0], () => 12, { wl: 0, trees: 0, tufts: 0.2, villages: 0 }),
