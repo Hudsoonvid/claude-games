@@ -1981,7 +1981,8 @@ function makeHen(i) {
   neck.add(head, comb, beak);
   const tail = new THREE.Mesh(henTail, coat); tail.position.set(0, 0.42, -0.2); tail.rotation.x = -0.4;
   const l1 = new THREE.Mesh(henLeg, henMats.beak), l2 = l1.clone(); l1.position.set(0.06, 0.08, 0); l2.position.set(-0.06, 0.08, 0);
-  g.add(body, neck, tail, l1, l2); body.castShadow = true; g.userData.neck = neck; g.scale.setScalar(1.25);
+  const wings = [1, -1].map((sd) => { const w = new THREE.Group(), m = new THREE.Mesh(henTail, coat); m.scale.set(0.5, 1, 1.6); m.position.set(sd * 0.02, -0.06, 0); w.add(m); w.position.set(sd * 0.16, 0.36, 0); return w; });
+  g.add(body, neck, tail, l1, l2, ...wings); body.castShadow = true; g.userData.neck = neck; g.userData.wings = wings; g.scale.setScalar(1.25);
   return g;
 }
 function henTick(dt) {
@@ -2013,11 +2014,13 @@ function henTick(dt) {
     }
     const dx = h.tx - h.x, dz = h.tz - h.z, d = Math.hypot(dx, dz), walking = !asleep && d > 0.15;
     if (walking) {
-      const st = Math.min(d, dt * 0.9); h.x += dx / d * st; h.z += dz / d * st;
+      const st = Math.min(d, dt * (h.flap > 0 ? 3.2 : 0.9)); h.x += dx / d * st; h.z += dz / d * st;
       const gy = world.groundY(h.x | 0, h.z | 0); if (Math.abs(gy - h.y) <= 1.01) h.y += (gy - h.y) * Math.min(1, dt * 10); else { h.tx = h.x; h.tz = h.z; }
       h.g.rotation.y = Math.atan2(dx, dz);
     }
-    h.g.position.set(h.x, h.y + (walking ? Math.abs(Math.sin(t * 14 + h.x)) * 0.04 : 0), h.z);
+    if (h.flap > 0) h.flap -= dt;
+    h.g.position.set(h.x, h.y + (h.flap > 0 ? Math.sin(Math.min(1, 1.2 - h.flap) * Math.PI) * 0.35 : walking ? Math.abs(Math.sin(t * 14 + h.x)) * 0.04 : 0), h.z);
+    h.g.userData.wings.forEach((w, k) => { w.rotation.z = (k ? -1 : 1) * (h.flap > 0 ? 0.4 + Math.abs(Math.sin(t * 30)) * 1.1 : 0.1); });
     const neck = h.g.userData.neck;   // a quick bob as it walks; a peck at the ground while it stands
     if (asleep) { neck.rotation.x = 0.5; neck.position.z = 0.1; }
     else if (walking) { neck.rotation.x = 0; neck.position.z = 0.16 + Math.sin(t * 14 + h.x) * 0.03; }
@@ -2041,6 +2044,17 @@ function makeDog(i) {
   b.add(body, head, tail, ...legs); g.userData = { b, head, tail, legs };
   g.scale.setScalar(1.45); return g;
 }
+function bark(d) {   // a soft woof or two, if the camera is near enough to hear
+  const dist = Math.hypot(d.x - (cam.tx + W / 2), d.z - (cam.tz + D / 2)); if (dist > 35 || !booted) return;
+  const vol = 0.06 * (1 - dist / 35);
+  for (let k = 0; k < 1 + (Math.random() < 0.5); k++) setTimeout(() => { sound.blip(260, 0.09, 'square', vol * 0.5); sound.blip(170, 0.12, 'triangle', vol); }, k * 260);
+}
+function scare(h, d) {   // a hen flaps off away from the dog
+  if (h.flap > 0) return;
+  const a = Math.atan2(h.x - d.x, h.z - d.z) + (Math.random() - 0.5);
+  for (const r of [3, 2, 1.2]) { const x = h.x + Math.sin(a) * r, z = h.z + Math.cos(a) * r; if (x < 1 || z < 1 || x > W - 2 || z > D - 2) continue; const y = world.groundY(x | 0, z | 0), m = world.get(x | 0, y, z | 0); if (!world.wet(x | 0, y, z | 0) && (m === 0 || m === TUFT) && Math.abs(y - h.y) <= 1) { h.tx = x; h.tz = z; break; } }
+  h.flap = 1.2; h.wait = 2;
+}
 function dogTick(dt) {
   if ((dogCd -= dt) <= 0) {
     dogCd = 3;
@@ -2060,7 +2074,13 @@ function dogTick(dt) {
       if (folk.length && (!o || o.dead || !critters.list.includes(o))) d.owner = o = folk[(Math.random() * folk.length) | 0];
       if (!o || o.swim) o = null;
     }
-    const tx = o ? o.x - Math.sin(o.heading || 0) * 0.9 + 0.4 : d.x, tz = o ? o.z - Math.cos(o.heading || 0) * 0.9 : d.z;
+    if (d.chase && (d.chase.t -= dt) <= 0) d.chase = null;
+    if (!d.chase && o && !o.walk && night < 0.5 && Math.random() < dt * 0.04) {   // a bit of fun: dash at a hen
+      const hen = hens.find((h) => h.v === d.v && Math.hypot(h.x - d.x, h.z - d.z) < 6);
+      if (hen) { d.chase = { hen, t: 3 + Math.random() * 2 }; bark(d); }
+    }
+    let tx = o ? o.x - Math.sin(o.heading || 0) * 0.9 + 0.4 : d.x, tz = o ? o.z - Math.cos(o.heading || 0) * 0.9 : d.z;
+    if (d.chase) { const h = d.chase.hen; tx = h.x; tz = h.z; if (Math.hypot(h.x - d.x, h.z - d.z) < 2.5) scare(h, d); }
     const dx = tx - d.x, dz = tz - d.z, dist = Math.hypot(dx, dz), asleep = night > 0.7 && (!o || !o.walk);
     if (dist > 14) { d.x = tx; d.z = tz; d.y = world.groundY(tx | 0, tz | 0); }   // caught up off-screen
     const moving = !asleep && dist > 0.5;
