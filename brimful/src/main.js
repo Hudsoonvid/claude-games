@@ -2025,7 +2025,7 @@ function henTick(dt) {
   }
 }
 // ---- dogs: a village of five folk or more keeps a dog that trots at its owner's heels
-const dogs = [], dogMats = [0xc89a5a, 0x3a3230, 0xe8dcc8, 0x8a5a3a].map((c) => new THREE.MeshLambertMaterial({ color: c })), dogNose = new THREE.MeshLambertMaterial({ color: 0x1a1414 });
+const dogs = [], dogMats = [0xc89a5a, 0x5a504c, 0xe8dcc8, 0x9a6440].map((c) => new THREE.MeshLambertMaterial({ color: c })), dogNose = new THREE.MeshLambertMaterial({ color: 0x1a1414 });
 const dogBodyG = new THREE.BoxGeometry(0.22, 0.2, 0.46), dogHeadG = new THREE.BoxGeometry(0.2, 0.19, 0.2), dogSnoutG = new THREE.BoxGeometry(0.11, 0.09, 0.12), dogEarG = new THREE.BoxGeometry(0.06, 0.1, 0.04), dogLegG = new THREE.BoxGeometry(0.06, 0.2, 0.06), dogTailG = new THREE.BoxGeometry(0.04, 0.04, 0.2);
 let dogCd = 0;
 function makeDog(i) {
@@ -2039,7 +2039,7 @@ function makeDog(i) {
   const legs = [[0.07, 0.15], [-0.07, 0.15], [0.07, -0.15], [-0.07, -0.15]].map(([x, z]) => { const l = new THREE.Mesh(dogLegG, coat); l.geometry = dogLegG; l.position.set(x, 0.1, z); return l; });
   const tail = new THREE.Group(); tail.position.set(0, 0.36, -0.23); const tm = new THREE.Mesh(dogTailG, coat); tm.position.z = -0.09; tail.add(tm); tail.rotation.x = 0.6;
   b.add(body, head, tail, ...legs); g.userData = { b, head, tail, legs };
-  g.scale.setScalar(1.15); return g;
+  g.scale.setScalar(1.45); return g;
 }
 function dogTick(dt) {
   if ((dogCd -= dt) <= 0) {
