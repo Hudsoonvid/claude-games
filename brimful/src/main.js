@@ -1843,6 +1843,26 @@ function flapLaundry(t) {
   const out = !world.raining && !world.snowing && night < 0.5, wind = 0.3 + U.uWind.value;
   for (const g of lines.values()) g.userData.cloths.forEach((c, i) => { c.visible = out; if (out) { c.rotation.x = Math.sin(t * 3 + i * 1.3) * 0.25 * wind - 0.2 * wind; c.rotation.y = Math.sin(t * 2.1 + i) * 0.1; } });
 }
+// ---- village signs: a plank on a post with the village's name painted on both sides
+const signs = new Map();
+function signTexture(name) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
+  g.fillStyle = '#ecd8a8'; g.fillRect(0, 0, 256, 64); g.fillStyle = 'rgba(120,80,40,0.12)'; for (let y = 10; y < 64; y += 14) g.fillRect(0, y, 256, 2);
+  g.fillStyle = '#2a1608'; let size = 40; g.font = `700 ${size}px Georgia, serif`; while (g.measureText(name).width > 236 && size > 14) { size -= 2; g.font = `700 ${size}px Georgia, serif`; }
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, 128, 34);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+function syncSigns() {
+  const want = new Set(critters.villages.filter((v) => v.sign).map((v) => v.sign.join(',') + v.name));
+  for (const [k, g] of signs) if (!want.has(k)) { grid.remove(g); g.traverse((o) => { o.material?.map?.dispose(); }); signs.delete(k); }
+  for (const v of critters.villages) {
+    if (!v.sign) continue; const key = v.sign.join(',') + v.name; if (signs.has(key)) continue;
+    const g = new THREE.Group(), post = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.5, 0.09), crowMats.pole); post.position.y = 0.75; post.castShadow = true;
+    const mat = new THREE.MeshLambertMaterial({ map: signTexture(v.name) }), edge = crowMats.pole;
+    const board = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.38, 0.05), [edge, edge, edge, edge, mat, mat]); board.position.y = 1.35; board.castShadow = true;
+    g.add(post, board); g.position.set(v.sign[0] + 0.5, v.sign[1], v.sign[2] + 0.5); g.rotation.y = v.sign[3]; grid.add(g); signs.set(key, g);
+  }
+}
 // ---- clock faces: each clock tower shows the time of day on all four sides
 const clockFaces = new Map(), faceMat = new THREE.MeshBasicMaterial({ color: 0xf4ecd8 }), handMat = new THREE.MeshBasicMaterial({ color: 0x2a2420 }), rimMat = new THREE.MeshLambertMaterial({ color: 0x6a4a2e });
 function syncClocks() {
@@ -3114,7 +3134,7 @@ function frame(now) {
 
   statT += dt;
   if (statT > 0.5) {
-    statT = 0; if (selected || selectedVillage >= 0) syncCard(); banners.sync(); syncClocks(); syncStalls(); syncStreetLamps(); syncScarecrows(); syncXmas(); syncMaypoles(); syncHives(); syncLaundry(); lightPumpkins(); lightStreetLamps();
+    statT = 0; if (selected || selectedVillage >= 0) syncCard(); banners.sync(); syncClocks(); syncStalls(); syncStreetLamps(); syncScarecrows(); syncXmas(); syncMaypoles(); syncHives(); syncLaundry(); syncSigns(); lightPumpkins(); lightStreetLamps();
     critters.villages.forEach((v, i) => { // hamlets grow into villages and villages into towns
       const pop = critters.population(i), tier = pop >= 20 && v.hall ? 3 : pop >= 15 ? 2 : pop >= 6 ? 1 : 0;
       if (v.tier === undefined) v.tier = tier;
@@ -3150,6 +3170,12 @@ function frame(now) {
         for (let k = 0; k < 30 && !v.maypole; k++) {
           const a = rnd() * 6.283, r = 3 + rnd() * 2, x = Math.round(v.x + Math.cos(a) * r), z = Math.round(v.z + Math.sin(a) * r), y = world.groundY(x, z), m = world.get(x, y, z);
           if (!world.wet(x, y, z) && (m === 0 || m === TUFT) && OPAQUE[world.get(x, y - 1, z)]) { v.maypole = [x, y, z]; if (booted) chronicle(`${v.name} raised a maypole for spring`); }
+        }
+      }
+      if (!v.sign && !v.ruin && rnd() < 0.2) {   // a signpost at the edge of the village with its name
+        for (let k = 0; k < 30 && !v.sign; k++) {
+          const a = rnd() * 6.283, r = 7 + rnd() * 3, x = Math.round(v.x + Math.cos(a) * r), z = Math.round(v.z + Math.sin(a) * r), y = world.groundY(x, z), m = world.get(x, y, z);
+          if (x > 2 && z > 2 && x < W - 3 && z < D - 3 && !world.wet(x, y, z) && (m === 0 || m === TUFT || m === SNOW) && OPAQUE[world.get(x, y - 1, z)]) v.sign = [x, y, z, Math.atan2(x - v.x, z - v.z)];   // facing out, to greet travellers
         }
       }
       if (v.tier >= 1 && !v.laundry && rnd() < 0.12) {   // a washing line strung up between two posts near the huts
@@ -3244,4 +3270,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, syncSigns, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
