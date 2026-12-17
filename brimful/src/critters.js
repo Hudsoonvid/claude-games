@@ -604,6 +604,7 @@ export class Critters {
       if (c.ground) {
         if (jump) { c.vy = kind === 'frog' ? 9 : 7.5; c.ground = false; }
         else if (hops && (dx || dz) && c.hopCd <= 0) { c.vy = kind === 'frog' ? 6.5 : 5; c.ground = false; c.hopCd = kind === 'frog' ? 0.5 + rnd() * 1.2 : 0.12; }
+        else if (c.young && kind !== 'villager' && kind !== 'mossback' && kind !== 'crab' && !hops && this.night < 0.5 && rnd() < dt * 0.5) { c.vy = 4 + rnd() * 1.5; c.ground = false; }   // youngsters frisk about with little bounces
       }
     }
     const moving = !hops || !c.ground || inWater;
