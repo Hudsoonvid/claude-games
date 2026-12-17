@@ -489,8 +489,9 @@ function renderCensus() {
   const listHtml = KIND_IDS.map((k) => kindRow(k, { butterfly: 'Butterflies', deer: 'Deer', fox: 'Foxes', koi: 'Koi', sheep: 'Sheep', wolf: 'Wolves', goat: 'Goats', hedgehog: 'Hedgehogs', boar: 'Boar' }[k] || k[0].toUpperCase() + k.slice(1) + 's', c[k])).join('');
   if ($('censusList').innerHTML !== listHtml) $('censusList').innerHTML = listHtml;
   const pets = critters.list.filter((c) => c.name && c.kind !== 'villager' && !c.dead);   // animals you have named, each a click away
-  $('censusPetsWrap').style.display = pets.length ? '' : 'none';
-  const petHtml = pets.map((c) => `<div class="row pet" data-i="${critters.list.indexOf(c)}" style="cursor:pointer" title="Follow"><label>♥ ${c.name} <small style="opacity:.55">${c.young ? 'young ' : ''}${c.kind}</small></label><span style="opacity:.6">${describe(c, world, night)}</span></div>`).join('');
+  const vpets = [...dogs.map((d, i) => ['dog', i, d]), ...cats.map((c, i) => ['cat', i, c])];   // village dogs and cats, by name
+  $('censusPetsWrap').style.display = pets.length || vpets.length ? '' : 'none';
+  const petHtml = pets.map((c) => `<div class="row pet" data-i="${critters.list.indexOf(c)}" style="cursor:pointer" title="Follow"><label>♥ ${c.name} <small style="opacity:.55">${c.young ? 'young ' : ''}${c.kind}</small></label><span style="opacity:.6">${describe(c, world, night)}</span></div>`).join('') + vpets.map(([k, i, a]) => `<div class="row pet" data-vp="${k}:${i}" style="cursor:pointer" title="Go and see"><label>${k === 'dog' ? '🐾' : '🐈'} ${a.name} <small style="opacity:.55">${k} · ${a.v.name}</small></label></div>`).join('');
   if ($('censusPets').innerHTML !== petHtml) $('censusPets').innerHTML = petHtml;   // only rebuild when it changed, so a click lands
   const vilHtml = critters.villages.length ? critters.villages.map((v, i) => `<div class="row vil" data-i="${i}" style="cursor:pointer" title="Go there"><label><i class="swatch" style="background:${hex(v.colour)}"></i>${v.name} <small style="opacity:.55">${TIERS[v.tier ?? 0]}</small></label><span>${critters.population(i)}</span></div>`).join('') : '<div class="row zero"><label>No villages yet</label></div>';
   if ($('censusVillages').innerHTML !== vilHtml) $('censusVillages').innerHTML = vilHtml;
@@ -2996,6 +2997,11 @@ $('censusList').addEventListener('pointerdown', (e) => {
 });
 $('censusPets').addEventListener('pointerdown', (e) => {
   const row = e.target.closest('.pet'); if (!row) return;
+  if (row.dataset.vp) {   // a village dog or cat: fly over and open its card
+    const [k, i] = row.dataset.vp.split(':'), a = (k === 'dog' ? dogs : cats)[+i]; if (!a) return;
+    unfollow(); selected = null; selectedVillage = -1; selectedDog = a; inspect(null);
+    camGoal.tx = a.x - W / 2; camGoal.tz = a.z - D / 2; camGoal.ty = a.y; camGoal.dist = Math.min(camGoal.dist, 26); return;
+  }
   const c = critters.list[+row.dataset.i]; if (!c || c.dead) return;
   inspect(c); follow = c; $('cardFollow').textContent = 'Following'; if (camGoal.dist > 40) camGoal.dist = 30;
 });
