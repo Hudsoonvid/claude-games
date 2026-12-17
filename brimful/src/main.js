@@ -2009,6 +2009,10 @@ function henTick(dt) {
     });
   }
   const t = performance.now() / 1000;
+  if (hens.length && night < 0.6 && booted && Math.random() < dt * 0.25) {   // now and then a cluck from the nearest flock
+    const cx = cam.tx + W / 2, cz = cam.tz + D / 2, h = hens[(Math.random() * hens.length) | 0], dist = Math.hypot(h.x - cx, h.z - cz);
+    if (dist < 30) { const vol = 0.035 * (1 - dist / 30), f = 520 + Math.random() * 140; for (let k = 0; k < 2 + (Math.random() * 3 | 0); k++) setTimeout(() => sound.blip(f * (1 + k * 0.04), 0.06, 'square', vol), k * 110); }
+  }
   for (const h of hens) {
     const asleep = night > 0.65;
     if (!asleep && (h.wait -= dt) <= 0 && Math.hypot(h.tx - h.x, h.tz - h.z) < 0.15) {
