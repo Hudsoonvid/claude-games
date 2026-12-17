@@ -311,6 +311,7 @@ const TOOLS = [
   { id: 'beehive', tab: 'build', label: 'Beehive', type: 'decor', decor: 'hive', color: '#e0b850', glyph: '⌓' },
   { id: 'streetlamp', tab: 'build', label: 'Streetlamp', type: 'decor', decor: 'lamp', color: '#3a3840', glyph: '⍿', gc: '#ffd27a' },
   { id: 'bench', tab: 'build', label: 'Bench', type: 'decor', decor: 'bench', color: '#a0784a', glyph: '⎍', gc: '#fff' },
+  { id: 'fountain', tab: 'build', label: 'Fountain', type: 'decor', decor: 'fountain', color: '#8ac4e4', glyph: '⛲', gc: '#fff' },
   { id: 'swing', tab: 'build', label: 'Swing', type: 'decor', decor: 'swing', color: '#8a6a44', glyph: 'π', gc: '#fff' },
   { id: 'picnic', tab: 'build', label: 'Picnic', type: 'decor', decor: 'picnic', color: '#e05a50', glyph: '▦', gc: '#fff' },
   { id: 'tub', tab: 'build', label: 'Flower tub', type: 'decor', decor: 'tub', color: '#f0a0c0', glyph: '✿' },
@@ -323,7 +324,7 @@ const toolById = Object.fromEntries(TOOLS.map((t) => [t.id, t]));
 const TABS = [['earth', 'Earth'], ['life', 'Life'], ['build', 'Build'], ['powers', 'Powers']];
 
 const TIPS = {
-  swing: 'Put up a swing for the village children', picnic: 'Spread a picnic blanket that villagers like to sit on', bench: 'Set down a wooden bench', tub: 'Set down a tub of flowers',
+  fountain: 'Set down a stone fountain with a splashing jet', swing: 'Put up a swing for the village children', picnic: 'Spread a picnic blanket that villagers like to sit on', bench: 'Set down a wooden bench', tub: 'Set down a tub of flowers',
   scarecrow: 'Put up a scarecrow', beehive: 'Set down a straw beehive with its bees', streetlamp: 'Put up a streetlamp that lights at dusk', stall: 'Set up a striped market stall',
   rainbow: 'Paint a rainbow across the daytime sky (clears any rain)',
   comet: 'Call a comet that hangs in the night sky for a couple of days',
@@ -1761,7 +1762,24 @@ function swaySwings(t) {
     if (rider) { const r = g.rotation.y, dz = -Math.sin(a) * 1.25; rider.swingPos = [g.position.x + Math.sin(r) * dz, g.position.y + 1.7 - Math.cos(a) * 1.25 - 0.05, g.position.z + Math.cos(r) * dz]; rider.mesh.rotation.y = r; }
   }
 }
-const decorMeshes = new Map(), DECOR = { swing: () => makeSwing(), picnic: () => makePicnic(), crow: () => makeCrowMesh(), hive: () => makeHiveMesh(), lamp: () => makeLampMesh(), stall: (i) => makeStall(i), bench: () => makeBench(), tub: (i) => makeTub(i) };
+const fountainStone = new THREE.MeshLambertMaterial({ color: 0xb8b4ac, flatShading: true }), fountainWater = new THREE.MeshLambertMaterial({ color: 0x5aa8d8, transparent: true, opacity: 0.85 });
+function makeFountain() {   // a round stone basin with a central column; the spray is particles (fountainSpray)
+  const g = new THREE.Group(), basin = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.95, 0.4, 14), fountainStone); basin.position.y = 0.2; basin.castShadow = true;
+  const water = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.04, 14), fountainWater); water.position.y = 0.38;
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.8, 8), fountainStone); col.position.y = 0.7;
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.12, 0.14, 10), fountainStone); bowl.position.y = 1.1;
+  g.add(basin, water, col, bowl); g.userData.fountain = true; return g;
+}
+let sprayT = 0;
+function fountainSpray(dt) {
+  if (!gfx.motes || world.snowing || (sprayT -= dt) > 0) return; sprayT = 0.06;
+  const cx = cam.tx + W / 2, cz = cam.tz + D / 2;
+  for (const g of decorMeshes.values()) {
+    if (!g.userData.fountain || Math.hypot(g.position.x - cx, g.position.z - cz) > 30) continue;
+    for (let k = 0; k < 3; k++) { const a = Math.random() * 6.283, sp = 0.5 + Math.random() * 0.4; fx.emit(g.position.x, g.position.y + 1.25, g.position.z, Math.cos(a) * sp, 2.2 + Math.random() * 0.6, Math.sin(a) * sp, 0xd8eef8, 0.9, 1); }
+  }
+}
+const decorMeshes = new Map(), DECOR = { fountain: () => makeFountain(), swing: () => makeSwing(), picnic: () => makePicnic(), crow: () => makeCrowMesh(), hive: () => makeHiveMesh(), lamp: () => makeLampMesh(), stall: (i) => makeStall(i), bench: () => makeBench(), tub: (i) => makeTub(i) };
 function syncDecor() {
   const list = state.decor || [], want = new Set(list.map((d) => d.join(',')));
   for (const [k, g] of decorMeshes) if (!want.has(k)) { grid.remove(g); decorMeshes.delete(k); }
@@ -2873,7 +2891,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); batTick(dt); fallSpray(); dragonflyTick(dt); footprints(dt); } rainRings(dt);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
