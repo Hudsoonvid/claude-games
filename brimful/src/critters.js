@@ -718,7 +718,7 @@ export class Critters {
     if (home > 16) return Math.atan2(c.hx - c.x, c.hz - c.z);
     if (this.benches?.length && this.night < 0.6 && !this.world.raining && !c.trip) {   // a bench nearby: sit a while
       if (c.bench && (c.bench.t -= 3) <= 0) c.bench = null;
-      if (!c.bench && rnd() < 0.05) { const near = this.benches.filter((b) => Math.hypot(b[1] + 0.5 - c.x, b[3] + 0.5 - c.z) < 14 && !this.list.some((o) => o !== c && o.bench && o.bench.key === b.join(','))); if (near.length) { const b = near[ri(near.length)]; c.bench = { key: b.join(','), x: b[1] + 0.5 + Math.sin(b[4]) * 0.15, z: b[3] + 0.5 + Math.cos(b[4]) * 0.15, face: b[4], t: 20 + rnd() * 20 }; } }
+      if (!c.bench && rnd() < 0.05) { const near = this.benches.filter((b) => Math.hypot(b[1] + 0.5 - c.x, b[3] + 0.5 - c.z) < 14 && !this.list.some((o) => o !== c && o.bench && o.bench.key === b.join(','))); if (near.length) { const b = near[ri(near.length)]; c.bench = { key: b.join(','), x: b[1] + 0.5 + Math.sin(b[4]) * 0.05, z: b[3] + 0.5 + Math.cos(b[4]) * 0.05, face: b[4] + Math.PI, t: 20 + rnd() * 20 /* back to the backrest */ }; } }
       if (c.bench) {
         const d = Math.hypot(c.bench.x - c.x, c.bench.z - c.z);
         if (d > 0.35) { c.walk = true; c.sitting = false; c.retarget = Math.max(0.25, d / 1.7 * 0.9); return Math.atan2(c.bench.x - c.x, c.bench.z - c.z); }
