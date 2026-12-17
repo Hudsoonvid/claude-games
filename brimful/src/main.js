@@ -299,6 +299,7 @@ const TOOLS = [
   { id: 'mountain', tab: 'powers', label: 'Mountain', type: 'landform', form: 'mountain', color: '#a8a4ac', glyph: '▲' },
   { id: 'volcano', tab: 'powers', label: 'Volcano', type: 'landform', form: 'volcano', color: '#4a3a3e', glyph: '⛰', gc: '#ff8a3a' },
   { id: 'sinkhole', tab: 'powers', label: 'Sinkhole', type: 'landform', form: 'sinkhole', color: '#6a5a4a', glyph: '◡', gc: '#fff' },
+  { id: 'season', tab: 'powers', label: 'Next season', type: 'season', color: '#c8a060', glyph: '◔', gc: '#fff' },
   { id: 'rainbow', tab: 'powers', label: 'Rainbow', type: 'rainbow', color: '#f6c0d8', glyph: '⌒' },
   { id: 'comet', tab: 'powers', label: 'Comet', type: 'comet', color: '#1e2448', glyph: '☄', gc: '#bfe4ff' },
   { id: 'starfall', tab: 'powers', label: 'Starfall', type: 'starfall', color: '#2a3058', glyph: '☆', gc: '#ffe9a0' },
@@ -326,6 +327,7 @@ const TABS = [['earth', 'Earth'], ['life', 'Life'], ['build', 'Build'], ['powers
 const TIPS = {
   fountain: 'Set down a stone fountain with a splashing jet', swing: 'Put up a swing for the village children', picnic: 'Spread a picnic blanket that villagers like to sit on', bench: 'Set down a wooden bench', tub: 'Set down a tub of flowers',
   scarecrow: 'Put up a scarecrow', beehive: 'Set down a straw beehive with its bees', streetlamp: 'Put up a streetlamp that lights at dusk', stall: 'Set up a striped market stall',
+  season: 'Skip ahead to the start of the next season',
   rainbow: 'Paint a rainbow across the daytime sky (clears any rain)',
   comet: 'Call a comet that hangs in the night sky for a couple of days',
   starfall: 'Half a minute of shooting stars across a clear night sky',
@@ -2036,6 +2038,12 @@ function firework(x, y, z) {
     sound.boom(0.08, 0.6, 600); return true;
   });
 }
+function seasonTurned(prev) {   // what happens as one season gives way to the next
+  const now = Math.floor(state.year * 4);
+  if (prev === 3) state.yearN++;
+  if (now === 0 && state.hay?.length) { state.hay = []; syncHay(); }
+  chronicle(`${SEASONS[now]} came`); if (critters.villages.length) state.festival = 'due'; migrate(now); tickClock();
+}
 function festivals(dt) {
   if (state.festival === 'due' && night > 0.6) {
     state.festival = 22; chronicle(`The villages held a${state.seasons ? ' ' + SEASONS[Math.floor(state.year * 4)].toLowerCase() : ''} festival`);
@@ -2229,7 +2237,7 @@ function useTool(first) {
     return;
   }
   let hit = pick();
-  if (!hit && (type === 'aurora' || type === 'rainbow' || type === 'starfall' || type === 'comet')) { const x = Math.round(camGoal.tx + W / 2), z = Math.round(camGoal.tz + D / 2); hit = { p: { x, y: world.groundY(x, z), z } }; }   // a sky power works even when you click the sky
+  if (!hit && (type === 'aurora' || type === 'rainbow' || type === 'starfall' || type === 'comet' || type === 'season')) { const x = Math.round(camGoal.tx + W / 2), z = Math.round(camGoal.tz + D / 2); hit = { p: { x, y: world.groundY(x, z), z } }; }   // a sky power works even when you click the sky
   if (!hit) return;
   toolTick++;
   const R = state.size * 0.75, Ri = Math.ceil(R), p = hit.p, at = hit.c || p;
@@ -2474,6 +2482,12 @@ function useTool(first) {
       else toast('Click dry shore right beside water to build a pier');
       break;
     }
+    case 'season':
+      if (!first) break;
+      if (!state.seasons) { toast('Seasons are switched off in this world'); break; }
+      const prev = Math.floor(state.year * 4); state.year = ((prev + 1) / 4 + 0.002) % 1; seasonTurned(prev);   // the usual festival, migration and chronicle
+      sound.blip(520, 0.2, 'triangle', 0.05); setTimeout(() => sound.blip(780, 0.3, 'triangle', 0.05), 150);
+      break;
     case 'rainbow':
       if (!first) break;
       if (night > 0.4) { toast('A rainbow needs the sun: try this by day'); break; }
@@ -2974,7 +2988,7 @@ function frame(now) {
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
       state.year = (state.year + dt * state.speed / (1800 * seasonLen)) % 1;
-      if (Math.floor(state.year * 4) !== season0) { if (season0 === 3) state.yearN++; if (Math.floor(state.year * 4) === 0 && state.hay?.length) { state.hay = []; syncHay(); } chronicle(`${SEASONS[Math.floor(state.year * 4)]} came`); if (critters.villages.length) state.festival = 'due'; migrate(Math.floor(state.year * 4)); }
+      if (Math.floor(state.year * 4) !== season0) seasonTurned(season0);
       state.weatherT -= dt * state.speed;
       if (state.weatherT <= 0) {
         const season = Math.floor(state.year * 4), r = Math.random(), on = world.raining || world.snowing;
