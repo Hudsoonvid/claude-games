@@ -2097,11 +2097,12 @@ function dogTick(dt) {
       d.g.rotation.y = Math.atan2(dx, dz); d.sit = Math.max(0, d.sit - dt * 4);
     } else { d.sit = Math.min(1, d.sit + dt * 2); if (o && !asleep) d.g.rotation.y += ((Math.atan2(o.x - d.x, o.z - d.z) - d.g.rotation.y + 9.42) % 6.283 - 3.14) * Math.min(1, dt * 3); }
     const u = d.g.userData, ph = t * (dist > 3 ? 16 : 11);
-    d.g.position.set(d.x, d.y + (moving ? Math.abs(Math.sin(ph)) * 0.04 : 0), d.z);
+    if (d.happy > 0) d.happy -= dt;
+    d.g.position.set(d.x, d.y + (d.happy > 0 ? Math.abs(Math.sin(d.happy * 9)) * 0.3 : moving ? Math.abs(Math.sin(ph)) * 0.04 : 0), d.z);
     u.legs.forEach((l, k) => { l.rotation.x = moving ? Math.sin(ph + (k % 2 ? Math.PI : 0) + (k > 1 ? Math.PI / 2 : 0)) * 0.6 : 0; });
     u.b.rotation.x = asleep ? 0 : -d.sit * 0.45; u.b.position.y = asleep ? -0.18 : -d.sit * 0.05;   // sit back on its haunches; lie flat to sleep
     u.legs[2].visible = u.legs[3].visible = !asleep && d.sit < 0.8;
-    u.tail.rotation.y = asleep ? 0 : Math.sin(t * (o && Math.hypot(o.x - d.x, o.z - d.z) < 2 ? 18 : 6)) * 0.6;
+    u.tail.rotation.y = d.happy > 0 ? Math.sin(t * 30) * 0.8 : asleep ? 0 : Math.sin(t * (o && Math.hypot(o.x - d.x, o.z - d.z) < 2 ? 18 : 6)) * 0.6;
     u.head.rotation.x = asleep ? 0.35 : 0;
   }
 }
@@ -2860,7 +2861,7 @@ function inspect(c) {
   if (selected || selectedVillage >= 0 || selectedDog) syncCard();
 }
 function inspectVillage(i) { selected = null; selectedDog = null; selectedVillage = i; inspect(null); }
-function inspectDog(d) { selected = null; selectedVillage = -1; selectedDog = d; inspect(null); }
+function inspectDog(d) { selected = null; selectedVillage = -1; selectedDog = d; inspect(null); d.happy = 1.4; fx.burst(d.x, d.y + 0.9, d.z, 8, 0xff8aa8, 1.2); bark(d); }   // a pat: it jumps up, delighted
 function villageCard(i) {
   const v = critters.villages[i]; if (!v) { selectedVillage = -1; inspect(null); return; }
   const pop = critters.population(i), built = [v.hall && 'a town hall', v.clock && 'a clock tower', v.market && 'a market', v.lamps && 'streetlamps', v.mill && 'a windmill', lights.some((l) => Math.hypot(l.at[0] - v.x, l.at[2] - v.z) < 22) && 'a lighthouse', v.hive && 'a beehive', v.scarecrow && 'a scarecrow', v.laundry && 'a washing line', (() => { const n = hens.filter((h) => h.v === v).length; return n ? (n > 1 ? n + ' hens' : 'a hen') : ''; })(), (() => { const d = dogs.find((d) => d.v === v); return d ? 'a dog called ' + d.name : ''; })()].filter(Boolean);
