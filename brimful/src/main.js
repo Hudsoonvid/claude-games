@@ -1854,7 +1854,7 @@ function signTexture(name) {
 }
 function syncSigns() {
   const want = new Set(critters.villages.filter((v) => v.sign).map((v) => v.sign.join(',') + v.name));
-  for (const [k, g] of signs) if (!want.has(k)) { grid.remove(g); g.traverse((o) => { o.material?.map?.dispose(); }); signs.delete(k); }
+  for (const [k, g] of signs) if (!want.has(k)) { grid.remove(g); g.traverse((o) => { for (const m of [].concat(o.material || [])) m.map?.dispose(); }); signs.delete(k); }
   for (const v of critters.villages) {
     if (!v.sign) continue; const key = v.sign.join(',') + v.name; if (signs.has(key)) continue;
     const g = new THREE.Group(), post = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.5, 0.09), crowMats.pole); post.position.y = 0.75; post.castShadow = true;
