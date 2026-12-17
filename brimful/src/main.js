@@ -1788,6 +1788,34 @@ function syncDecor() {
     const [type, x, y, z, rot] = d, g = DECOR[type](i); g.position.set(x + 0.5 + (type === 'stall' ? 0.5 : 0), y, z + 0.5 + (type === 'stall' ? 0.5 : 0)); g.rotation.y = rot; g.userData.type = type; grid.add(g); decorMeshes.set(k, g);
   });
 }
+// ---- bonfire night: on the last evenings of autumn each village lights a great bonfire near its fire
+const bonfires = new Map(), flameMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.1, 0.3), transparent: true, opacity: 0.9 });
+let sparkT = 0;
+function bonfireNight(dt, t) {
+  const on = state.seasons && state.year > 0.7 && state.year < 0.75 && night > 0.4 && !world.raining && !world.snowing;
+  const want = new Set(on ? critters.villages.filter((v) => !v.ruin && v.tier >= 1).map((v) => v.name) : []);
+  for (const [k, g] of bonfires) if (!want.has(k)) { grid.remove(g); bonfires.delete(k); }
+  for (const v of critters.villages) {
+    if (!want.has(v.name) || bonfires.has(v.name)) continue;
+    let x = v.x + 3.5, z = v.z + 0.5;
+    for (let k = 0; k < 40; k++) {   // a clear patch of open ground near the village, away from huts
+      const a = k * 2.4, r = 3 + (k % 5), cx = Math.round(v.x + Math.cos(a) * r), cz = Math.round(v.z + Math.sin(a) * r);
+      let ok = true; for (let dz = -1; dz <= 1 && ok; dz++) for (let dx = -1; dx <= 1 && ok; dx++) { const gy = world.groundY(cx + dx, cz + dz), m = world.get(cx + dx, gy, cz + dz); if (world.wet(cx + dx, gy, cz + dz) || (m !== 0 && m !== TUFT) || Math.abs(gy - world.groundY(cx, cz)) > 0 || world.get(cx + dx, gy + 1, cz + dz) !== 0) ok = false; }
+      if (ok) { x = cx + 0.5; z = cz + 0.5; break; }
+    }
+    const y = world.groundY(Math.floor(x), Math.floor(z)), g = new THREE.Group();
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, log = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.6, 5), crowMats.pole); log.position.set(Math.cos(a) * 0.35, 0.6, Math.sin(a) * 0.35); log.rotation.set(Math.sin(a) * 0.45, 0, -Math.cos(a) * 0.45); g.add(log); }
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.6, 8), flameMat); flame.position.y = 1.0; g.add(flame); g.userData.flame = flame;
+    g.position.set(x, y, z); grid.add(g); bonfires.set(v.name, g);
+    if (booted && bonfires.size === 1) chronicle('Bonfires were lit as autumn ended');
+  }
+  sparkT -= dt;
+  for (const g of bonfires.values()) {
+    const f = g.userData.flame; f.scale.set(1 + Math.sin(t * 11) * 0.08, 1 + Math.sin(t * 7.3) * 0.15, 1 + Math.cos(t * 9) * 0.08);
+    if (sparkT <= 0 && gfx.motes) for (let k = 0; k < 2; k++) fx.emit(g.position.x + (Math.random() - 0.5) * 0.4, g.position.y + 1.6, g.position.z + (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.6, 1.6 + Math.random(), (Math.random() - 0.5) * 0.6, 0xffb040, 1.4, -0.1);
+  }
+  if (sparkT <= 0) sparkT = 0.08;
+}
 // ---- clock faces: each clock tower shows the time of day on all four sides
 const clockFaces = new Map(), faceMat = new THREE.MeshBasicMaterial({ color: 0xf4ecd8 }), handMat = new THREE.MeshBasicMaterial({ color: 0x2a2420 }), rimMat = new THREE.MeshLambertMaterial({ color: 0x6a4a2e });
 function syncClocks() {
@@ -2891,7 +2919,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
