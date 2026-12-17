@@ -1815,6 +1815,7 @@ function bonfireNight(dt, t) {
     if (sparkT <= 0 && gfx.motes) for (let k = 0; k < 2; k++) fx.emit(g.position.x + (Math.random() - 0.5) * 0.4, g.position.y + 1.6, g.position.z + (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.6, 1.6 + Math.random(), (Math.random() - 0.5) * 0.6, 0xffb040, 1.4, -0.1);
   }
   if (sparkT <= 0) sparkT = 0.08;
+  critters.bonfires = Object.fromEntries([...bonfires].map(([k, g]) => [k, [g.position.x, g.position.z]]));   // villagers gather here instead
 }
 // ---- clock faces: each clock tower shows the time of day on all four sides
 const clockFaces = new Map(), faceMat = new THREE.MeshBasicMaterial({ color: 0xf4ecd8 }), handMat = new THREE.MeshBasicMaterial({ color: 0x2a2420 }), rimMat = new THREE.MeshLambertMaterial({ color: 0x6a4a2e });

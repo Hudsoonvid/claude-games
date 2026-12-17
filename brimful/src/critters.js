@@ -293,7 +293,7 @@ export function describe(c, world, night) {
   if (k === 'minnow' || k === 'koi') return c.dry > 0.3 ? 'Stranded, gasping' : c.food < 4 ? 'Looking for waterweed' : 'Swimming with the school';
   if (k === 'villager') {
     if (wet) return 'Out in the boat' + ((c.meal || 0) < 2 ? ', fishing' : '');
-    if (c.circle) return 'Gathered round the fire';
+    if (c.circle) return c.vid != null && this.bonfires?.[this.villages[c.vid]?.name] ? 'Round the bonfire' : 'Gathered round the fire';
     if (c.atMarket) return 'At the market';
     if (c.playing) return 'Playing tag';
     if (c.sitting) return c.bench?.key.startsWith('picnic') ? 'Having a picnic' : c.bench?.key.startsWith('swing') ? 'On the swing' : c.bench?.key.startsWith('fountain') ? 'Sitting by the fountain' : 'Resting on a bench';
@@ -770,7 +770,7 @@ export class Critters {
     if (vil && !vil.ruin && ((this.tod > 0.71 && this.tod < 0.86) || this.festive) && !this.world.raining && !c.trip) {   // at dusk (and at festivals) the village gathers round its fire
       if (c.seat === undefined) c.seat = rnd() * 6.283;
       if (this.festive) c.seat += 0.9;   // festival: dance round the fire, stepping on to the next place each beat
-      const mp = this.festive && vil.maypole, fx = mp ? mp[0] + 0.5 : vil.x + 0.5, fz = mp ? mp[2] + 0.5 : vil.z + 0.5, tx = fx + Math.cos(c.seat) * 2.2, tz = fz + Math.sin(c.seat) * 2.2, d = Math.hypot(tx - c.x, tz - c.z);
+      const bf = this.bonfires?.[vil.name], mp = this.festive && vil.maypole ? [vil.maypole[0] + 0.5, vil.maypole[2] + 0.5] : bf, fx = mp ? mp[0] : vil.x + 0.5, fz = mp ? mp[1] : vil.z + 0.5, tx = fx + Math.cos(c.seat) * 2.2, tz = fz + Math.sin(c.seat) * 2.2, d = Math.hypot(tx - c.x, tz - c.z);
       if (d < 26) {
         const fd = Math.hypot(fx - c.x, fz - c.z);
         if (this.festive && fd < 5) { c.walk = true; c.circle = true; c.retarget = 0.8; return Math.atan2(tx - c.x, tz - c.z); }
