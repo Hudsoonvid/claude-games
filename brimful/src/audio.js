@@ -47,6 +47,19 @@ export class Sound {
     o.connect(g).connect(this.master); o.start(); o.stop(ctx.currentTime + dur + 0.02);
   }
 
+  crow(vol = 0.05) {   // a cockerel at first light: four rough syllables, the last one long
+    const ctx = this.ctx; if (!ctx) return;
+    const syl = [[620, 760, 0.12], [700, 820, 0.12], [760, 900, 0.16], [880, 640, 0.55]];
+    let t = ctx.currentTime + 0.05;
+    for (const [a, b, d] of syl) {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(a, t); o.frequency.linearRampToValueAtTime(b, t + d * 0.4); o.frequency.linearRampToValueAtTime(b * 0.92, t + d);
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 1.4;
+      const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.02); g.gain.setValueAtTime(vol, t + d * 0.8); g.gain.linearRampToValueAtTime(0, t + d);
+      o.connect(f).connect(g); g.connect(this.master); g.connect(this.delay); o.start(t); o.stop(t + d + 0.02);
+      t += d + 0.04;
+    }
+  }
+
   // running water: a second noise bed whose level follows how much water is flowing
   babble(level) {
     const ctx = this.ctx; if (!ctx) return;

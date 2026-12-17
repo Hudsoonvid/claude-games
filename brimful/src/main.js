@@ -1923,6 +1923,11 @@ function tickClocks() {
     const cx = cam.tx + W / 2, cz = cam.tz + D / 2;
     for (const v of critters.villages) if (v.clock) { const d = Math.hypot(v.clock[0] - cx, v.clock[2] - cz); if (d < 50) { const vol = 0.05 * (1 - d / 50); for (let k = 0; k < 3; k++) setTimeout(() => { sound.blip(392, 2.2, 'sine', vol); sound.blip(784, 1.4, 'sine', vol * 0.4); }, k * 900); break; } }
   }
+  if (bellTod < 0.24 && state.tod >= 0.24 && state.tod - bellTod < 0.1 && !world.raining && !(state.seasons && Math.floor(state.year * 4) === 3)) {   // a cockerel crows the morning in, somewhere near
+    const cx = cam.tx + W / 2, cz = cam.tz + D / 2;
+    const v = critters.villages.filter((v) => v.huts > 0 || critters.population(critters.villages.indexOf(v)) > 0).sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz))[0];
+    if (v) { const d = Math.hypot(v.x - cx, v.z - cz); if (d < 60) { sound.crow(0.055 * (1 - d / 60)); if (d < 40) setTimeout(() => sound.crow(0.03 * (1 - d / 60)), 2600); } }
+  }
   bellTod = state.tod;
   for (const g of clockFaces.values()) for (const [hour, minute] of g.userData.hands) { hour.rotation.z = -state.tod * Math.PI * 4; minute.rotation.z = -state.tod * Math.PI * 48; }   // the day is two turns of the hour hand
 }
