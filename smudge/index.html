@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>smudge</title>
+<meta name="description" content="A new blurry picture every day. Every guess clears it a little, closer guesses clear more.">
+<meta name="theme-color" content="#f4f1ea">
+<style>
+  :root { --bg:#f4f1ea; --ink:#1d1b18; --dim:#8a857b; --line:#d9d3c7; --hot:#e2553b; --ok:#2f8f5b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:460px; margin:0 auto; padding:18px 18px 60px; }
+  header { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
+  header .rule { flex:1; height:1px; background:var(--line); }
+  h1 { margin:0; font:italic 700 28px/1 Georgia,"Times New Roman",serif; letter-spacing:-.5px; }
+  .day { font-size:13px; color:var(--dim); font-variant-numeric:tabular-nums; }
+  .frame { position:relative; aspect-ratio:1; border-radius:14px; overflow:hidden; background:#ddd; box-shadow:0 1px 0 #fff inset, 0 10px 30px -18px #0006; }
+  .frame canvas { position:absolute; inset:-12%; width:124%; height:124%; transition:filter .9s cubic-bezier(.2,.7,.2,1); }
+  .meter { display:flex; align-items:baseline; gap:8px; margin:16px 0 6px; }
+  .pct { font:700 34px/1 ui-monospace,Menlo,Consolas,monospace; font-variant-numeric:tabular-nums; }
+  .lbl { color:var(--dim); font-size:13px; text-transform:lowercase; }
+  .strip { display:grid; grid-template-columns:repeat(50,1fr); gap:2px; margin-bottom:14px; }
+  .strip i { aspect-ratio:1; background:var(--line); border-radius:1px; transition:background .3s; }
+  .strip i.on { background:var(--ink); }
+  .clue { display:flex; align-items:baseline; gap:8px; margin:0 0 10px; animation:pop .5s; }
+  .clue b { font:700 20px ui-monospace,Menlo,monospace; }
+  @keyframes pop { from { opacity:0; filter:blur(6px); transform:translateY(4px); } }
+  form { display:flex; gap:8px; }
+  input { flex:1; min-width:0; font:inherit; padding:12px 14px; border:1px solid var(--line); border-radius:10px; background:#fff; color:var(--ink); outline:none; }
+  input:focus { border-color:var(--ink); }
+  button { font:inherit; font-weight:600; padding:12px 16px; border:0; border-radius:10px; background:var(--ink); color:var(--bg); cursor:pointer; }
+  button:disabled { opacity:.4; cursor:default; }
+  .note { color:var(--dim); font-size:14px; min-height:1.4em; margin:10px 0; }
+  .note.bad { color:var(--hot); }
+  ol { list-style:none; padding:0; margin:14px 0 0; }
+  li { display:flex; justify-content:space-between; padding:8px 0; border-top:1px solid var(--line); font-size:15px; }
+  li span:last-child { color:var(--dim); font-variant-numeric:tabular-nums; }
+  li.hit { color:var(--ok); font-weight:700; }
+  .result { text-align:center; margin:14px 0; padding:16px; border:1px solid var(--line); border-radius:14px; background:#fff8; }
+  .result h2 { margin:0 0 4px; font:italic 700 26px Georgia,serif; }
+  .result p { margin:6px 0; color:var(--dim); font-size:14px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>smudge</h1><span class="rule"></span><time class="day" id="day"></time>
+  </header>
+
+  <div class="frame"><canvas id="pic" width="512" height="512"></canvas></div>
+
+  <p class="meter"><b class="pct"><span id="pct">0</span>%</b><span class="lbl">cleared</span></p>
+  <div class="strip" id="strip"></div>
+
+  <p class="clue" id="clue" hidden><b id="cat"></b><span class="lbl">category</span></p>
+
+  <form id="form" autocomplete="off">
+    <input id="guess" placeholder="What is it?" maxlength="40" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+    <button id="send">Guess</button>
+  </form>
+  <p class="note" id="note">Every guess clears the picture a little. The closer the guess, the more it clears.</p>
+
+  <section class="result" id="result" hidden>
+    <h2 id="verdict"></h2>
+    <p id="answer"></p>
+    <button id="share" type="button">Share result</button>
+    <p>Next picture in <time id="cd"></time></p>
+  </section>
+
+  <ol id="list"></ol>
+</main>
+
+<script>
+// Each puzzle: emoji drawn as the picture, answer, accepted names, category, and related words (closer = more clearing).
+const PUZZLES = [
+  { e:'🦒', a:'giraffe', alt:['giraffes'], cat:'animal', near:{ zebra:.6, horse:.5, deer:.5, camel:.55, llama:.5, okapi:.8, antelope:.55, animal:.3, safari:.4, africa:.35, neck:.6, spots:.4 } },
+  { e:'🍕', a:'pizza', alt:['pizza slice','slice'], cat:'food', near:{ cheese:.55, pepperoni:.7, bread:.45, pasta:.45, burger:.4, food:.3, italy:.45, tomato:.45, calzone:.75, flatbread:.7, pie:.5 } },
+  { e:'🚲', a:'bicycle', alt:['bike','cycle','push bike'], cat:'vehicle', near:{ motorcycle:.7, scooter:.6, tricycle:.8, wheel:.5, car:.35, vehicle:.35, pedal:.65, unicycle:.7, moped:.6 } },
+  { e:'🌋', a:'volcano', alt:['volcanoes'], cat:'place', near:{ mountain:.65, lava:.8, eruption:.8, magma:.75, fire:.45, hill:.45, crater:.7, island:.35, earthquake:.5 } },
+  { e:'🎸', a:'guitar', alt:['electric guitar','acoustic guitar'], cat:'instrument', near:{ bass:.75, violin:.55, ukulele:.8, banjo:.75, piano:.4, music:.35, drum:.4, cello:.5, harp:.5, instrument:.35 } },
+  { e:'🐙', a:'octopus', alt:['octopi','octopuses'], cat:'animal', near:{ squid:.85, jellyfish:.6, fish:.45, crab:.45, shark:.4, sea:.4, ocean:.4, tentacle:.7, kraken:.75, cuttlefish:.8 } },
+  { e:'🍉', a:'watermelon', alt:['melon'], cat:'food', near:{ cantaloupe:.75, fruit:.4, apple:.4, strawberry:.45, grape:.4, cucumber:.5, pumpkin:.5, seed:.4, summer:.35 } },
+  { e:'🏰', a:'castle', alt:['palace','fortress'], cat:'building', near:{ tower:.65, king:.5, queen:.45, house:.4, church:.45, building:.35, knight:.5, kingdom:.55, mansion:.6, fort:.8 } },
+  { e:'🚀', a:'rocket', alt:['spaceship','rocket ship','space ship'], cat:'vehicle', near:{ shuttle:.85, missile:.7, plane:.5, airplane:.5, space:.6, nasa:.6, satellite:.55, ufo:.5, astronaut:.55, moon:.4 } },
+  { e:'🌵', a:'cactus', alt:['cacti','cactuses'], cat:'plant', near:{ succulent:.8, desert:.65, plant:.4, tree:.4, aloe:.7, flower:.35, thorn:.6, spike:.5 } },
+  { e:'⏰', a:'alarm clock', alt:['clock','alarm'], cat:'object', near:{ watch:.65, timer:.7, time:.5, bell:.5, morning:.45, hourglass:.6, stopwatch:.7 } },
+  { e:'🦉', a:'owl', alt:['owls'], cat:'animal', near:{ hawk:.6, eagle:.6, bird:.5, parrot:.45, falcon:.6, crow:.5, bat:.4, night:.35, raven:.55 } },
+  { e:'🍩', a:'donut', alt:['doughnut','donuts','doughnuts'], cat:'food', near:{ bagel:.75, cake:.55, cookie:.55, muffin:.6, pastry:.65, bread:.4, candy:.4, sprinkles:.6, croissant:.55 } },
+  { e:'⛵', a:'sailboat', alt:['sail boat','boat','sailing boat','yacht'], cat:'vehicle', near:{ ship:.75, canoe:.55, kayak:.5, raft:.55, ocean:.4, sea:.4, sail:.8, pirate:.45, submarine:.4 } },
+];
+const BLUR = 60;          // px of blur at 0% (on the 512 canvas)
+const MAX_GUESSES = 10;
+
+// --- day ---
+const EPOCH = Date.UTC(2026, 0, 1);
+const now = new Date();
+const dayNo = Math.floor((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - EPOCH) / 864e5);
+const P = PUZZLES[((dayNo % PUZZLES.length) + PUZZLES.length) % PUZZLES.length];
+const KEY = 'smudge-' + dayNo;
+const state = JSON.parse(localStorage.getItem(KEY) || 'null') || { guesses: [], clarity: 0, done: false, won: false };
+const $ = (id) => document.getElementById(id);
+$('day').textContent = '#' + (dayNo + 1);
+
+// --- picture ---
+const cv = $('pic'), cx = cv.getContext('2d');
+(function draw() {
+  let h = 0; for (const c of P.a) h = (h * 31 + c.charCodeAt(0)) % 360;
+  const g = cx.createLinearGradient(0, 0, 512, 512);
+  g.addColorStop(0, `hsl(${h} 60% 82%)`); g.addColorStop(1, `hsl(${(h + 60) % 360} 55% 62%)`);
+  cx.fillStyle = g; cx.fillRect(0, 0, 512, 512);
+  cx.font = '300px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+  cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  cx.fillText(P.e, 256, 276);
+})();
+const blurFor = (c) => BLUR * (1 - c / 100) ** 1.6;
+function paint() { cv.style.filter = `blur(${blurFor(state.clarity).toFixed(1)}px) saturate(${1 + (1 - state.clarity / 100) * .4})`; }
+
+// --- strip & meter ---
+const strip = $('strip');
+for (let i = 0; i < 100; i++) strip.appendChild(document.createElement('i'));
+let shown = 0;
+function meter(animate) {
+  const target = Math.round(state.clarity);
+  [...strip.children].forEach((el, i) => el.classList.toggle('on', i < target));
+  if (!animate) { shown = target; $('pct').textContent = target; return; }
+  const from = shown, t0 = performance.now();
+  (function step(t) {
+    const k = Math.min(1, (t - t0) / 700); shown = Math.round(from + (target - from) * (1 - (1 - k) ** 3));
+    $('pct').textContent = shown; if (k < 1) requestAnimationFrame(step);
+  })(t0);
+}
+
+// --- scoring ---
+const norm = (s) => s.toLowerCase().trim().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ');
+const sing = (s) => s.replace(/(ies)$/, 'y').replace(/(es|s)$/, '');
+function lev(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+function score(g) {
+  const names = [P.a, ...P.alt].map(norm);
+  if (names.includes(g) || names.map(sing).includes(sing(g))) return 1;
+  if (names.some((n) => n.length > 4 && lev(n, g) <= 1)) return 1;     // small typo
+  let best = 0;
+  for (const w of g.split(' ')) {
+    const n = P.near[w] ?? P.near[sing(w)];
+    if (n) best = Math.max(best, n);
+  }
+  if (g === P.cat) best = Math.max(best, .3);
+  return best || .04;   // a miss still clears a sliver
+}
+
+// --- ui ---
+function note(text, bad) { const n = $('note'); n.textContent = text; n.classList.toggle('bad', !!bad); }
+function list() {
+  $('list').innerHTML = '';
+  [...state.guesses].reverse().forEach((g) => {
+    const li = document.createElement('li'); if (g.s === 1) li.className = 'hit';
+    li.innerHTML = `<span></span><span>${g.s === 1 ? '✓' : '+' + g.gain + '%'}</span>`;
+    li.firstChild.textContent = g.t; $('list').appendChild(li);
+  });
+}
+function clue() { if (state.guesses.length) { $('cat').textContent = P.cat; $('clue').hidden = false; } }
+function finish() {
+  $('form').hidden = true; $('note').hidden = true; $('result').hidden = false;
+  $('verdict').textContent = state.won ? ['Sharp eye.', 'Got it.', 'Nice.'][state.guesses.length % 3] : 'So close.';
+  $('answer').textContent = `It was ${/^[aeiou]/.test(P.a) ? 'an' : 'a'} ${P.a}. ${state.won ? `${state.guesses.length} guess${state.guesses.length > 1 ? 'es' : ''}.` : ''}`;
+  setInterval(tick, 1000); tick();
+}
+function tick() {
+  const n = new Date(), m = new Date(n); m.setHours(24, 0, 0, 0);
+  const s = Math.floor((m - n) / 1000);
+  $('cd').textContent = [s / 3600, (s / 60) % 60, s % 60].map((x) => String(Math.floor(x)).padStart(2, '0')).join(':');
+}
+
+$('form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const g = norm($('guess').value);
+  if (!g) return;
+  if (state.guesses.some((x) => x.t === g)) return note('You already tried that.', true);
+  const s = score(g);
+  const before = state.clarity;
+  if (s === 1) { state.clarity = 100; state.won = state.done = true; }
+  else state.clarity = Math.min(95, before + 3 + s * 22);
+  const gain = Math.round(state.clarity - before);
+  state.guesses.push({ t: g, s, gain });
+  if (!state.done && state.guesses.length >= MAX_GUESSES) { state.done = true; state.clarity = 100; }
+  localStorage.setItem(KEY, JSON.stringify(state));
+  $('guess').value = '';
+  note(s === 1 ? 'That’s it!' : s >= .6 ? 'Hot. Really close.' : s >= .35 ? 'Warm.' : 'Cold.', s < .35);
+  paint(); meter(true); list(); clue();
+  if (state.done) finish();
+});
+
+$('share').addEventListener('click', async () => {
+  const sq = state.guesses.map((g) => g.s === 1 ? '🟩' : g.s >= .6 ? '🟧' : g.s >= .35 ? '🟨' : '⬜').join('');
+  const text = `smudge #${dayNo + 1} ${state.won ? state.guesses.length : 'X'}/${MAX_GUESSES}\n${sq}`;
+  try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); $('share').textContent = 'Copied'; } } catch {}
+});
+
+paint(); meter(false); list(); clue();
+if (state.done) finish(); else $('guess').focus();
+</script>
+</body>
+</html>

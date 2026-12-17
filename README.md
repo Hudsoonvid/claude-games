@@ -11,6 +11,7 @@ works offline once installed.
 | --- | --- |
 | [`games/slingstone/`](games/slingstone/) | Original physics slingshot game |
 | [`emberwake/`](emberwake/) | Original atmospheric action-platformer in Three.js |
+| [`brimful/`](brimful/brimful.html) | Original 3D god-game sandbox in a planter, with simulated water, biomes, animals and villages ([lite version for iPads](brimful/brimful-lite.html); not yet linked from the hub) |
 | [`games/2048/`](games/2048/) | 2048 (MIT) |
 | [`games/hextris/`](games/hextris/) | Hextris (GPL-3.0) |
 | [`games/radius-raid/`](games/radius-raid/) | Radius Raid (MIT) |
