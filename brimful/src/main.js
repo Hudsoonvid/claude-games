@@ -2145,16 +2145,18 @@ const CAT_NAMES = ['Mittens', 'Smudge', 'Tabby', 'Socks', 'Ginger', 'Whiskers', 
 const cats = [], catMats = [0xe8a050, 0x4a4442, 0xd8d0c4, 0x8a7a6a].map((c) => new THREE.MeshLambertMaterial({ color: c })), catPink = new THREE.MeshLambertMaterial({ color: 0xf0a0a8 });
 const catBodyG = new THREE.BoxGeometry(0.16, 0.15, 0.36), catHeadG = new THREE.BoxGeometry(0.17, 0.15, 0.14), catEarG = new THREE.ConeGeometry(0.04, 0.08, 4), catLegG = new THREE.BoxGeometry(0.045, 0.15, 0.045), catTailG = new THREE.BoxGeometry(0.035, 0.035, 0.3);
 let catCd = 0;
+const catEyeG = new THREE.BoxGeometry(0.03, 0.022, 0.01), catEyeMat = new THREE.MeshBasicMaterial({ color: 0xc8ff6a });   // eyes that catch the light after dark
 function makeCat(i) {
   const g = new THREE.Group(), coat = catMats[i % catMats.length], b = new THREE.Group(); g.add(b);
   const body = new THREE.Mesh(catBodyG, coat); body.position.y = 0.22; body.castShadow = true;
   const head = new THREE.Group(); head.position.set(0, 0.33, 0.2);
   const skull = new THREE.Mesh(catHeadG, coat), e1 = new THREE.Mesh(catEarG, coat), e2 = e1.clone(), nose = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.025, 0.02), catPink);
   e1.position.set(0.05, 0.1, 0); e2.position.set(-0.05, 0.1, 0); nose.position.set(0, -0.01, 0.075); head.add(skull, e1, e2, nose);
+  const eyes = [0.04, -0.04].map((x) => { const e = new THREE.Mesh(catEyeG, catEyeMat); e.position.set(x, 0.025, 0.072); head.add(e); return e; });
   const legs = [[0.05, 0.12], [-0.05, 0.12], [0.05, -0.12], [-0.05, -0.12]].map(([x, z]) => { const l = new THREE.Mesh(catLegG, coat); l.position.set(x, 0.075, z); return l; });
   const tail = new THREE.Group(); tail.position.set(0, 0.27, -0.17); const tm = new THREE.Mesh(catTailG, coat); tm.position.z = -0.14; tail.add(tm); tail.rotation.x = -0.9;
   const hit = new THREE.Mesh(petHitGeo, petHitMat); hit.position.y = 0.3; hit.scale.setScalar(0.85);
-  b.add(body, head, tail, ...legs); g.add(hit); g.userData = { b, head, tail, legs }; g.scale.setScalar(1.4);
+  b.add(body, head, tail, ...legs); g.add(hit); g.userData = { b, head, tail, legs, eyes }; g.scale.setScalar(1.4);
   return g;
 }
 function catTick(dt) {
@@ -2195,6 +2197,7 @@ function catTick(dt) {
     const crouch = c.mode === 'pounce' && d >= 1.2;
     u.b.position.y = c.mode === 'nap' ? -0.13 : crouch ? -0.05 : 0;
     u.head.rotation.x = c.mode === 'nap' ? 0.5 : 0; u.head.position.y = c.mode === 'nap' ? 0.27 : 0.33;
+    for (const e of u.eyes) e.visible = night > 0.55 && c.mode !== 'nap';
     u.tail.rotation.x = c.mode === 'nap' ? -0.1 : -0.9; u.tail.rotation.y = c.mode === 'nap' ? 1.2 : Math.sin(t * (crouch ? 9 : 2)) * 0.4;
   }
 }
