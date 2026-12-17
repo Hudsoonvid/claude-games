@@ -231,6 +231,10 @@ export const PRESETS = [
   P('lilacs', 'Lilac hills', 'Gentle', 'Lilac bushes in bloom over soft hills', [65, 65, 0, 32], (c, x, z) => 12.5 + c.n(x, z) * 7 + c.hp(c, x, z), { hp: hillsAndPonds(6, 10), trees: 1.1, villages: 1.1 }),
   P('daffodils', 'Daffodil dales', 'Gentle', 'Yellow daffodils along a winding stream', [66, 66, 3, 0], (c, x, z) => 9 + sstep(1.5, 6, Math.abs(z - meander(c, x, 0.2))) * 4 + c.n(x, z) * 4, { trees: 0.6, villages: 1.2 }),
   P('mosshollow', 'Moss hollow', 'Wild', 'Deep green woods thick with mushrooms', [67, 67, 1, 54], (c, x, z) => 12 + c.n(x, z) * 6 + c.hp(c, x, z), { hp: hillsAndPonds(5, 8), trees: 1.4, villages: 0.5 }),
+  P('hydrangeas', 'Hydrangea terraces', 'Gentle', 'Blue and pink hydrangeas on stepped hillsides', [68, 68, 0, 65], (c, x, z) => Math.round((12 + c.n(x, z) * 8 + c.hp(c, x, z)) / 1.5) * 1.5, { hp: hillsAndPonds(5, 10), trees: 1.2, villages: 1.2 }),
+  P('willowriver', 'Willow river', 'Water', 'Weeping willows along a slow, wide river', [69, 69, 0, 6], (c, x, z) => 8.5 + sstep(2.5, 8, Math.abs(z - meander(c, x, 0.18))) * 4.5 + c.n(x, z) * 3, { trees: 1.1, villages: 1.2 }),
+  P('silverfir', 'Silver fir peaks', 'Rugged', 'Blue-grey firs climbing steep mountainsides', [70, 70, 10, 5], (c, x, z) => 11 + c.n(x, z) * 15 + c.hp(c, x, z), { hp: hillsAndPonds(6, 14), pondN: 1, pondR: [4, 6], trees: 1.4, villages: 0.6 }),
+  P('oasis', 'Desert oasis', 'Water', 'Date palms round a spring-fed pool in the dunes', [71, 71, 11, 47], (c, x, z) => 13 + c.n(x, z) * 5 + c.hp(c, x, z), { hp: hillsAndPonds(3, 6), pondN: 1, pondR: [6, 9], trees: 0.8, villages: 0.8 }),
   // ---------------------------------------------------------------- special
   P('random', 'Surprise me', 'Special', 'Any of the above, with mixed-up biomes', [0], null),
   P('flat', 'Flat sandbox', 'Special', 'Level ground, nothing else', [0], () => 12, { wl: 0, trees: 0, tufts: 0.2, villages: 0 }),
