@@ -1054,6 +1054,24 @@ function scarves() {   // in winter everyone wraps up in a knitted scarf of thei
     } else if (!cold && c.scarf) { c.mesh.remove(c.scarf); c.scarf = null; }
   }
 }
+const CHAT = ['…', '♥', '☺', '♪', '?', '!', '☀', '✿', '★', '☕'], chatTex = [];
+function chatBubbles() {   // a little speech bubble over anyone chatting, the topic changing as they talk
+  if (!chatTex.length) for (const g of CHAT) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d');
+    x.fillStyle = '#fffaf0'; x.strokeStyle = '#7a5a48'; x.lineWidth = 3;
+    x.beginPath(); x.ellipse(32, 26, 26, 20, 0, 0, 6.283); x.moveTo(24, 42); x.lineTo(20, 58); x.lineTo(36, 44); x.fill(); x.stroke();
+    x.fillStyle = '#fffaf0'; x.fillRect(22, 38, 14, 6);
+    x.fillStyle = g === '♥' ? '#e05a6a' : '#5a4038'; x.font = 'bold 30px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(g, 32, 27);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; chatTex.push(t);
+  }
+  for (const c of critters.list) {
+    if (c.kind !== 'villager') continue;
+    const talking = c.chat && !c.dead && Math.floor((c.chat.until - c.age) / 1.6) % 2 === (c.chat.first ? 1 : 0);   // they take turns
+    if (talking && !c.bubble) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: chatTex[0], depthWrite: false })); sp.scale.set(0.85, 0.85, 1); sp.position.y = (headY || 1.2) + 0.6; c.mesh.add(sp); c.bubble = sp; }
+    if (talking) c.bubble.material.map = chatTex[(Math.floor((c.chat.until - c.age) / 3.2) * 7 + (c.name?.length || 0)) % chatTex.length];
+    else if (c.bubble) { c.mesh.remove(c.bubble); c.bubble.material.dispose(); c.bubble = null; }
+  }
+}
 function wearHats() {
   markNamed(); umbrellas(); scarves();
   for (const c of critters.list) {
@@ -2983,7 +3001,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); if (hatTick % 6 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);

@@ -293,6 +293,7 @@ export function describe(c, world, night) {
   if (k === 'minnow' || k === 'koi') return c.dry > 0.3 ? 'Stranded, gasping' : c.food < 4 ? 'Looking for waterweed' : 'Swimming with the school';
   if (k === 'villager') {
     if (wet) return 'Out in the boat' + ((c.meal || 0) < 2 ? ', fishing' : '');
+    if (c.chat && !c.chat.o.dead) return 'Chatting with ' + (c.chat.o.name || 'a neighbour');
     if (c.circle) return c.vid != null && this.bonfires?.[this.villages[c.vid]?.name] ? 'Round the bonfire' : 'Gathered round the fire';
     if (c.atMarket) return 'At the market';
     if (c.playing) return 'Playing tag';
@@ -712,6 +713,15 @@ export class Critters {
       if (!o) c.trip = null;
       else if (Math.hypot(o.x - c.x, o.z - c.z) < 3) { c.trip = null; this.skill(c, 'trader'); this.skill(c, 'trader'); c.meal = (c.meal || 0) + 3; c.food = (c.food || 0) + 2; this.fx.burst(c.x, c.y + 1.2, c.z, 8, 0xf2d27a, 1.6); this.onEvent('trade', c, o); }
       else { c.walk = true; return Math.atan2(o.x - c.x, o.z - c.z); }
+    }
+    if (c.chat) {   // a chat with a neighbour: stand still and face them
+      const o = c.chat.o;
+      if (c.age > c.chat.until || o.dead || o.chat?.o !== c || Math.hypot(o.x - c.x, o.z - c.z) > 2.6 || this.night > 0.7) { c.chat = null; c.chatCd = c.age + 25 + rnd() * 25; }
+      else { c.walk = false; c.retarget = 0.4; return Math.atan2(o.x - c.x, o.z - c.z); }
+    }
+    if (!c.young && !c.bench && !c.swim && this.night < 0.6 && !(c.chatCd > c.age) && this.possessed !== c && rnd() < 0.3) {
+      const o = this.list.find((o) => o !== c && o.kind === 'villager' && !o.dead && !o.young && !o.chat && !o.bench && !o.swim && !o.circle && o.trip == null && this.possessed !== o && !(o.chatCd > o.age) && Math.abs(o.y - c.y) < 1 && Math.hypot(o.x - c.x, o.z - c.z) < 2.4);
+      if (o) { const len = 5 + rnd() * 6; c.chat = { o, until: c.age + len, first: true }; o.chat = { o: c, until: o.age + len }; o.retarget = 0.05; c.walk = false; c.retarget = 0.4; return Math.atan2(o.x - c.x, o.z - c.z); }
     }
     if (vil && this.night < 0.5 && home < 8 && rnd() < 0.03) {
       const links = []; this.villages.forEach((o, j) => { if (j !== c.vid && (vil.roadTo === j || o.roadTo === c.vid)) links.push(j); });
