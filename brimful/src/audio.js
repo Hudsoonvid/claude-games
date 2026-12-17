@@ -47,6 +47,15 @@ export class Sound {
     o.connect(g).connect(this.master); o.start(); o.stop(ctx.currentTime + dur + 0.02);
   }
 
+  meow(vol = 0.04) {   // a soft rising-then-falling mew
+    const ctx = this.ctx; if (!ctx) return;
+    const t = ctx.currentTime + 0.02, o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(520, t); o.frequency.linearRampToValueAtTime(820, t + 0.18); o.frequency.linearRampToValueAtTime(560, t + 0.5);
+    f.type = 'bandpass'; f.frequency.setValueAtTime(900, t); f.frequency.linearRampToValueAtTime(1800, t + 0.2); f.frequency.linearRampToValueAtTime(1000, t + 0.5); f.Q.value = 2.5;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.06); g.gain.setValueAtTime(vol, t + 0.35); g.gain.linearRampToValueAtTime(0, t + 0.52);
+    o.connect(f).connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.55);
+  }
+
   crow(vol = 0.05) {   // a cockerel at first light: four rough syllables, the last one long
     const ctx = this.ctx; if (!ctx) return;
     const syl = [[620, 760, 0.12], [700, 820, 0.12], [760, 900, 0.16], [880, 640, 0.55]];
