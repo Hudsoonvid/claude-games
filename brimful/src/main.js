@@ -311,6 +311,7 @@ const TOOLS = [
   { id: 'beehive', tab: 'build', label: 'Beehive', type: 'decor', decor: 'hive', color: '#e0b850', glyph: '⌓' },
   { id: 'streetlamp', tab: 'build', label: 'Streetlamp', type: 'decor', decor: 'lamp', color: '#3a3840', glyph: '⍿', gc: '#ffd27a' },
   { id: 'bench', tab: 'build', label: 'Bench', type: 'decor', decor: 'bench', color: '#a0784a', glyph: '⎍', gc: '#fff' },
+  { id: 'picnic', tab: 'build', label: 'Picnic', type: 'decor', decor: 'picnic', color: '#e05a50', glyph: '▦', gc: '#fff' },
   { id: 'tub', tab: 'build', label: 'Flower tub', type: 'decor', decor: 'tub', color: '#f0a0c0', glyph: '✿' },
   { id: 'stall', tab: 'build', label: 'Market stall', type: 'decor', decor: 'stall', color: '#e86a5a', glyph: '⛺', gc: '#fff' },
   { id: 'pier', tab: 'build', label: 'Pier', type: 'pier', color: '#b08a5a', glyph: '⊏', gc: '#fff' },
@@ -321,7 +322,7 @@ const toolById = Object.fromEntries(TOOLS.map((t) => [t.id, t]));
 const TABS = [['earth', 'Earth'], ['life', 'Life'], ['build', 'Build'], ['powers', 'Powers']];
 
 const TIPS = {
-  bench: 'Set down a wooden bench', tub: 'Set down a tub of flowers',
+  picnic: 'Spread a picnic blanket that villagers like to sit on', bench: 'Set down a wooden bench', tub: 'Set down a tub of flowers',
   scarecrow: 'Put up a scarecrow', beehive: 'Set down a straw beehive with its bees', streetlamp: 'Put up a streetlamp that lights at dusk', stall: 'Set up a striped market stall',
   rainbow: 'Paint a rainbow across the daytime sky (clears any rain)',
   comet: 'Call a comet that hangs in the night sky for a couple of days',
@@ -1737,7 +1738,14 @@ function makeTub(i) {
     const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 4), flowerCols[(i + k) % flowerCols.length]); bloom.position.set(x, 0.4 + h, z); g.add(stem, bloom); }
   return g;
 }
-const decorMeshes = new Map(), DECOR = { crow: () => makeCrowMesh(), hive: () => makeHiveMesh(), lamp: () => makeLampMesh(), stall: (i) => makeStall(i), bench: () => makeBench(), tub: (i) => makeTub(i) };
+function makePicnic() {   // a red-and-white checked blanket with a wicker basket
+  const g = new THREE.Group(), red = new THREE.MeshLambertMaterial({ color: 0xd8443c }), white = new THREE.MeshLambertMaterial({ color: 0xf4efe4 });
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.02, 0.3), (i + j) % 2 ? red : white); t.position.set(-0.45 + i * 0.3, 0.02, -0.45 + j * 0.3); g.add(t); }
+  const basket = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.22), skepMat); basket.position.set(0.3, 0.12, -0.3); basket.castShadow = true;
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.015, 4, 10, Math.PI), crowMats.pole); handle.position.set(0.3, 0.22, -0.3);
+  g.add(basket, handle); return g;
+}
+const decorMeshes = new Map(), DECOR = { picnic: () => makePicnic(), crow: () => makeCrowMesh(), hive: () => makeHiveMesh(), lamp: () => makeLampMesh(), stall: (i) => makeStall(i), bench: () => makeBench(), tub: (i) => makeTub(i) };
 function syncDecor() {
   const list = state.decor || [], want = new Set(list.map((d) => d.join(',')));
   for (const [k, g] of decorMeshes) if (!want.has(k)) { grid.remove(g); decorMeshes.delete(k); }
@@ -2905,7 +2913,7 @@ function frame(now) {
 
   readInput(); keyCamera(dt); cine.update(dt);
   if (state.auroraT > 0) state.auroraT -= dt;
-  critters.tod = state.tod; critters.benches = (state.decor || []).filter((d) => d[0] === 'bench'); critters.festive = typeof state.festival === 'number'; critters.winter = world.winter = state.seasons && Math.floor(state.year * 4) === 3; if (!state.paused) critters.update(dt * Math.min(3, state.speed), input, night);
+  critters.tod = state.tod; critters.benches = (state.decor || []).filter((d) => d[0] === 'bench' || d[0] === 'picnic'); critters.festive = typeof state.festival === 'number'; critters.winter = world.winter = state.seasons && Math.floor(state.year * 4) === 3; if (!state.paused) critters.update(dt * Math.min(3, state.speed), input, night);
   fx.update(dt);
   remesh(gfx.level === 0 ? 3 : 6);
   water.update(world);
