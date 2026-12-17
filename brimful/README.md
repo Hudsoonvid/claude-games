@@ -63,7 +63,7 @@ Then open the printed local URL. `npm run build` produces a single self-containe
   piers, keep rowboats that fish by day, lay roads with walkable bridges to their neighbours, send traders along them, gather round the village fire at dusk to sing, hold fireworks festivals each
   season, carry lanterns after dark, build snowmen in winter and grow pumpkins in autumn. A village left empty is
   abandoned and falls to ruin until someone resettles it. Click a village's flag with the Look tool to see its card.
-- **Build**: huts, wells, lookout towers, windmills, lighthouses, piers, rowboats, scarecrows, beehives, streetlamps, benches, picnic blankets, flower tubs, market stalls, town halls, footpaths that stay, crop fields, planks, thatch, fence posts and lanterns,
+- **Build**: huts, wells, lookout towers, windmills, lighthouses, piers, rowboats, scarecrows, beehives, streetlamps, benches, picnic blankets, swings, flower tubs, market stalls, town halls, footpaths that stay, crop fields, planks, thatch, fence posts and lanterns,
   so you can lay out villages yourself.
 - **Powers**: spark, lightning, meteor, meteor shower, quake, tornado, surge, mountain, volcano, sinkhole, forest, wither, downpour, dry up, freeze, thaw, bloom, rainbow, comet, starfall and aurora (paint a rainbow by day; call a comet, shooting stars or the northern lights into the night),
   hut, settlers (a band who found a new village) and harvest gift.

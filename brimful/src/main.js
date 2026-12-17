@@ -311,6 +311,7 @@ const TOOLS = [
   { id: 'beehive', tab: 'build', label: 'Beehive', type: 'decor', decor: 'hive', color: '#e0b850', glyph: '⌓' },
   { id: 'streetlamp', tab: 'build', label: 'Streetlamp', type: 'decor', decor: 'lamp', color: '#3a3840', glyph: '⍿', gc: '#ffd27a' },
   { id: 'bench', tab: 'build', label: 'Bench', type: 'decor', decor: 'bench', color: '#a0784a', glyph: '⎍', gc: '#fff' },
+  { id: 'swing', tab: 'build', label: 'Swing', type: 'decor', decor: 'swing', color: '#8a6a44', glyph: 'π', gc: '#fff' },
   { id: 'picnic', tab: 'build', label: 'Picnic', type: 'decor', decor: 'picnic', color: '#e05a50', glyph: '▦', gc: '#fff' },
   { id: 'tub', tab: 'build', label: 'Flower tub', type: 'decor', decor: 'tub', color: '#f0a0c0', glyph: '✿' },
   { id: 'stall', tab: 'build', label: 'Market stall', type: 'decor', decor: 'stall', color: '#e86a5a', glyph: '⛺', gc: '#fff' },
@@ -322,7 +323,7 @@ const toolById = Object.fromEntries(TOOLS.map((t) => [t.id, t]));
 const TABS = [['earth', 'Earth'], ['life', 'Life'], ['build', 'Build'], ['powers', 'Powers']];
 
 const TIPS = {
-  picnic: 'Spread a picnic blanket that villagers like to sit on', bench: 'Set down a wooden bench', tub: 'Set down a tub of flowers',
+  swing: 'Put up a swing for the village children', picnic: 'Spread a picnic blanket that villagers like to sit on', bench: 'Set down a wooden bench', tub: 'Set down a tub of flowers',
   scarecrow: 'Put up a scarecrow', beehive: 'Set down a straw beehive with its bees', streetlamp: 'Put up a streetlamp that lights at dusk', stall: 'Set up a striped market stall',
   rainbow: 'Paint a rainbow across the daytime sky (clears any rain)',
   comet: 'Call a comet that hangs in the night sky for a couple of days',
@@ -1745,7 +1746,22 @@ function makePicnic() {   // a red-and-white checked blanket with a wicker baske
   const handle = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.015, 4, 10, Math.PI), crowMats.pole); handle.position.set(0.3, 0.22, -0.3);
   g.add(basket, handle); return g;
 }
-const decorMeshes = new Map(), DECOR = { picnic: () => makePicnic(), crow: () => makeCrowMesh(), hive: () => makeHiveMesh(), lamp: () => makeLampMesh(), stall: (i) => makeStall(i), bench: () => makeBench(), tub: (i) => makeTub(i) };
+function makeSwing() {   // an A-frame with a rope seat that sways
+  const g = new THREE.Group();
+  for (const x of [-0.7, 0.7]) for (const z of [-0.35, 0.35]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.8, 0.07), crowMats.pole); leg.position.set(x, 0.85, z * 0.5); leg.rotation.x = z > 0 ? -0.2 : 0.2; leg.castShadow = true; g.add(leg); }
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.08), crowMats.pole); beam.position.y = 1.72; g.add(beam);
+  const hang = new THREE.Group(); hang.position.y = 1.7;
+  for (const x of [-0.2, 0.2]) { const rope = new THREE.Mesh(new THREE.BoxGeometry(0.02, 1.25, 0.02), crowMats.sack); rope.position.set(x, -0.62, 0); hang.add(rope); }
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, 0.22), crowMats.pole); seat.position.y = -1.25; hang.add(seat);
+  g.add(hang); g.userData.hang = hang; return g;
+}
+function swaySwings(t) {
+  for (const [k, g] of decorMeshes) if (g.userData.hang) {
+    const rider = critters.list.find((c) => c.sitting && c.bench?.key === k), a = Math.sin(t * 2.2) * (rider ? 0.5 : 0.05); g.userData.hang.rotation.x = a;
+    if (rider) { const r = g.rotation.y, dz = -Math.sin(a) * 1.25; rider.swingPos = [g.position.x + Math.sin(r) * dz, g.position.y + 1.7 - Math.cos(a) * 1.25 - 0.05, g.position.z + Math.cos(r) * dz]; rider.mesh.rotation.y = r; }
+  }
+}
+const decorMeshes = new Map(), DECOR = { swing: () => makeSwing(), picnic: () => makePicnic(), crow: () => makeCrowMesh(), hive: () => makeHiveMesh(), lamp: () => makeLampMesh(), stall: (i) => makeStall(i), bench: () => makeBench(), tub: (i) => makeTub(i) };
 function syncDecor() {
   const list = state.decor || [], want = new Set(list.map((d) => d.join(',')));
   for (const [k, g] of decorMeshes) if (!want.has(k)) { grid.remove(g); decorMeshes.delete(k); }
@@ -2857,7 +2873,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); batTick(dt); fallSpray(); dragonflyTick(dt); footprints(dt); } rainRings(dt);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); batTick(dt); fallSpray(); dragonflyTick(dt); footprints(dt); } rainRings(dt);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
@@ -2913,7 +2929,7 @@ function frame(now) {
 
   readInput(); keyCamera(dt); cine.update(dt);
   if (state.auroraT > 0) state.auroraT -= dt;
-  critters.tod = state.tod; critters.benches = (state.decor || []).filter((d) => d[0] === 'bench' || d[0] === 'picnic'); critters.festive = typeof state.festival === 'number'; critters.winter = world.winter = state.seasons && Math.floor(state.year * 4) === 3; if (!state.paused) critters.update(dt * Math.min(3, state.speed), input, night);
+  critters.tod = state.tod; critters.benches = (state.decor || []).filter((d) => d[0] === 'bench' || d[0] === 'picnic' || d[0] === 'swing'); critters.festive = typeof state.festival === 'number'; critters.winter = world.winter = state.seasons && Math.floor(state.year * 4) === 3; if (!state.paused) critters.update(dt * Math.min(3, state.speed), input, night);
   fx.update(dt);
   remesh(gfx.level === 0 ? 3 : 6);
   water.update(world);
