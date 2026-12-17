@@ -1968,6 +1968,62 @@ function tickClocks() {
 const GULLS = 7, gulls = new THREE.InstancedMesh(gooseGeo, new THREE.MeshBasicMaterial({ color: 0xe9ecee, side: THREE.DoubleSide }), GULLS);   // unlit, so they read as white from below too
 gulls.frustumCulled = false; gulls.visible = false; grid.add(gulls);
 let gullT = 0, gullAt = null, gullCd = 3;
+// ---- hens: a few chickens peck about every lived-in village
+const hens = [], henMats = { white: new THREE.MeshLambertMaterial({ color: 0xf4efe4 }), brown: new THREE.MeshLambertMaterial({ color: 0xa8603a }), speck: new THREE.MeshLambertMaterial({ color: 0x5a4a40 }), comb: new THREE.MeshLambertMaterial({ color: 0xd8382e }), beak: new THREE.MeshLambertMaterial({ color: 0xf0b030 }) };
+const henBody = new THREE.SphereGeometry(0.2, 8, 6), henHead = new THREE.SphereGeometry(0.09, 6, 5), henComb = new THREE.BoxGeometry(0.03, 0.07, 0.09), henBeak = new THREE.ConeGeometry(0.03, 0.08, 4), henTail = new THREE.BoxGeometry(0.12, 0.16, 0.06), henLeg = new THREE.CylinderGeometry(0.012, 0.012, 0.14, 3);
+let henCd = 0;
+function makeHen(i) {
+  const g = new THREE.Group(), coat = [henMats.white, henMats.brown, henMats.speck][i % 3];
+  const body = new THREE.Mesh(henBody, coat); body.scale.set(0.85, 0.85, 1.15); body.position.y = 0.3;
+  const neck = new THREE.Group(); neck.position.set(0, 0.42, 0.16);
+  const head = new THREE.Mesh(henHead, coat), comb = new THREE.Mesh(henComb, henMats.comb), beak = new THREE.Mesh(henBeak, henMats.beak);
+  head.position.set(0, 0.06, 0.04); comb.position.set(0, 0.15, 0.04); beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.05, 0.14);
+  neck.add(head, comb, beak);
+  const tail = new THREE.Mesh(henTail, coat); tail.position.set(0, 0.42, -0.2); tail.rotation.x = -0.4;
+  const l1 = new THREE.Mesh(henLeg, henMats.beak), l2 = l1.clone(); l1.position.set(0.06, 0.08, 0); l2.position.set(-0.06, 0.08, 0);
+  g.add(body, neck, tail, l1, l2); body.castShadow = true; g.userData.neck = neck; g.scale.setScalar(1.25);
+  return g;
+}
+function henTick(dt) {
+  if ((henCd -= dt) <= 0) {   // match the flock to the villages: about one hen for every two huts
+    henCd = 3;
+    for (let k = hens.length - 1; k >= 0; k--) { const h = hens[k]; if (!critters.villages.includes(h.v) || critters.population(critters.villages.indexOf(h.v)) === 0) { grid.remove(h.g); hens.splice(k, 1); } }
+    critters.villages.forEach((v, vi) => {
+      const want = critters.population(vi) > 0 ? Math.min(4, Math.ceil((v.huts || 1) / 2)) : 0;
+      let have = hens.filter((h) => h.v === v).length;
+      for (let tries = 0; have < want && tries < 12; tries++) {
+        const x = v.x + (Math.random() - 0.5) * 8, z = v.z + (Math.random() - 0.5) * 8; if (x < 1 || z < 1 || x > W - 2 || z > D - 2) continue;
+        const y = world.groundY(x | 0, z | 0), m = world.get(x | 0, y, z | 0); if (world.wet(x | 0, y, z | 0) || (m !== 0 && m !== TUFT)) continue;
+        const g = makeHen(hens.length + vi); g.position.set(x, y, z); grid.add(g);
+        hens.push({ g, v, x, z, y, tx: x, tz: z, wait: Math.random() * 3, peck: 0 }); have++;
+      }
+      while (have > want) { const k = hens.findIndex((h) => h.v === v); grid.remove(hens[k].g); hens.splice(k, 1); have--; }
+    });
+  }
+  const t = performance.now() / 1000;
+  for (const h of hens) {
+    const asleep = night > 0.65;
+    if (!asleep && (h.wait -= dt) <= 0 && Math.hypot(h.tx - h.x, h.tz - h.z) < 0.15) {
+      h.wait = 1.5 + Math.random() * 4;
+      for (let k = 0; k < 6; k++) {
+        const x = h.v.x + (Math.random() - 0.5) * 10, z = h.v.z + (Math.random() - 0.5) * 10; if (x < 1 || z < 1 || x > W - 2 || z > D - 2) continue;
+        const y = world.groundY(x | 0, z | 0), m = world.get(x | 0, y, z | 0);
+        if (!world.wet(x | 0, y, z | 0) && (m === 0 || m === TUFT) && Math.abs(y - h.y) <= 1) { h.tx = x; h.tz = z; break; }
+      }
+    }
+    const dx = h.tx - h.x, dz = h.tz - h.z, d = Math.hypot(dx, dz), walking = !asleep && d > 0.15;
+    if (walking) {
+      const st = Math.min(d, dt * 0.9); h.x += dx / d * st; h.z += dz / d * st;
+      const gy = world.groundY(h.x | 0, h.z | 0); if (Math.abs(gy - h.y) <= 1.01) h.y += (gy - h.y) * Math.min(1, dt * 10); else { h.tx = h.x; h.tz = h.z; }
+      h.g.rotation.y = Math.atan2(dx, dz);
+    }
+    h.g.position.set(h.x, h.y + (walking ? Math.abs(Math.sin(t * 14 + h.x)) * 0.04 : 0), h.z);
+    const neck = h.g.userData.neck;   // a quick bob as it walks; a peck at the ground while it stands
+    if (asleep) { neck.rotation.x = 0.5; neck.position.z = 0.1; }
+    else if (walking) { neck.rotation.x = 0; neck.position.z = 0.16 + Math.sin(t * 14 + h.x) * 0.03; }
+    else { const p = Math.max(0, Math.sin(t * 3 + h.z * 5)); neck.rotation.x = p > 0.7 ? 1.3 : 0; neck.position.z = 0.16; }
+  }
+}
 function gullTick(dt) {
   gullT += dt;
   if ((gullCd -= dt) <= 0) {   // pick what to circle: a boat that's out, else open sea, else nothing
@@ -3052,7 +3108,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); henTick(dt * state.speed); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
@@ -3356,4 +3412,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { sproutShrooms, shroomMeshes, sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, syncSigns, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { hens, sproutShrooms, shroomMeshes, sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, syncSigns, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
