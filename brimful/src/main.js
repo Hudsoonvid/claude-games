@@ -1977,6 +1977,7 @@ let gullT = 0, gullAt = null, gullCd = 3;
 const hens = [], henMats = { white: new THREE.MeshLambertMaterial({ color: 0xf4efe4 }), brown: new THREE.MeshLambertMaterial({ color: 0xa8603a }), speck: new THREE.MeshLambertMaterial({ color: 0x5a4a40 }), comb: new THREE.MeshLambertMaterial({ color: 0xd8382e }), beak: new THREE.MeshLambertMaterial({ color: 0xf0b030 }) };
 const henBody = new THREE.SphereGeometry(0.2, 8, 6), henHead = new THREE.SphereGeometry(0.09, 6, 5), henComb = new THREE.BoxGeometry(0.03, 0.07, 0.09), henBeak = new THREE.ConeGeometry(0.03, 0.08, 4), henTail = new THREE.BoxGeometry(0.12, 0.16, 0.06), henLeg = new THREE.CylinderGeometry(0.012, 0.012, 0.14, 3);
 let henCd = 0;
+const petHitGeo = new THREE.SphereGeometry(0.5, 6, 4), petHitMat = new THREE.MeshBasicMaterial({ visible: false });   // an invisible, roomier target for clicks
 function makeHen(i) {
   const g = new THREE.Group(), coat = [henMats.white, henMats.brown, henMats.speck][i % 3];
   const body = new THREE.Mesh(henBody, coat); body.scale.set(0.85, 0.85, 1.15); body.position.y = 0.3;
@@ -1987,7 +1988,8 @@ function makeHen(i) {
   const tail = new THREE.Mesh(henTail, coat); tail.position.set(0, 0.42, -0.2); tail.rotation.x = -0.4;
   const l1 = new THREE.Mesh(henLeg, henMats.beak), l2 = l1.clone(); l1.position.set(0.06, 0.08, 0); l2.position.set(-0.06, 0.08, 0);
   const wings = [1, -1].map((sd) => { const w = new THREE.Group(), m = new THREE.Mesh(henTail, coat); m.scale.set(0.5, 1, 1.6); m.position.set(sd * 0.02, -0.06, 0); w.add(m); w.position.set(sd * 0.16, 0.36, 0); return w; });
-  g.add(body, neck, tail, l1, l2, ...wings); body.castShadow = true; g.userData.neck = neck; g.userData.wings = wings; g.scale.setScalar(1.25);
+  const hit = new THREE.Mesh(petHitGeo, petHitMat); hit.position.y = 0.35;
+  g.add(body, neck, tail, l1, l2, ...wings, hit); body.castShadow = true; g.userData.neck = neck; g.userData.wings = wings; g.scale.setScalar(1.25);
   return g;
 }
 function henTick(dt) {
@@ -2047,7 +2049,8 @@ function makeDog(i) {
   head.add(skull, snout, nose, e1, e2);
   const legs = [[0.07, 0.15], [-0.07, 0.15], [0.07, -0.15], [-0.07, -0.15]].map(([x, z]) => { const l = new THREE.Mesh(dogLegG, coat); l.geometry = dogLegG; l.position.set(x, 0.1, z); return l; });
   const tail = new THREE.Group(); tail.position.set(0, 0.36, -0.23); const tm = new THREE.Mesh(dogTailG, coat); tm.position.z = -0.09; tail.add(tm); tail.rotation.x = 0.6;
-  b.add(body, head, tail, ...legs); g.userData = { b, head, tail, legs };
+  const hit = new THREE.Mesh(petHitGeo, petHitMat); hit.position.y = 0.35; hit.scale.set(1, 1, 1.2);
+  b.add(body, head, tail, ...legs); g.add(hit); g.userData = { b, head, tail, legs };
   g.scale.setScalar(1.45); return g;
 }
 function bark(d) {   // a soft woof or two, if the camera is near enough to hear
