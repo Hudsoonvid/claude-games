@@ -1968,7 +1968,7 @@ function tickClocks() {
 const GULLS = 7, gulls = new THREE.InstancedMesh(gooseGeo, new THREE.MeshBasicMaterial({ color: 0xe9ecee, side: THREE.DoubleSide }), GULLS);   // unlit, so they read as white from below too
 gulls.frustumCulled = false; gulls.visible = false; grid.add(gulls);
 let gullT = 0, gullAt = null, gullCd = 3;
-// ---- hens: a few chickens peck about every lived-in village
+// ---- hens: a few chickens peck about every lived-in village, one for every three folk
 const hens = [], henMats = { white: new THREE.MeshLambertMaterial({ color: 0xf4efe4 }), brown: new THREE.MeshLambertMaterial({ color: 0xa8603a }), speck: new THREE.MeshLambertMaterial({ color: 0x5a4a40 }), comb: new THREE.MeshLambertMaterial({ color: 0xd8382e }), beak: new THREE.MeshLambertMaterial({ color: 0xf0b030 }) };
 const henBody = new THREE.SphereGeometry(0.2, 8, 6), henHead = new THREE.SphereGeometry(0.09, 6, 5), henComb = new THREE.BoxGeometry(0.03, 0.07, 0.09), henBeak = new THREE.ConeGeometry(0.03, 0.08, 4), henTail = new THREE.BoxGeometry(0.12, 0.16, 0.06), henLeg = new THREE.CylinderGeometry(0.012, 0.012, 0.14, 3);
 let henCd = 0;
@@ -1985,11 +1985,11 @@ function makeHen(i) {
   return g;
 }
 function henTick(dt) {
-  if ((henCd -= dt) <= 0) {   // match the flock to the villages: about one hen for every two huts
-    henCd = 3;
+  if ((henCd -= dt) <= 0) {
+    henCd = 3;   // match the flock to the village
     for (let k = hens.length - 1; k >= 0; k--) { const h = hens[k]; if (!critters.villages.includes(h.v) || critters.population(critters.villages.indexOf(h.v)) === 0) { grid.remove(h.g); hens.splice(k, 1); } }
     critters.villages.forEach((v, vi) => {
-      const want = critters.population(vi) > 0 ? Math.min(4, Math.ceil((v.huts || 1) / 2)) : 0;
+      const pop = critters.population(vi), want = pop > 0 ? Math.min(4, Math.ceil(pop / 3)) : 0;
       let have = hens.filter((h) => h.v === v).length;
       for (let tries = 0; have < want && tries < 12; tries++) {
         const x = v.x + (Math.random() - 0.5) * 8, z = v.z + (Math.random() - 0.5) * 8; if (x < 1 || z < 1 || x > W - 2 || z > D - 2) continue;
@@ -2022,6 +2022,60 @@ function henTick(dt) {
     if (asleep) { neck.rotation.x = 0.5; neck.position.z = 0.1; }
     else if (walking) { neck.rotation.x = 0; neck.position.z = 0.16 + Math.sin(t * 14 + h.x) * 0.03; }
     else { const p = Math.max(0, Math.sin(t * 3 + h.z * 5)); neck.rotation.x = p > 0.7 ? 1.3 : 0; neck.position.z = 0.16; }
+  }
+}
+// ---- dogs: a village of five folk or more keeps a dog that trots at its owner's heels
+const dogs = [], dogMats = [0xc89a5a, 0x3a3230, 0xe8dcc8, 0x8a5a3a].map((c) => new THREE.MeshLambertMaterial({ color: c })), dogNose = new THREE.MeshLambertMaterial({ color: 0x1a1414 });
+const dogBodyG = new THREE.BoxGeometry(0.22, 0.2, 0.46), dogHeadG = new THREE.BoxGeometry(0.2, 0.19, 0.2), dogSnoutG = new THREE.BoxGeometry(0.11, 0.09, 0.12), dogEarG = new THREE.BoxGeometry(0.06, 0.1, 0.04), dogLegG = new THREE.BoxGeometry(0.06, 0.2, 0.06), dogTailG = new THREE.BoxGeometry(0.04, 0.04, 0.2);
+let dogCd = 0;
+function makeDog(i) {
+  const g = new THREE.Group(), coat = dogMats[i % dogMats.length], b = new THREE.Group(); g.add(b);
+  const body = new THREE.Mesh(dogBodyG, coat); body.position.y = 0.3; body.castShadow = true;
+  const head = new THREE.Group(); head.position.set(0, 0.45, 0.25);
+  const skull = new THREE.Mesh(dogHeadG, coat), snout = new THREE.Mesh(dogSnoutG, coat), nose = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.03), dogNose);
+  snout.position.set(0, -0.03, 0.14); nose.position.set(0, 0, 0.21);
+  const e1 = new THREE.Mesh(dogEarG, coat), e2 = e1.clone(); e1.position.set(0.08, 0.1, -0.03); e2.position.set(-0.08, 0.1, -0.03); e1.rotation.z = -0.3; e2.rotation.z = 0.3;
+  head.add(skull, snout, nose, e1, e2);
+  const legs = [[0.07, 0.15], [-0.07, 0.15], [0.07, -0.15], [-0.07, -0.15]].map(([x, z]) => { const l = new THREE.Mesh(dogLegG, coat); l.geometry = dogLegG; l.position.set(x, 0.1, z); return l; });
+  const tail = new THREE.Group(); tail.position.set(0, 0.36, -0.23); const tm = new THREE.Mesh(dogTailG, coat); tm.position.z = -0.09; tail.add(tm); tail.rotation.x = 0.6;
+  b.add(body, head, tail, ...legs); g.userData = { b, head, tail, legs };
+  g.scale.setScalar(1.15); return g;
+}
+function dogTick(dt) {
+  if ((dogCd -= dt) <= 0) {
+    dogCd = 3;
+    for (let k = dogs.length - 1; k >= 0; k--) { const d = dogs[k]; if (!critters.villages.includes(d.v) || critters.population(critters.villages.indexOf(d.v)) < 4) { grid.remove(d.g); dogs.splice(k, 1); } }
+    critters.villages.forEach((v, vi) => {
+      if (critters.population(vi) < 5 || dogs.some((d) => d.v === v)) return;
+      const folk = critters.list.filter((c) => c.kind === 'villager' && !c.dead && c.vid === vi && !c.young); if (!folk.length) return;
+      const o = folk[(Math.random() * folk.length) | 0], g = makeDog(vi + (o.name?.length || 0)); grid.add(g);
+      dogs.push({ g, v, owner: o, x: o.x + 0.8, z: o.z, y: o.y, wag: 0, sit: 0 });
+    });
+  }
+  const t = performance.now() / 1000;
+  for (const d of dogs) {
+    let o = d.owner;
+    if (!o || o.dead || !critters.list.includes(o) || o.swim) {   // a new owner if the old one is gone (or out in the boat)
+      const vi = critters.villages.indexOf(d.v), folk = critters.list.filter((c) => c.kind === 'villager' && !c.dead && c.vid === vi && !c.swim);
+      if (folk.length && (!o || o.dead || !critters.list.includes(o))) d.owner = o = folk[(Math.random() * folk.length) | 0];
+      if (!o || o.swim) o = null;
+    }
+    const tx = o ? o.x - Math.sin(o.heading || 0) * 0.9 + 0.4 : d.x, tz = o ? o.z - Math.cos(o.heading || 0) * 0.9 : d.z;
+    const dx = tx - d.x, dz = tz - d.z, dist = Math.hypot(dx, dz), asleep = night > 0.7 && (!o || !o.walk);
+    if (dist > 14) { d.x = tx; d.z = tz; d.y = world.groundY(tx | 0, tz | 0); }   // caught up off-screen
+    const moving = !asleep && dist > 0.5;
+    if (moving) {
+      const st = Math.min(dist - 0.4, dt * (dist > 3 ? 3.2 : 1.6)), nx = d.x + dx / dist * st, nz = d.z + dz / dist * st, gy = world.groundY(nx | 0, nz | 0);
+      if (Math.abs(gy - d.y) <= 1.01 && !world.wet(nx | 0, gy, nz | 0)) { d.x = nx; d.z = nz; d.y += (gy - d.y) * Math.min(1, dt * 12); }
+      d.g.rotation.y = Math.atan2(dx, dz); d.sit = Math.max(0, d.sit - dt * 4);
+    } else { d.sit = Math.min(1, d.sit + dt * 2); if (o && !asleep) d.g.rotation.y += ((Math.atan2(o.x - d.x, o.z - d.z) - d.g.rotation.y + 9.42) % 6.283 - 3.14) * Math.min(1, dt * 3); }
+    const u = d.g.userData, ph = t * (dist > 3 ? 16 : 11);
+    d.g.position.set(d.x, d.y + (moving ? Math.abs(Math.sin(ph)) * 0.04 : 0), d.z);
+    u.legs.forEach((l, k) => { l.rotation.x = moving ? Math.sin(ph + (k % 2 ? Math.PI : 0) + (k > 1 ? Math.PI / 2 : 0)) * 0.6 : 0; });
+    u.b.rotation.x = asleep ? 0 : -d.sit * 0.45; u.b.position.y = asleep ? -0.18 : -d.sit * 0.05;   // sit back on its haunches; lie flat to sleep
+    u.legs[2].visible = u.legs[3].visible = !asleep && d.sit < 0.8;
+    u.tail.rotation.y = asleep ? 0 : Math.sin(t * (o && Math.hypot(o.x - d.x, o.z - d.z) < 2 ? 18 : 6)) * 0.6;
+    u.head.rotation.x = asleep ? 0.35 : 0;
   }
 }
 function gullTick(dt) {
@@ -3108,7 +3162,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); henTick(dt * state.speed); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); henTick(dt * state.speed); dogTick(dt * state.speed); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
@@ -3412,4 +3466,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { hens, sproutShrooms, shroomMeshes, sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, syncSigns, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { hens, dogs, sproutShrooms, shroomMeshes, sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, syncSigns, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
