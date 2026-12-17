@@ -234,7 +234,14 @@ export const PRESETS = [
   P('hydrangeas', 'Hydrangea terraces', 'Gentle', 'Blue and pink hydrangeas on stepped hillsides', [68, 68, 0, 65], (c, x, z) => Math.round((12 + c.n(x, z) * 8 + c.hp(c, x, z)) / 1.5) * 1.5, { hp: hillsAndPonds(5, 10), trees: 2.2, villages: 1.2 }),
   P('willowriver', 'Willow river', 'Water', 'Weeping willows along a slow, wide river', [69, 69, 0, 6], (c, x, z) => 8.5 + sstep(2.5, 8, Math.abs(z - meander(c, x, 0.18))) * 4.5 + c.n(x, z) * 3, { trees: 1.1, villages: 1.2 }),
   P('silverfir', 'Silver fir peaks', 'Rugged', 'Blue-grey firs climbing steep mountainsides', [70, 70, 10, 5], (c, x, z) => { const rg = c.ridge(x, z, 12); return 11.5 + c.n(x, z) * 4 + rg * rg * 20 - gauss(x, z, c.ponds[0][0], c.ponds[0][1], 8 * c.S) * 8; }, { byHeight: [[18, 70], [99, 10]], snowline: 28, trees: 1.4, villages: 0.6 }),
-  P('oasis', 'Desert oasis', 'Water', 'Date palms round a spring-fed pool in the dunes', [71, 71, 11, 47], (c, x, z) => 13 + c.n(x, z) * 5 + c.hp(c, x, z), { hp: hillsAndPonds(3, 6), pondN: 1, pondR: [6, 9], trees: 0.8, villages: 0.8 }),
+  P('datepalms', 'Date palm springs', 'Water', 'A ring of date palms round a spring-fed pool in the dunes', [71, 71, 11, 47], (c, x, z) => 13 + c.n(x, z) * 5 + c.hp(c, x, z), { hp: hillsAndPonds(3, 6), pondN: 1, pondR: [6, 9], trees: 0.8, villages: 0.8 }),
+  P('vineyard', 'Vineyard slopes', 'Gentle', 'Rows of vines on sunny terraced slopes', [72, 72, 30, 0], (c, x, z) => Math.round((12 + c.n(x, z) * 9 + c.hp(c, x, z)) / 1.6) * 1.6, { hp: hillsAndPonds(5, 10), trees: 1.6, villages: 1.3 }),
+  P('pinkbay', 'Pink sand bay', 'Water', 'A round bay of rosy sand and leaning palms', [73, 73, 18, 0], (c, x, z) => {
+    const r = Math.hypot(x - W / 2, z - D * 0.55) / (Math.min(W, D) * 0.34), mouth = (1 - sstep(0.06, 0.14, Math.abs(x / W - 0.5))) * sstep(0.85, 1, z / D);
+    return 15 + c.n(x, z) * 4 - (1 - sstep(0.8, 1.05, r)) * 11 - mouth * 11;
+  }, { sand: (c, x, z, h) => h < c.WL + 3, villages: 1 }),
+  P('prairie', 'Golden prairie', 'Gentle', 'Waving golden grass under a big sky', [74, 74, 19, 32], (c, x, z) => 12 + c.n(x, z) * 3.5 + c.hp(c, x, z), { hp: hillsAndPonds(2, 5), pondN: 1, pondR: [3, 5], trees: 0.3, villages: 1 }),
+  P('redbud', 'Redbud woods', 'Wild', 'Magenta blossom over a winding brook', [75, 75, 1, 0], (c, x, z) => 7.5 + sstep(1.5, 6, Math.abs(z - meander(c, x, 0.2))) * 5.5 + c.n(x, z) * 5, { trees: 1.2, villages: 0.9 }),
   // ---------------------------------------------------------------- special
   P('random', 'Surprise me', 'Special', 'Any of the above, with mixed-up biomes', [0], null),
   P('flat', 'Flat sandbox', 'Special', 'Level ground, nothing else', [0], () => 12, { wl: 0, trees: 0, tufts: 0.2, villages: 0 }),
