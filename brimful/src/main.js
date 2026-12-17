@@ -648,6 +648,9 @@ function cineSubject() {
   }
   return null;
 }
+let seasonLen = 1; try { const v = +localStorage.getItem('brimful-season'); if (v > 0) seasonLen = v; } catch { /* unavailable */ }
+$('gSeason').value = String(seasonLen); if ($('gSeason').value !== String(seasonLen)) { seasonLen = 1; $('gSeason').value = '1'; }
+$('gSeason').onchange = (e) => { seasonLen = +e.target.value || 1; try { localStorage.setItem('brimful-season', String(seasonLen)); } catch { /* unavailable */ } toast(`Seasons now last about ${Math.round(7.5 * seasonLen * 10) / 10} minutes`); };
 try { cine.auto = localStorage.getItem('brimful-cine') !== '0'; } catch { /* unavailable */ }
 $('gCine').checked = cine.auto;
 $('gCine').onchange = (e) => { cine.auto = e.target.checked; try { localStorage.setItem('brimful-cine', cine.auto ? '1' : '0'); } catch { /* unavailable */ } };
@@ -2970,7 +2973,7 @@ function frame(now) {
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
-      state.year = (state.year + dt * state.speed / 1800) % 1;
+      state.year = (state.year + dt * state.speed / (1800 * seasonLen)) % 1;
       if (Math.floor(state.year * 4) !== season0) { if (season0 === 3) state.yearN++; if (Math.floor(state.year * 4) === 0 && state.hay?.length) { state.hay = []; syncHay(); } chronicle(`${SEASONS[Math.floor(state.year * 4)]} came`); if (critters.villages.length) state.festival = 'due'; migrate(Math.floor(state.year * 4)); }
       state.weatherT -= dt * state.speed;
       if (state.weatherT <= 0) {

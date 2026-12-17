@@ -76,6 +76,7 @@ Then open the printed local URL. `npm run build` produces a single self-containe
   dusk; a hot-air balloon drifts over on fine days; volcanoes erupt; whales breach in deep seas; ice is slippery.
   Natural disasters can be switched off in Settings. U hides the interface for photos, and the Photo button (K) saves a
   picture of the world with a postcard caption of its name and the day.
+- **Season length**: Settings can make seasons short (about 2½ minutes), normal (7½) or long (19).
 - **Clock**: under the world's name, the day, season and weather at a glance.
 - **Census**: the menu under the title lists the villages (click one to fly there) and every kind of creature (click a kind to follow one, again for the next), and also has a population graph and 38 milestones to tick off.
 - **Containers**: keep the clay planter, or switch to a glass tank that shows the ground and water in cross-section,
