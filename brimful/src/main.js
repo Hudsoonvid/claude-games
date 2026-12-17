@@ -2638,13 +2638,13 @@ function inspect(c) {
 function inspectVillage(i) { selected = null; selectedVillage = i; inspect(null); }
 function villageCard(i) {
   const v = critters.villages[i]; if (!v) { selectedVillage = -1; inspect(null); return; }
-  const pop = critters.population(i), built = [v.hall && 'a town hall', v.mill && 'a windmill', lights.some((l) => Math.hypot(l.at[0] - v.x, l.at[2] - v.z) < 22) && 'a lighthouse'].filter(Boolean);
+  const pop = critters.population(i), built = [v.hall && 'a town hall', v.clock && 'a clock tower', v.market && 'a market', v.lamps && 'streetlamps', v.mill && 'a windmill', lights.some((l) => Math.hypot(l.at[0] - v.x, l.at[2] - v.z) < 22) && 'a lighthouse', v.hive && 'a beehive', v.scarecrow && 'a scarecrow', v.laundry && 'a washing line'].filter(Boolean);
   const links = critters.villages.map((o, j) => (j !== i && (v.roadTo === j || o.roadTo === i) ? o.name : null)).filter(Boolean);
   const nm = $('cardName'); nm.contentEditable = 'plaintext-only'; nm.title = 'Click to rename this village';
   if (document.activeElement !== nm) nm.textContent = v.ruin ? `${v.name}, abandoned` : `${v.name}, a ${TIERS[v.tier ?? 0]}`;
   const crafts = {}; for (const c of critters.list) if (c.kind === 'villager' && !c.dead && c.vid === i) { const k = critters.craftOf(c); if (k) crafts[k] = (crafts[k] || 0) + 1; }
   const craftText = Object.entries(crafts).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${k}${n > 1 ? 's' : ''}`).join(', ');
-  $('cardWhat').textContent = `${pop} ${pop === 1 ? 'person' : 'people'}` + (craftText ? ` (${craftText})` : '') + (built.length ? ` · has ${built.join(', ')}` : '') + (links.length ? ` · road to ${links.join(' and ')}` : '')
+  $('cardWhat').textContent = `${pop} ${pop === 1 ? 'person' : 'people'}` + (craftText ? ` (${craftText})` : '') + (built.length ? ` · has ${built.length > 1 ? built.slice(0, -1).join(', ') + ' and ' + built.at(-1) : built[0]}` : '') + (links.length ? ` · road to ${links.join(' and ')}` : '')
     + (boats.some((b) => b.v === v) ? ` · a rowboat${b0(v)}` : '') + (v.fish ? ` · ${v.fish} fish landed` : '');
 }
 function b0(v) { const b = boats.find((o) => o.v === v); return b.mode === 'fish' ? ' out fishing' : b.mode === 'moored' ? ' moored' : ' on the water'; }
