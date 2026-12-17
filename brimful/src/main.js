@@ -2033,6 +2033,7 @@ function henTick(dt) {
   }
 }
 // ---- dogs: a village of five folk or more keeps a dog that trots at its owner's heels
+const DOG_NAMES = ['Biscuit', 'Pip', 'Bramble', 'Nutmeg', 'Rufus', 'Toffee', 'Scout', 'Juniper', 'Bodhi', 'Moss', 'Pickle', 'Hazel', 'Barley', 'Clover', 'Sprocket', 'Maple', 'Otis', 'Fern', 'Pudding', 'Ziggy'];
 const dogs = [], dogMats = [0xc89a5a, 0x5a504c, 0xe8dcc8, 0x9a6440].map((c) => new THREE.MeshLambertMaterial({ color: c })), dogNose = new THREE.MeshLambertMaterial({ color: 0x1a1414 });
 const dogBodyG = new THREE.BoxGeometry(0.22, 0.2, 0.46), dogHeadG = new THREE.BoxGeometry(0.2, 0.19, 0.2), dogSnoutG = new THREE.BoxGeometry(0.11, 0.09, 0.12), dogEarG = new THREE.BoxGeometry(0.06, 0.1, 0.04), dogLegG = new THREE.BoxGeometry(0.06, 0.2, 0.06), dogTailG = new THREE.BoxGeometry(0.04, 0.04, 0.2);
 let dogCd = 0;
@@ -2068,7 +2069,8 @@ function dogTick(dt) {
       if (critters.population(vi) < 5 || dogs.some((d) => d.v === v)) return;
       const folk = critters.list.filter((c) => c.kind === 'villager' && !c.dead && c.vid === vi && !c.young); if (!folk.length) return;
       const o = folk[(Math.random() * folk.length) | 0], g = makeDog(vi + (o.name?.length || 0)); grid.add(g);
-      dogs.push({ g, v, owner: o, x: o.x + 0.8, z: o.z, y: o.y, wag: 0, sit: 0 });
+      const name = DOG_NAMES[[...(v.name || 'x')].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 99991, 7) % DOG_NAMES.length];   // the same village always names its dog the same
+      dogs.push({ g, v, owner: o, name, x: o.x + 0.8, z: o.z, y: o.y, wag: 0, sit: 0 });
     });
   }
   const t = performance.now() / 1000;
@@ -2859,7 +2861,7 @@ function inspect(c) {
 function inspectVillage(i) { selected = null; selectedVillage = i; inspect(null); }
 function villageCard(i) {
   const v = critters.villages[i]; if (!v) { selectedVillage = -1; inspect(null); return; }
-  const pop = critters.population(i), built = [v.hall && 'a town hall', v.clock && 'a clock tower', v.market && 'a market', v.lamps && 'streetlamps', v.mill && 'a windmill', lights.some((l) => Math.hypot(l.at[0] - v.x, l.at[2] - v.z) < 22) && 'a lighthouse', v.hive && 'a beehive', v.scarecrow && 'a scarecrow', v.laundry && 'a washing line', (() => { const n = hens.filter((h) => h.v === v).length; return n ? (n > 1 ? n + ' hens' : 'a hen') : ''; })(), dogs.some((d) => d.v === v) && 'a dog'].filter(Boolean);
+  const pop = critters.population(i), built = [v.hall && 'a town hall', v.clock && 'a clock tower', v.market && 'a market', v.lamps && 'streetlamps', v.mill && 'a windmill', lights.some((l) => Math.hypot(l.at[0] - v.x, l.at[2] - v.z) < 22) && 'a lighthouse', v.hive && 'a beehive', v.scarecrow && 'a scarecrow', v.laundry && 'a washing line', (() => { const n = hens.filter((h) => h.v === v).length; return n ? (n > 1 ? n + ' hens' : 'a hen') : ''; })(), (() => { const d = dogs.find((d) => d.v === v); return d ? 'a dog called ' + d.name : ''; })()].filter(Boolean);
   const links = critters.villages.map((o, j) => (j !== i && (v.roadTo === j || o.roadTo === i) ? o.name : null)).filter(Boolean);
   const nm = $('cardName'); nm.contentEditable = 'plaintext-only'; nm.title = 'Click to rename this village';
   if (document.activeElement !== nm) nm.textContent = v.ruin ? `${v.name}, abandoned` : `${v.name}, a ${TIERS[v.tier ?? 0]}`;
@@ -2907,7 +2909,8 @@ function syncCard() {
   const craft = selected.kind === 'villager' && critters.craftOf(selected);
   const nm = $('cardName'); nm.contentEditable = 'plaintext-only'; nm.title = selected.kind === 'villager' ? 'Click to rename' : 'Click to give it a name';
   if (document.activeElement !== nm) nm.textContent = selected.kind === 'villager' && selected.name ? `${selected.name} of ${vil ? vil.name : 'nowhere yet'}${craft ? ', ' + craft : ''}` : selected.name ? `${selected.name} the ${k}` : an + k;
-  $('cardWhat').textContent = describe(selected, world, night);
+  const dog = dogs.find((d) => d.owner === selected);
+  $('cardWhat').textContent = describe(selected, world, night) + (dog ? ` · with ${dog.name} the dog${dog.chase ? ', who is chasing the hens' : ''}` : '');
 }
 $('cardRide').onclick = () => { if (selected && !selected.dead) { const c = selected; unfollow(); inspect(null); possess(c); } };
 $('cardFollow').onclick = () => { if (follow) { unfollow(); return; } if (selected && !selected.dead) { follow = selected; $('cardFollow').textContent = 'Following'; if (camGoal.dist > 40) camGoal.dist = 30; } };
