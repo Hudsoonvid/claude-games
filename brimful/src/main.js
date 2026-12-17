@@ -2849,16 +2849,18 @@ canvas.addEventListener('pointermove', (e) => {
 let downAt = null, selected = null;
 canvas.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY, t: performance.now() }; });
 let selectedVillage = -1;   // a village picked by clicking its banner
+let selectedDog = null;   // a village dog picked by clicking it
 let follow = null;   // a creature the camera trails without steering it; panning or closing the card lets go
 function unfollow() { if (!follow) return; follow = null; $('cardFollow').textContent = 'Follow'; }
 function inspect(c) {
-  selected = c && !c.dead ? c : null; if (selected) selectedVillage = -1;
-  $('card').classList.toggle('on', !!selected || selectedVillage >= 0);
-  $('cardRide').style.display = $('cardFollow').style.display = selectedVillage >= 0 && !selected ? 'none' : '';
+  selected = c && !c.dead ? c : null; if (selected) { selectedVillage = -1; selectedDog = null; }
+  $('card').classList.toggle('on', !!selected || selectedVillage >= 0 || !!selectedDog);
+  $('cardRide').style.display = $('cardFollow').style.display = (selectedVillage >= 0 || selectedDog) && !selected ? 'none' : '';
   $('cardFollow').textContent = follow && follow === selected ? 'Following' : 'Follow';
-  if (selected || selectedVillage >= 0) syncCard();
+  if (selected || selectedVillage >= 0 || selectedDog) syncCard();
 }
-function inspectVillage(i) { selected = null; selectedVillage = i; inspect(null); }
+function inspectVillage(i) { selected = null; selectedDog = null; selectedVillage = i; inspect(null); }
+function inspectDog(d) { selected = null; selectedVillage = -1; selectedDog = d; inspect(null); }
 function villageCard(i) {
   const v = critters.villages[i]; if (!v) { selectedVillage = -1; inspect(null); return; }
   const pop = critters.population(i), built = [v.hall && 'a town hall', v.clock && 'a clock tower', v.market && 'a market', v.lamps && 'streetlamps', v.mill && 'a windmill', lights.some((l) => Math.hypot(l.at[0] - v.x, l.at[2] - v.z) < 22) && 'a lighthouse', v.hive && 'a beehive', v.scarecrow && 'a scarecrow', v.laundry && 'a washing line', (() => { const n = hens.filter((h) => h.v === v).length; return n ? (n > 1 ? n + ' hens' : 'a hen') : ''; })(), (() => { const d = dogs.find((d) => d.v === v); return d ? 'a dog called ' + d.name : ''; })()].filter(Boolean);
@@ -2903,6 +2905,14 @@ $('censusPets').addEventListener('pointerdown', (e) => {
 });
 function syncCard() {
   if (!selected && selectedVillage >= 0) { villageCard(selectedVillage); return; }
+  if (!selected && selectedDog) {
+    const d = selectedDog, o = d.owner; if (!dogs.includes(d)) { selectedDog = null; inspect(null); return; }
+    const nm = $('cardName'); nm.contentEditable = 'false'; nm.title = '';
+    nm.textContent = `${d.name}, ${o?.name ? o.name + '\u2019s' : 'a village'} dog`;
+    $('cardWhat').textContent = night > 0.7 && (!o || !o.walk) ? 'Curled up asleep' : d.chase ? 'Chasing the hens!' : d.sit > 0.6 ? `Sitting by ${o?.name || 'its person'}, tail wagging` : `Trotting at ${o?.name || 'its person'}\u2019s heels`;
+    $('cardWhat').textContent += ` · ${d.v.name}`;
+    return;
+  }
   if (!selected || selected.dead) { inspect(null); return; }
   const k = (selected.young ? 'young ' : '') + selected.kind, an = /^[aeiou]/.test(k) ? 'An ' : 'A ';
   const vil = selected.kind === 'villager' && critters.villages[selected.vid];
@@ -2914,18 +2924,20 @@ function syncCard() {
 }
 $('cardRide').onclick = () => { if (selected && !selected.dead) { const c = selected; unfollow(); inspect(null); possess(c); } };
 $('cardFollow').onclick = () => { if (follow) { unfollow(); return; } if (selected && !selected.dead) { follow = selected; $('cardFollow').textContent = 'Following'; if (camGoal.dist > 40) camGoal.dist = 30; } };
-$('cardClose').onclick = () => { selectedVillage = -1; unfollow(); inspect(null); };
+$('cardClose').onclick = () => { selectedVillage = -1; selectedDog = null; unfollow(); inspect(null); };
 
 const endPointer = (e) => {
   if (downAt && state.tool === 'look' && !critters.possessed && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6 && performance.now() - downAt.t < 500) {
     state.mx = e.clientX; state.my = e.clientY;
     const r = gridRay(), c = critters.pick(r.o, r.d);
-    if (c) inspect(c);
+    const dogHit = dogs.length ? raycaster.intersectObjects(dogs.map((d) => d.g), true)[0] : null;   // a dog under the cursor beats its owner close by
+    if (c && !dogHit) inspect(c);
+    else if (dogHit) { let g = dogHit.object; while (g && !dogs.some((d) => d.g === g)) g = g.parent; const d = dogs.find((q) => q.g === g); if (d) inspectDog(d); }
     else {   // no creature under the click: perhaps a village banner
       const hit = raycaster.intersectObjects(banners.group.children, true)[0];   // gridRay left the shared raycaster aimed in world space
       let g = hit && hit.object; while (g && g.parent !== banners.group) g = g.parent;
       const i = g ? banners.group.children.indexOf(g) : -1;
-      if (i >= 0) inspectVillage(i); else { selectedVillage = -1; inspect(null); }
+      if (i >= 0) inspectVillage(i); else { selectedVillage = -1; selectedDog = null; inspect(null); }
     }
   }
   downAt = null;
@@ -3358,7 +3370,7 @@ function frame(now) {
 
   statT += dt;
   if (statT > 0.5) {
-    statT = 0; if (selected || selectedVillage >= 0) syncCard(); banners.sync(); syncClocks(); syncStalls(); syncStreetLamps(); syncScarecrows(); syncXmas(); syncMaypoles(); syncHives(); syncLaundry(); syncSigns(); lightPumpkins(); lightStreetLamps();
+    statT = 0; if (selected || selectedVillage >= 0 || selectedDog) syncCard(); banners.sync(); syncClocks(); syncStalls(); syncStreetLamps(); syncScarecrows(); syncXmas(); syncMaypoles(); syncHives(); syncLaundry(); syncSigns(); lightPumpkins(); lightStreetLamps();
     critters.villages.forEach((v, i) => { // hamlets grow into villages and villages into towns
       const pop = critters.population(i), tier = pop >= 20 && v.hall ? 3 : pop >= 15 ? 2 : pop >= 6 ? 1 : 0;
       if (v.tier === undefined) v.tier = tier;
@@ -3494,4 +3506,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { hens, dogs, sproutShrooms, shroomMeshes, sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, syncSigns, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { hens, dogs, inspectDog, sproutShrooms, shroomMeshes, sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, syncSigns, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
