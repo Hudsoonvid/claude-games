@@ -466,6 +466,7 @@ const MILESTONES = [
   ['hens', 'Hens about the huts', () => hens.length > 0],
   ['dog', 'A village dog', () => dogs.length > 0],
   ['chicks', 'Chicks hatch in spring', () => chicks.length > 0],
+  ['cat', 'A cat about the village', () => cats.length > 0],
   ['chase', 'The dog chases the hens', () => hens.some((h) => h.flap > 0)],
   ['shrooms', 'A fairy ring of toadstools', () => (state.shrooms?.length || 0) > 0],
   ['decade', 'Ten years pass', () => state.yearN >= 11],
@@ -495,7 +496,7 @@ function renderCensus() {
   if ($('censusVillages').innerHTML !== vilHtml) $('censusVillages').innerHTML = vilHtml;
   $('censusDate').textContent = dateLabel(); drawGraph(); renderMilestones();
   $('censusChron').innerHTML = state.chron.length ? state.chron.slice(-8).reverse().map((e) => `<li><small>${e.d}</small>${e.t}${e.n > 1 ? ` <b>×${e.n}</b>` : ''}</li>`).join('') : '<li class="zero">Nothing has happened yet.</li>';
-  $('censusWorld').innerHTML = (state.seasons ? row('Season', SEASONS[Math.floor(state.year * 4)]) : '') + row('Type', (WORLD_TYPES.find((t) => t[0] === state.preset) || [0, state.preset])[1]) + row('Seed', state.seed || '—') + row('Size', `${W} × ${D}`) + row('Water', Math.round(world.totalWater())) + row('Trees', Math.round(world.count(WOOD) / 5)) + row('Huts', Math.round(world.count(19))) + (hens.length || dogs.length ? row('Farmyard', [hens.length && `${hens.length} hen${hens.length > 1 ? 's' : ''}`, dogs.length && `${dogs.length} dog${dogs.length > 1 ? 's' : ''}`].filter(Boolean).join(' · ')) : '') + (state.shrooms?.length ? row('Fairy rings', state.shrooms.length) : '');
+  $('censusWorld').innerHTML = (state.seasons ? row('Season', SEASONS[Math.floor(state.year * 4)]) : '') + row('Type', (WORLD_TYPES.find((t) => t[0] === state.preset) || [0, state.preset])[1]) + row('Seed', state.seed || '—') + row('Size', `${W} × ${D}`) + row('Water', Math.round(world.totalWater())) + row('Trees', Math.round(world.count(WOOD) / 5)) + row('Huts', Math.round(world.count(19))) + (hens.length || dogs.length || cats.length ? row('Farmyard', [hens.length && `${hens.length} hen${hens.length > 1 ? 's' : ''}`, dogs.length && `${dogs.length} dog${dogs.length > 1 ? 's' : ''}`, cats.length && `${cats.length} cat${cats.length > 1 ? 's' : ''}`].filter(Boolean).join(' · ')) : '') + (state.shrooms?.length ? row('Fairy rings', state.shrooms.length) : '');
 }
 $('bWorld').onclick = (e) => { e.stopPropagation(); openSheet('worlds'); };
 $('bSet').onclick = (e) => { e.stopPropagation(); openSheet('settings'); };
@@ -2139,6 +2140,64 @@ function dogTick(dt) {
     u.head.rotation.x = asleep ? 0.35 : 0;
   }
 }
+// ---- cats: a village of three or more keeps a cat that prowls, naps in the sun and pounces at butterflies
+const CAT_NAMES = ['Mittens', 'Smudge', 'Tabby', 'Socks', 'Ginger', 'Whiskers', 'Pebble', 'Marmalade', 'Shadow', 'Button', 'Sooty', 'Willow', 'Tansy', 'Mog', 'Puddle', 'Sage'];
+const cats = [], catMats = [0xe8a050, 0x4a4442, 0xd8d0c4, 0x8a7a6a].map((c) => new THREE.MeshLambertMaterial({ color: c })), catPink = new THREE.MeshLambertMaterial({ color: 0xf0a0a8 });
+const catBodyG = new THREE.BoxGeometry(0.16, 0.15, 0.36), catHeadG = new THREE.BoxGeometry(0.17, 0.15, 0.14), catEarG = new THREE.ConeGeometry(0.04, 0.08, 4), catLegG = new THREE.BoxGeometry(0.045, 0.15, 0.045), catTailG = new THREE.BoxGeometry(0.035, 0.035, 0.3);
+let catCd = 0;
+function makeCat(i) {
+  const g = new THREE.Group(), coat = catMats[i % catMats.length], b = new THREE.Group(); g.add(b);
+  const body = new THREE.Mesh(catBodyG, coat); body.position.y = 0.22; body.castShadow = true;
+  const head = new THREE.Group(); head.position.set(0, 0.33, 0.2);
+  const skull = new THREE.Mesh(catHeadG, coat), e1 = new THREE.Mesh(catEarG, coat), e2 = e1.clone(), nose = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.025, 0.02), catPink);
+  e1.position.set(0.05, 0.1, 0); e2.position.set(-0.05, 0.1, 0); nose.position.set(0, -0.01, 0.075); head.add(skull, e1, e2, nose);
+  const legs = [[0.05, 0.12], [-0.05, 0.12], [0.05, -0.12], [-0.05, -0.12]].map(([x, z]) => { const l = new THREE.Mesh(catLegG, coat); l.position.set(x, 0.075, z); return l; });
+  const tail = new THREE.Group(); tail.position.set(0, 0.27, -0.17); const tm = new THREE.Mesh(catTailG, coat); tm.position.z = -0.14; tail.add(tm); tail.rotation.x = -0.9;
+  const hit = new THREE.Mesh(petHitGeo, petHitMat); hit.position.y = 0.3; hit.scale.setScalar(0.85);
+  b.add(body, head, tail, ...legs); g.add(hit); g.userData = { b, head, tail, legs }; g.scale.setScalar(1.4);
+  return g;
+}
+function catTick(dt) {
+  if ((catCd -= dt) <= 0) {
+    catCd = 3;
+    for (let k = cats.length - 1; k >= 0; k--) { const c = cats[k]; if (!critters.villages.includes(c.v) || critters.population(critters.villages.indexOf(c.v)) < 2) { grid.remove(c.g); cats.splice(k, 1); } }
+    critters.villages.forEach((v, vi) => {
+      if (critters.population(vi) < 3 || cats.some((c) => c.v === v)) return;
+      const x0 = v.x + 2.5, z0 = v.z + 1.5, y = world.groundY(x0 | 0, z0 | 0), g = makeCat(vi + 1); g.position.set(x0, y, z0); grid.add(g);
+      cats.push({ g, v, x: x0, z: z0, y, tx: x0, tz: z0, mode: 'nap', t: 4, name: CAT_NAMES[[...(v.name || 'x')].reduce((n, ch) => (n * 17 + ch.charCodeAt(0)) % 99991, 3) % CAT_NAMES.length], prey: null });
+    });
+  }
+  const t = performance.now() / 1000;
+  for (const c of cats) {
+    c.t -= dt;
+    if (c.mode === 'pounce' && (!c.prey || c.prey.dead)) c.mode = 'prowl';
+    if (c.t <= 0) {   // choose: nap in the sun, prowl about, or stalk a butterfly that's flitting nearby
+      const fly = night < 0.5 && critters.list.find((o) => o.kind === 'butterfly' && !o.dead && Math.hypot(o.x - c.x, o.z - c.z) < 5);
+      if (fly && Math.random() < 0.5) { c.mode = 'pounce'; c.prey = fly; c.t = 3; }
+      else if (night > 0.7 || Math.random() < 0.45) { c.mode = 'nap'; c.t = 8 + Math.random() * 14; }
+      else {
+        c.mode = 'prowl'; c.t = 4 + Math.random() * 5;
+        for (let k = 0; k < 6; k++) { const x = c.v.x + (Math.random() - 0.5) * 12, z = c.v.z + (Math.random() - 0.5) * 12; if (x < 1 || z < 1 || x > W - 2 || z > D - 2 || Math.hypot(x - c.v.x, z - c.v.z) < 2.2) continue; const y = world.groundY(x | 0, z | 0), m = world.get(x | 0, y, z | 0); if (!world.wet(x | 0, y, z | 0) && (m === 0 || m === TUFT)) { c.tx = x; c.tz = z; break; } }   // never on the hearth fire
+      }
+    }
+    if (c.mode === 'pounce') { c.tx = c.prey.x; c.tz = c.prey.z; }
+    const dx = c.tx - c.x, dz = c.tz - c.z, d = Math.hypot(dx, dz), moving = c.mode !== 'nap' && d > 0.2;
+    let hop = 0;
+    if (moving) {
+      const sp = c.mode === 'pounce' ? (d < 1.2 ? 4 : 0.7) : 1.1, st = Math.min(d, dt * sp), nx = c.x + dx / d * st, nz = c.z + dz / d * st, gy = world.groundY(nx | 0, nz | 0);
+      if (Math.abs(gy - c.y) <= 1.01 && !world.wet(nx | 0, gy, nz | 0) && Math.hypot(nx - c.v.x, nz - c.v.z) > 1.6) { c.x = nx; c.z = nz; c.y += (gy - c.y) * Math.min(1, dt * 12); } else c.t = 0;
+      c.g.rotation.y = Math.atan2(dx, dz);
+      if (c.mode === 'pounce' && d < 1.2) hop = Math.sin(Math.min(1, (1.2 - d) / 1.2) * Math.PI) * 0.35;
+    }
+    const u = c.g.userData, ph = t * 10;
+    c.g.position.set(c.x, c.y + hop, c.z);
+    u.legs.forEach((l, k) => { l.rotation.x = moving ? Math.sin(ph + (k % 2 ? Math.PI : 0) + (k > 1 ? Math.PI / 2 : 0)) * 0.5 : 0; l.visible = c.mode !== 'nap'; });
+    const crouch = c.mode === 'pounce' && d >= 1.2;
+    u.b.position.y = c.mode === 'nap' ? -0.13 : crouch ? -0.05 : 0;
+    u.head.rotation.x = c.mode === 'nap' ? 0.5 : 0; u.head.position.y = c.mode === 'nap' ? 0.27 : 0.33;
+    u.tail.rotation.x = c.mode === 'nap' ? -0.1 : -0.9; u.tail.rotation.y = c.mode === 'nap' ? 1.2 : Math.sin(t * (crouch ? 9 : 2)) * 0.4;
+  }
+}
 function gullTick(dt) {
   gullT += dt;
   if ((gullCd -= dt) <= 0) {   // pick what to circle: a boat that's out, else open sea, else nothing
@@ -2897,7 +2956,7 @@ function inspectVillage(i) { selected = null; selectedDog = null; selectedVillag
 function inspectDog(d) { selected = null; selectedVillage = -1; selectedDog = d; inspect(null); d.happy = 1.4; fx.burst(d.x, d.y + 0.9, d.z, 8, 0xff8aa8, 1.2); bark(d); }   // a pat: it jumps up, delighted
 function villageCard(i) {
   const v = critters.villages[i]; if (!v) { selectedVillage = -1; inspect(null); return; }
-  const pop = critters.population(i), built = [v.hall && 'a town hall', v.clock && 'a clock tower', v.market && 'a market', v.lamps && 'streetlamps', v.mill && 'a windmill', lights.some((l) => Math.hypot(l.at[0] - v.x, l.at[2] - v.z) < 22) && 'a lighthouse', v.hive && 'a beehive', v.scarecrow && 'a scarecrow', v.laundry && 'a washing line', (() => { const n = hens.filter((h) => h.v === v).length; return n ? (n > 1 ? n + ' hens' : 'a hen') : ''; })(), (() => { const d = dogs.find((d) => d.v === v); return d ? 'a dog called ' + d.name : ''; })()].filter(Boolean);
+  const pop = critters.population(i), built = [v.hall && 'a town hall', v.clock && 'a clock tower', v.market && 'a market', v.lamps && 'streetlamps', v.mill && 'a windmill', lights.some((l) => Math.hypot(l.at[0] - v.x, l.at[2] - v.z) < 22) && 'a lighthouse', v.hive && 'a beehive', v.scarecrow && 'a scarecrow', v.laundry && 'a washing line', (() => { const n = hens.filter((h) => h.v === v).length; return n ? (n > 1 ? n + ' hens' : 'a hen') : ''; })(), (() => { const d = dogs.find((d) => d.v === v); return d ? 'a dog called ' + d.name : ''; })(), (() => { const c = cats.find((c) => c.v === v); return c ? 'a cat called ' + c.name : ''; })()].filter(Boolean);
   const links = critters.villages.map((o, j) => (j !== i && (v.roadTo === j || o.roadTo === i) ? o.name : null)).filter(Boolean);
   const nm = $('cardName'); nm.contentEditable = 'plaintext-only'; nm.title = 'Click to rename this village';
   if (document.activeElement !== nm) nm.textContent = v.ruin ? `${v.name}, abandoned` : `${v.name}, a ${TIERS[v.tier ?? 0]}`;
@@ -2940,6 +2999,13 @@ $('censusPets').addEventListener('pointerdown', (e) => {
 function syncCard() {
   if (!selected && selectedVillage >= 0) { villageCard(selectedVillage); return; }
   if (!selected && selectedDog) {
+    if (selectedDog.prey !== undefined) {   // a cat
+      const c = selectedDog; if (!cats.includes(c)) { selectedDog = null; inspect(null); return; }
+      const nm = $('cardName'); nm.contentEditable = 'false'; nm.title = '';
+      nm.textContent = `${c.name}, ${c.v.name}\u2019s cat`;
+      $('cardWhat').textContent = c.mode === 'nap' ? (night > 0.6 ? 'Curled up for the night' : 'Napping in the sun') : c.mode === 'pounce' ? 'Stalking a butterfly\u2026' : 'Prowling about';
+      return;
+    }
     if (selectedDog.hen) {   // a hen: no name, just what it's up to
       const h = selectedDog; if (!hens.includes(h)) { selectedDog = null; inspect(null); return; }
       const nm = $('cardName'); nm.contentEditable = 'false'; nm.title = '';
@@ -2971,9 +3037,9 @@ const endPointer = (e) => {
   if (downAt && state.tool === 'look' && !critters.possessed && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6 && performance.now() - downAt.t < 500) {
     state.mx = e.clientX; state.my = e.clientY;
     const r = gridRay(), c = critters.pick(r.o, r.d);
-    const pets = [...dogs, ...hens], dogHit = pets.length ? raycaster.intersectObjects(pets.map((d) => d.g), true)[0] : null;   // a dog or hen under the cursor beats a villager close by
+    const pets = [...dogs, ...cats, ...hens], dogHit = pets.length ? raycaster.intersectObjects(pets.map((d) => d.g), true)[0] : null;   // a dog or hen under the cursor beats a villager close by
     if (c && !dogHit) inspect(c);
-    else if (dogHit) { let g = dogHit.object; while (g && !pets.some((d) => d.g === g)) g = g.parent; const d = pets.find((q) => q.g === g); if (d?.hen) { selected = null; selectedVillage = -1; selectedDog = d; inspect(null); sound.blip(900, 0.08, 'square', 0.02); } else if (d) inspectDog(d); }
+    else if (dogHit) { let g = dogHit.object; while (g && !pets.some((d) => d.g === g)) g = g.parent; const d = pets.find((q) => q.g === g); if (d?.hen || d?.prey !== undefined) { selected = null; selectedVillage = -1; selectedDog = d; inspect(null); sound.blip(d.hen ? 900 : 700, 0.08, d.hen ? 'square' : 'sine', 0.02); } else if (d) inspectDog(d); }
     else {   // no creature under the click: perhaps a village banner
       const hit = raycaster.intersectObjects(banners.group.children, true)[0];   // gridRay left the shared raycaster aimed in world space
       let g = hit && hit.object; while (g && g.parent !== banners.group) g = g.parent;
@@ -3243,7 +3309,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); henTick(dt * state.speed); dogTick(dt * state.speed); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); henTick(dt * state.speed); dogTick(dt * state.speed); catTick(dt * state.speed); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
@@ -3547,4 +3613,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { hens, dogs, chicks, inspectDog, sproutShrooms, shroomMeshes, sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, syncSigns, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { hens, dogs, chicks, cats, inspectDog, sproutShrooms, shroomMeshes, sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, syncSigns, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
