@@ -462,6 +462,11 @@ const MILESTONES = [
   ['whale', 'See a whale breach', () => state.chron.some((e) => e.t === 'A whale breached')],
   ['star', 'Wish on a shooting star', () => starWished],
   ['year', 'A full year passes', () => state.yearN >= 2],
+  ['chat', 'Neighbours stop to chat', () => critters.list.some((c) => c.chat && !c.dead)],
+  ['hens', 'Hens about the huts', () => hens.length > 0],
+  ['dog', 'A village dog', () => dogs.length > 0],
+  ['chase', 'The dog chases the hens', () => hens.some((h) => h.flap > 0)],
+  ['shrooms', 'A fairy ring of toadstools', () => (state.shrooms?.length || 0) > 0],
   ['decade', 'Ten years pass', () => state.yearN >= 11],
 ];
 let msT = 0;
