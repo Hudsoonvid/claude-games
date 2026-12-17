@@ -1998,7 +1998,7 @@ const chicks = [], chickMat = new THREE.MeshLambertMaterial({ color: 0xffe066 })
 function makeChick() {
   const g = new THREE.Group(), b = new THREE.Mesh(chickBody, chickMat), hd = new THREE.Mesh(chickHead, chickMat), bk = new THREE.Mesh(henBeak, henMats.beak);
   b.position.y = 0.1; hd.position.set(0, 0.2, 0.07); bk.rotation.x = Math.PI / 2; bk.position.set(0, 0.19, 0.14); bk.scale.setScalar(0.6);
-  g.add(b, hd, bk); return g;
+  g.add(b, hd, bk); g.scale.setScalar(1.8); return g;
 }
 function chickTick(dt, t) {
   const season = state.seasons ? Math.floor(state.year * 4) : 0;
@@ -2030,7 +2030,7 @@ function henTick(dt) {
   if (henCd === 3 && (!state.seasons || Math.floor(state.year * 4) === 0) && night < 0.5) for (const h of hens) {   // spring: now and then a hen hatches a brood
     if (h.brood === state.yearN || chicks.some((c) => c.mom === h) || Math.random() > 0.12) continue;
     h.brood = state.yearN;
-    for (let n = 2 + (Math.random() * 3 | 0), k = 0; k < n; k++) { const g = makeChick(), c = { g, mom: h, x: h.x, z: h.z, y: h.y, a: (k - (n - 1) / 2) * 0.5, r: 0.45 + k * 0.18 }; g.position.set(h.x, h.y, h.z); grid.add(g); chicks.push(c); }
+    for (let n = 2 + (Math.random() * 3 | 0), k = 0; k < n; k++) { const g = makeChick(), c = { g, mom: h, x: h.x, z: h.z, y: h.y, a: (k - (n - 1) / 2) * 0.7, r: 0.6 + k * 0.3 }; g.position.set(h.x, h.y, h.z); grid.add(g); chicks.push(c); }
     if (booted && !state.ms?.includes('chicks')) chronicle('Chicks hatched in ' + h.v.name);
   }
   chickTick(dt, performance.now() / 1000);
