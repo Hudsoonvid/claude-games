@@ -1099,8 +1099,16 @@ const pumpGeo = new THREE.SphereGeometry(0.3, 10, 7).scale(1, 0.72, 1), pumpMat 
 function addPumpkin(at) {
   const g = new THREE.Group(), body = new THREE.Mesh(pumpGeo, pumpMat), stem = new THREE.Mesh(stemGeo, postMat);
   const sc = 0.7 + rnd() * 0.6; g.scale.setScalar(sc); body.position.y = 0.21; stem.position.y = 0.46; body.castShadow = true; g.add(body, stem);
+  if ((at[0] * 7 + at[2] * 3) % 3 === 0) {   // every third one is carved: a face that glows after dark
+    const face = new THREE.Group(), dark = new THREE.MeshBasicMaterial({ color: 0x2a1408 });
+    for (const sx of [-0.09, 0.09]) { const eye = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.08, 3), dark); eye.position.set(sx, 0.27, 0.27); eye.rotation.x = Math.PI / 2; face.add(eye); }
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.03), dark); mouth.position.set(0, 0.15, 0.28); face.add(mouth);
+    g.add(face); g.userData.face = face;
+  }
   g.position.set(at[0] + 0.5, at[1], at[2] + 0.5); g.rotation.y = rnd() * 6.28; grid.add(g); pumpkins.push({ at, g });
 }
+const jackDark = new THREE.MeshBasicMaterial({ color: 0x2a1408 }), jackLit = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.6, 0.3) });
+function lightPumpkins() { const lit = night > 0.4; for (const p of pumpkins) p.g.userData.face?.children.forEach((m) => { m.material = lit ? jackLit : jackDark; }); }
 function syncPumpkins(list) { for (const p of pumpkins) grid.remove(p.g); pumpkins.length = 0; for (const at of list || []) addPumpkin(at); }
 function pumpkinTick() {
   const autumn = state.seasons && Math.floor(state.year * 4) === 2;
@@ -3088,7 +3096,7 @@ function frame(now) {
 
   statT += dt;
   if (statT > 0.5) {
-    statT = 0; if (selected || selectedVillage >= 0) syncCard(); banners.sync(); syncClocks(); syncStalls(); syncStreetLamps(); syncScarecrows(); syncXmas(); syncMaypoles(); syncHives(); lightStreetLamps();
+    statT = 0; if (selected || selectedVillage >= 0) syncCard(); banners.sync(); syncClocks(); syncStalls(); syncStreetLamps(); syncScarecrows(); syncXmas(); syncMaypoles(); syncHives(); lightPumpkins(); lightStreetLamps();
     critters.villages.forEach((v, i) => { // hamlets grow into villages and villages into towns
       const pop = critters.population(i), tier = pop >= 20 && v.hall ? 3 : pop >= 15 ? 2 : pop >= 6 ? 1 : 0;
       if (v.tier === undefined) v.tier = tier;
@@ -3211,4 +3219,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
