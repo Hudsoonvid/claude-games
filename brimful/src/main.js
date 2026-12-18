@@ -1473,7 +1473,7 @@ function leavesTick(dt) {
     for (let k = 0; k < 4; k++) if (Math.random() < dt * 12) {
       const x = cx + (Math.random() * 2 - 1) * r, z = cz + (Math.random() * 2 - 1) * r; if (x < 1 || z < 1 || x > W - 2 || z > D - 2) continue;
       if (fallen.length >= LEAVES) fallen.shift();
-      fallen.push({ x, y: world.groundY(x | 0, z | 0) + 6 + Math.random() * 6, z, vx: 0, vz: 0, ph: Math.random() * 6.28, sp: 1.5 + Math.random() * 2, rest: -1, c: showerCols[(Math.random() * showerCols.length) | 0], k: 0.6 });
+      fallen.push({ x, y: world.groundY(x | 0, z | 0) + 6 + Math.random() * 6, z, vx: 0, vz: 0, ph: Math.random() * 6.28, sp: 1.5 + Math.random() * 2, rest: -1, c: showerCols[(Math.random() * showerCols.length) | 0], k: 1.1 });
     }
   }
   const wind = U.uWind.value, t = performance.now() / 1000;
@@ -3235,7 +3235,7 @@ function useTool(first) {
       break;
     case 'petals':   // a soft shower of blossom drifting down all around
       if (!first) break;
-      state.petalT = 25; chronicle('Petals drifted down over the land'); [659, 784, 988].forEach((f, k) => setTimeout(() => sound.blip(f, 0.5, 'sine', 0.03), k * 180));
+      state.petalT = 25; wowAt = { x: W / 2, z: D / 2, r: 999, until: performance.now() + 6000 }; chronicle('Petals drifted down over the land'); [659, 784, 988].forEach((f, k) => setTimeout(() => sound.blip(f, 0.5, 'sine', 0.03), k * 180));
       break;
     case 'fireworks': {   // a show: a volley of rockets from where you click, best after dark
       if (!first) break;
