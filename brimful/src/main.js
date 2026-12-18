@@ -1873,8 +1873,8 @@ function makeBunting() {   // two poles with a sagging string of little flags be
   for (const x of [-1.5, 1.5]) { const p = new THREE.Mesh(pole, crowMats.pole); p.position.set(x, 1, 0); p.castShadow = true; g.add(p); }
   const pts = []; for (let i = 0; i <= 12; i++) { const x = -1.5 + i * 0.25; pts.push(new THREE.Vector3(x, 1.95 - (1 - (x / 1.5) ** 2) * 0.35, 0)); }
   g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xf4efe4 })));
-  for (let i = 1; i < 12; i++) { const f = new THREE.Mesh(buntTri, buntCols[i % buntCols.length]); f.position.copy(pts[i]); g.add(f); }
-  return g;
+  const flags = []; for (let i = 1; i < 12; i++) { const f = new THREE.Mesh(buntTri, buntCols[i % buntCols.length]); f.position.copy(pts[i]); g.add(f); flags.push(f); }
+  g.userData.flags = flags; return g;
 }
 function makeBirdhouse() {   // a little house on a pole, with a round door
   const g = new THREE.Group(), wood = new THREE.MeshLambertMaterial({ color: 0xc89a62 }), roof = new THREE.MeshLambertMaterial({ color: 0x8a4a3a });
@@ -1884,7 +1884,22 @@ function makeBirdhouse() {   // a little house on a pole, with a round door
   const door = new THREE.Mesh(new THREE.CircleGeometry(0.06, 8), new THREE.MeshBasicMaterial({ color: 0x2a1a14 })); door.position.set(0, 1.58, 0.152);
   const perch = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.1, 4), crowMats.pole); perch.rotation.x = Math.PI / 2; perch.position.set(0, 1.5, 0.2);
   for (const m of [pole, box, top]) m.castShadow = true;
-  g.add(pole, box, top, door, perch); return g;
+  const bird = new THREE.Group(), bb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), new THREE.MeshLambertMaterial({ color: [0x4a7ad0, 0xe06a3a, 0xf0c03a][(Math.random() * 3) | 0] })), bk = new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.04, 4), new THREE.MeshLambertMaterial({ color: 0xf0b030 }));
+  bb.scale.set(1, 0.9, 1.3); bk.rotation.x = Math.PI / 2; bk.position.z = 0.08; bird.add(bb, bk); bird.visible = false; g.add(bird);
+  g.add(pole, box, top, door, perch); g.userData.bird = bird; g.userData.phase = Math.random() * 20; return g;
+}
+function birdhouseTick(t) {   // a little bird comes and goes; bunting flutters in the breeze
+  for (const g of decorMeshes.values()) {
+    if (g.userData.flags) g.userData.flags.forEach((f, i) => { f.rotation.x = Math.sin(t * 3 + i * 0.9) * 0.35; });
+    const b = g.userData.bird; if (!b) continue;
+    const c = (t + g.userData.phase) % 20, day = night < 0.6 && !world.raining;
+    if (!day || c > 9) { b.visible = false; continue; }
+    b.visible = true;
+    if (c < 1) b.position.set(0, 1.55, 0.2 + c * 0.05);   // peeks out of the door
+    else if (c < 4) b.position.set(0, 1.56, 0.25);   // sits on the perch
+    else if (c < 8) { const a = (c - 4) / 4 * 6.283; b.position.set(Math.sin(a) * 1.4, 2 + Math.sin(a * 2) * 0.3, 0.25 + Math.cos(a) * 1.4 - 1.4 * 0); b.rotation.y = a + Math.PI / 2; }   // a loop about the garden
+    else { b.position.set(0, 1.56, 0.25); b.rotation.y = 0; }
+  }
 }
 const decorMeshes = new Map(), DECOR = { bunting: () => makeBunting(), birdhouse: () => makeBirdhouse(), fountain: () => makeFountain(), swing: () => makeSwing(), picnic: () => makePicnic(), crow: () => makeCrowMesh(), hive: () => makeHiveMesh(), lamp: () => makeLampMesh(), stall: (i) => makeStall(i), bench: () => makeBench(), tub: (i) => makeTub(i) };
 function syncDecor() {
@@ -3391,7 +3406,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); swanTick(dt * state.speed); henTick(dt * state.speed); dogTick(dt * state.speed); catTick(dt * state.speed); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); birdhouseTick(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); swanTick(dt * state.speed); henTick(dt * state.speed); dogTick(dt * state.speed); catTick(dt * state.speed); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
