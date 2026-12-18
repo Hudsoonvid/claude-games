@@ -2086,7 +2086,7 @@ function nestLife(t) {   // the eggs hatch a few weeks into spring; the chicks b
     u.eggs.forEach((e, i) => { e.visible = !hatched; const c = u.chicks[i]; c.visible = hatched; if (hatched) c.position.y = 0.09 + Math.max(0, Math.sin(t * 6 + i * 2)) * 0.06; });
   }
 }
-function twinkle(t) { twinkleEaves(t); nestLife(t); for (const g of xmasTrees.values()) { g.userData.bulbs.forEach((b, i) => { b.visible = Math.sin(t * 2.2 + i * 1.7) > -0.6; }); g.userData.star.rotation.y = t; } }
+function twinkle(t) { twinkleEaves(t); nestLife(t); wishMarker(t); for (const g of xmasTrees.values()) { g.userData.bulbs.forEach((b, i) => { b.visible = Math.sin(t * 2.2 + i * 1.7) > -0.6; }); g.userData.star.rotation.y = t; } }
 // ---- maypoles: a tall white pole with a flower crown and ribbons fanning out to the grass, turning gently
 const ribbonCols = [0xe84a6a, 0xf0c030, 0x4aa0e8, 0x6ac86a, 0xb070e0, 0xff8a3a].map((c) => new THREE.LineBasicMaterial({ color: c })), poleWhite = new THREE.MeshLambertMaterial({ color: 0xf2ece0, flatShading: true }), crownMat = new THREE.MeshLambertMaterial({ color: 0xff9ac0, flatShading: true });
 const maypoles = new Map();
@@ -2390,7 +2390,14 @@ const WISHES = [
   { id: 'petals', text: 'would love to see blossom on the wind', ok: () => night < 0.5, done: () => (state.petalT || 0) > 20, thanks: 'danced among the falling petals' },
   { id: 'garden', text: 'would like a vegetable patch', ok: () => !world.winter, done: (v) => (state.decor || []).some((d) => d[0] === 'garden' && Math.hypot(d[1] - v.x, d[3] - v.z) < 14), thanks: 'planted their new veg patch' },
 ];
-let wishT = 90;
+let wishT = 90, wishSprite = null;
+function wishMarker(t) {   // a little dream bubble floats over the village that's wishing
+  const w = state.wish, v = w && critters.villages.find((q) => q.name === w.v);
+  if (!v || !chatTex.length) { if (wishSprite) wishSprite.visible = false; return; }
+  if (!wishSprite) { wishSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: chatTex[8], depthWrite: false, depthTest: false, sizeAttenuation: false })); wishSprite.scale.set(0.075, 0.075, 1); wishSprite.renderOrder = 5; grid.add(wishSprite); }
+  wishSprite.visible = true; wishSprite.material.map = chatTex[Math.floor(t / 1.5) % 2 ? 8 : 4];
+  wishSprite.position.set(v.x + 0.5, world.groundY(Math.round(v.x), Math.round(v.z)) + 6.5 + Math.sin(t * 1.6) * 0.2, v.z + 0.5);
+}
 function wishes(dt) {
   const w = state.wish;
   if (w) {
