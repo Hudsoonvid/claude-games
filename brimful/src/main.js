@@ -315,6 +315,8 @@ const TOOLS = [
   { id: 'bench', tab: 'build', label: 'Bench', type: 'decor', decor: 'bench', color: '#a0784a', glyph: '⎍', gc: '#fff' },
   { id: 'fountain', tab: 'build', label: 'Fountain', type: 'decor', decor: 'fountain', color: '#8ac4e4', glyph: '⛲', gc: '#fff' },
   { id: 'swing', tab: 'build', label: 'Swing', type: 'decor', decor: 'swing', color: '#8a6a44', glyph: 'π', gc: '#fff' },
+  { id: 'bunting', tab: 'build', label: 'Bunting', type: 'decor', decor: 'bunting', color: '#f6c0c8', glyph: '▾', gc: '#d04a5a' },
+  { id: 'birdhouse', tab: 'build', label: 'Birdhouse', type: 'decor', decor: 'birdhouse', color: '#c89a62', glyph: '⌂', gc: '#fff' },
   { id: 'picnic', tab: 'build', label: 'Picnic', type: 'decor', decor: 'picnic', color: '#e05a50', glyph: '▦', gc: '#fff' },
   { id: 'tub', tab: 'build', label: 'Flower tub', type: 'decor', decor: 'tub', color: '#f0a0c0', glyph: '✿' },
   { id: 'stall', tab: 'build', label: 'Market stall', type: 'decor', decor: 'stall', color: '#e86a5a', glyph: '⛺', gc: '#fff' },
@@ -1865,7 +1867,26 @@ function fountainSpray(dt) {
     for (let k = 0; k < 3; k++) { const a = Math.random() * 6.283, sp = 0.5 + Math.random() * 0.4; fx.emit(g.position.x, g.position.y + 1.25, g.position.z, Math.cos(a) * sp, 2.2 + Math.random() * 0.6, Math.sin(a) * sp, 0xd8eef8, 0.9, 1); }
   }
 }
-const decorMeshes = new Map(), DECOR = { fountain: () => makeFountain(), swing: () => makeSwing(), picnic: () => makePicnic(), crow: () => makeCrowMesh(), hive: () => makeHiveMesh(), lamp: () => makeLampMesh(), stall: (i) => makeStall(i), bench: () => makeBench(), tub: (i) => makeTub(i) };
+const buntCols = [0xe0504a, 0xf0c03a, 0x3a86d0, 0x52b870, 0xb866d0, 0xf08a3a].map((c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide })), buntTri = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.1, 0, 0), new THREE.Vector3(0.1, 0, 0), new THREE.Vector3(0, -0.24, 0)]);
+function makeBunting() {   // two poles with a sagging string of little flags between them
+  const g = new THREE.Group(), pole = new THREE.CylinderGeometry(0.04, 0.05, 2, 5);
+  for (const x of [-1.5, 1.5]) { const p = new THREE.Mesh(pole, crowMats.pole); p.position.set(x, 1, 0); p.castShadow = true; g.add(p); }
+  const pts = []; for (let i = 0; i <= 12; i++) { const x = -1.5 + i * 0.25; pts.push(new THREE.Vector3(x, 1.95 - (1 - (x / 1.5) ** 2) * 0.35, 0)); }
+  g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xf4efe4 })));
+  for (let i = 1; i < 12; i++) { const f = new THREE.Mesh(buntTri, buntCols[i % buntCols.length]); f.position.copy(pts[i]); g.add(f); }
+  return g;
+}
+function makeBirdhouse() {   // a little house on a pole, with a round door
+  const g = new THREE.Group(), wood = new THREE.MeshLambertMaterial({ color: 0xc89a62 }), roof = new THREE.MeshLambertMaterial({ color: 0x8a4a3a });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.4, 5), crowMats.pole); pole.position.y = 0.7;
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.3), wood); box.position.y = 1.55;
+  const top = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.22, 4), roof); top.position.y = 1.82; top.rotation.y = Math.PI / 4;
+  const door = new THREE.Mesh(new THREE.CircleGeometry(0.06, 8), new THREE.MeshBasicMaterial({ color: 0x2a1a14 })); door.position.set(0, 1.58, 0.152);
+  const perch = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.1, 4), crowMats.pole); perch.rotation.x = Math.PI / 2; perch.position.set(0, 1.5, 0.2);
+  for (const m of [pole, box, top]) m.castShadow = true;
+  g.add(pole, box, top, door, perch); return g;
+}
+const decorMeshes = new Map(), DECOR = { bunting: () => makeBunting(), birdhouse: () => makeBirdhouse(), fountain: () => makeFountain(), swing: () => makeSwing(), picnic: () => makePicnic(), crow: () => makeCrowMesh(), hive: () => makeHiveMesh(), lamp: () => makeLampMesh(), stall: (i) => makeStall(i), bench: () => makeBench(), tub: (i) => makeTub(i) };
 function syncDecor() {
   const list = state.decor || [], want = new Set(list.map((d) => d.join(',')));
   for (const [k, g] of decorMeshes) if (!want.has(k)) { grid.remove(g); decorMeshes.delete(k); }
