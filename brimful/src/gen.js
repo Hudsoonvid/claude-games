@@ -301,7 +301,7 @@ export const PRESETS = [
   P('pampas', 'Pampas', 'Wild', 'Feathery pampas plumes over endless rolling grass', [124, 124, 74, 4], (c, x, z) => 12.5 + c.n(x, z) * 5 + c.hp(c, x, z), { hp: hillsAndPonds(3, 6), pondN: 1, pondR: [3, 5], trees: 0.3, villages: 1 }),
   P('wattle', 'Golden wattle', 'Gentle', 'Bright yellow wattle blooming among gum trees', [125, 125, 82, 0], (c, x, z) => 12.5 + c.n(x, z) * 7 + c.hp(c, x, z), { hp: hillsAndPonds(4, 8), trees: 1.1, villages: 1 }),
   P('aldercarr', 'Alder carr', 'Water', 'A wet wood of alders standing in still, shallow pools', [126, 126, 6, 0], (c, x, z) => 9 + c.n(x, z) * 3.2 + c.nn(x, z, 6, 11) * 1.8, { sand: (c, x, z, h) => h < c.WL - 1, tufts: 2.5, trees: 1.4, villages: 0.8 }),
-  P('drowned', 'Drowned forest', 'Water', 'Silver dead trunks standing in a flooded valley', [127, 127, 28, 0], (c, x, z) => { const v = Math.abs(z - meander(c, x, 0.15)) / D; return 7.5 + c.n(x, z) * 2.5 + sstep(0.12, 0.42, v) * 10 + c.n(x * 1.7, z * 1.7) * 1.5; }, { trees: 1.2, villages: 1.6 }),
+  P('drowned', 'Drowned forest', 'Water', 'Silver dead trunks standing in a flooded valley', [127, 127, 28, 0], (c, x, z) => { const v = Math.abs(z - meander(c, x, 0.15)) / D; return 7.5 + c.n(x, z) * 2.5 + sstep(0.12, 0.42, v) * 10 + c.n(x * 1.7, z * 1.7) * 1.5; }, { trees: 1.6, wetTrees: true, villages: 1.6 }),
   // ---------------------------------------------------------------- special
   P('random', 'Surprise me', 'Special', 'Any of the above, with mixed-up biomes', [0], null),
   P('flat', 'Flat sandbox', 'Special', 'Level ground, nothing else', [0], () => 12, { wl: 0, trees: 0, tufts: 0.2, villages: 0 }),
@@ -410,7 +410,8 @@ export function generate(world, presetId, seedText) {
   let trees = Math.round(9 * area * (pre.trees ?? 1)), tries = 3000 * area;
   while (trees > 0 && tries-- > 0) {
     const x = 4 + ri(W - 8), z = 4 + ri(D - 8), h = hm[x + z * W], b = world.biome[x + z * W], bio = BIO[b], top = world.get(x, h - 1, z);
-    if (!(top === TURF || ((bio.tree === 'palm' || bio.tree === 'cactus') && top === SAND && h > WL + 1)) || h > H - 12 || rnd() * 3 > bio.trees) continue;   // palms and cacti root in sand
+    const drowned = pre.wetTrees && bio.tree === 'dead' && (top === SAND || top === SOIL || top === TURF) && h <= WL && h >= WL - 2;   /* dead trunks standing in the shallows */
+    if (!(top === TURF || drowned || ((bio.tree === 'palm' || bio.tree === 'cactus') && top === SAND && h > WL + 1)) || h > H - 12 || rnd() * 3 > bio.trees) continue;   // palms and cacti root in sand
     let near = false;
     const gap = bio.tree === 'bamboo' ? 2 : bio.tree === 'bush' ? 2 : 4;
     for (let dz = -gap; dz <= gap && !near; dz++) for (let dx = -gap; dx <= gap; dx++) if (world.get(x + dx, h + 1, z + dz) === WOOD) { near = true; break; }
