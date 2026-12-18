@@ -1969,7 +1969,10 @@ function syncNests() {
   for (const h of list) {
     const k = h.join(','); if (nestMeshes.has(k)) continue;
     const g = new THREE.Group(), bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.14, 0.12, 8, 1, true), nestMat); nestMat.side = THREE.DoubleSide; bowl.position.y = 0.06; g.add(bowl);
-    for (let e = 0; e < 3; e++) { const egg = new THREE.Mesh(new THREE.SphereGeometry(0.045, 5, 4), nestEgg); egg.position.set(Math.cos(e * 2.1) * 0.07, 0.05, Math.sin(e * 2.1) * 0.07); egg.scale.y = 1.3; g.add(egg); }
+    const eggs = [], chicks = [];
+    for (let e = 0; e < 3; e++) { const egg = new THREE.Mesh(new THREE.SphereGeometry(0.045, 5, 4), nestEgg); egg.position.set(Math.cos(e * 2.1) * 0.07, 0.05, Math.sin(e * 2.1) * 0.07); egg.scale.y = 1.3; g.add(egg); eggs.push(egg);
+      const ch = new THREE.Mesh(new THREE.SphereGeometry(0.05, 5, 4), chickMat); ch.position.copy(egg.position); ch.visible = false; g.add(ch); chicks.push(ch); }
+    g.userData.eggs = eggs; g.userData.chicks = chicks;
     const bird = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 5), nestBird); bird.position.set(0.18, 0.14, 0); bird.scale.set(1, 0.9, 1.3); g.add(bird);
     g.position.set(h[0] + 0.5, h[1], h[2] + 0.5); g.scale.setScalar(1.5); grid.add(g); nestMeshes.set(k, g);
   }
@@ -2072,7 +2075,14 @@ function twinkleEaves(t) {
   for (let i = 0; i < eaveMesh.count; i++) { c.copy(eaveCols[i % eaveCols.length]).multiplyScalar(0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 2.6 + i * 2.1))); eaveMesh.setColorAt(i, c); }
   eaveMesh.instanceColor.needsUpdate = true;
 }
-function twinkle(t) { twinkleEaves(t); for (const g of xmasTrees.values()) { g.userData.bulbs.forEach((b, i) => { b.visible = Math.sin(t * 2.2 + i * 1.7) > -0.6; }); g.userData.star.rotation.y = t; } }
+function nestLife(t) {   // the eggs hatch a few weeks into spring; the chicks bob their heads, mouths open for food
+  const hatched = state.seasons ? (state.year % 1) > 0.12 : true;
+  for (const g of nestMeshes.values()) {
+    const u = g.userData; if (!u.eggs) continue;
+    u.eggs.forEach((e, i) => { e.visible = !hatched; const c = u.chicks[i]; c.visible = hatched; if (hatched) c.position.y = 0.09 + Math.max(0, Math.sin(t * 6 + i * 2)) * 0.06; });
+  }
+}
+function twinkle(t) { twinkleEaves(t); nestLife(t); for (const g of xmasTrees.values()) { g.userData.bulbs.forEach((b, i) => { b.visible = Math.sin(t * 2.2 + i * 1.7) > -0.6; }); g.userData.star.rotation.y = t; } }
 // ---- maypoles: a tall white pole with a flower crown and ribbons fanning out to the grass, turning gently
 const ribbonCols = [0xe84a6a, 0xf0c030, 0x4aa0e8, 0x6ac86a, 0xb070e0, 0xff8a3a].map((c) => new THREE.LineBasicMaterial({ color: c })), poleWhite = new THREE.MeshLambertMaterial({ color: 0xf2ece0, flatShading: true }), crownMat = new THREE.MeshLambertMaterial({ color: 0xff9ac0, flatShading: true });
 const maypoles = new Map();
