@@ -270,6 +270,10 @@ export const PRESETS = [
   P('stepfalls', 'Stepped falls', 'Rugged', 'Mossy ledges with springs spilling down them', [67, 1, 0], (c, x, z) => quant(7 + (1 - x / W) * 18 + c.n(x, z) * 3, 3), { springs: 4, trees: 1.2, villages: 0.8 }),
   P('villageisle', 'Village isle', 'Water', 'A snug island of villagers out on the open sea', [0, 32, 18], (c, x, z) => { const r = Math.hypot(x - W / 2, z - D / 2) / c.S; return 6 + c.n(x, z) * 3 + Math.max(0, 12 - r * 0.38); }, { sand: (c, x, z, h) => h < c.WL + 1.5, villages: 2 }),
   P('canyonlake', 'Canyon lake', 'Rugged', 'Red cliffs around a deep blue lake', [51, 51, 27], (c, x, z) => 21 + c.n(x, z) * 4 - gauss(x, z, W / 2, D / 2, Math.min(W, D) * 0.28) * 16, { stoneAbove: 18, trees: 0.4, villages: 0.6 }),
+  P('flamingoflats', 'Flamingo flats', 'Water', 'A wide, shallow salt lagoon where flamingos wade', [98, 98, 38, 0], (c, x, z) => 9.2 + c.n(x, z) * 2.2 + Math.max(0, (Math.abs(x - W / 2) / W - 0.3)) * 30, { sand: (c, x, z, h) => h < c.WL + 1, villages: 0.8 }),
+  P('copperbeech', 'Copper beech woods', 'Wild', 'Deep red-leaved beeches over a mossy floor', [99, 99, 1, 0], (c, x, z) => 12.5 + c.n(x, z) * 6 + c.hp(c, x, z), { hp: hillsAndPonds(4, 9), trees: 1.4, villages: 0.8 }),
+  P('mintdowns', 'Mint downs', 'Gentle', 'Soft pale-green downs under a wide sky', [100, 100, 0, 32], (c, x, z) => 12.5 + c.n(x, z) * 8 + c.hp(c, x, z), { hp: hillsAndPonds(5, 10), trees: 0.4, villages: 1.2 }),
+  P('seastacks', 'Sea stacks', 'Rugged', 'Tall rock stacks rising from a green-edged sea', [91, 91, 25], (c, x, z) => (z / D < 0.4 ? 13 + c.n(x, z) * 3 : 6 + c.n(x, z) * 2 + sum(c.pillars, (p) => (1 - sstep(p[2] * 0.6, p[2], Math.hypot(x - p[0], z - p[1]))) * p[3] * 1.2)), { stoneAbove: 14, villages: 0.8 }),
   // ---------------------------------------------------------------- special
   P('random', 'Surprise me', 'Special', 'Any of the above, with mixed-up biomes', [0], null),
   P('flat', 'Flat sandbox', 'Special', 'Level ground, nothing else', [0], () => 12, { wl: 0, trees: 0, tufts: 0.2, villages: 0 }),
