@@ -852,7 +852,7 @@ $('bSave').onclick = () => {
   renderSlots();
 };
 // new-world form
-let pickType = 'valley';
+let pickType = 'valley', refreshRecent = () => {};
 { // the world-type picker: grouped, searchable
   const groups = {};
   for (const [id, label, note, group] of WORLD_TYPES) (groups[group] ||= []).push([id, label, note]);
@@ -863,7 +863,7 @@ let pickType = 'valley';
   for (const [gk, list] of order) {
     const group = gk === '__recent' ? 'Recent' : gk;
     const h = document.createElement('h5'); h.textContent = group; $('types').append(h);
-    const g = document.createElement('div'); g.className = 'grid'; $('types').append(g);
+    const g = document.createElement('div'); g.className = gk === '__recent' ? 'grid recent' : 'grid'; $('types').append(g);
     for (const [id, label, note] of list) {
       const b = document.createElement('button'); b.className = 'pick'; b.dataset.t = id; b.dataset.q = (label + ' ' + note + ' ' + group).toLowerCase();
       b.innerHTML = `${label}${NEWEST.has(id) && gk !== '__recent' ? '<i class="newtag">new</i>' : ''}<small>${note}</small>`;
@@ -874,6 +874,14 @@ let pickType = 'valley';
     }
   }
   $('types').querySelector('.pick:not(.dup)').classList.add('on');
+  refreshRecent = () => {   /* rebuild just the Recent row after a world is made */
+    const box = $('types'), old = box.querySelector('.grid.recent');
+    if (old) { old.previousElementSibling.remove(); old.remove(); }
+    const ids = (ls.get('brimful-recent') || []).filter((id) => WORLD_TYPES.some((t) => t[0] === id)).slice(0, 6); if (!ids.length) return;
+    const h = document.createElement('h5'); h.textContent = 'Recent'; const g = document.createElement('div'); g.className = 'grid recent';
+    for (const id of ids) { const src = box.querySelector(`.pick:not(.dup)[data-t="${id}"]`); if (!src) continue; const b = src.cloneNode(true); b.classList.add('dup'); b.classList.remove('on'); b.querySelector('.newtag')?.remove(); b.onclick = src.onclick; b.ondblclick = src.ondblclick; g.append(b); }
+    box.prepend(h, g);
+  };
   $('typeFilter').placeholder = `Search ${WORLD_TYPES.length} world types`;   // keeps itself up to date as worlds are added
   $('typeFilter').oninput = (e) => {
     const q = e.target.value.trim().toLowerCase();
@@ -916,7 +924,7 @@ $('bDaily').onclick = () => {
   $('bCreate').click();
 };
 $('bCreate').onclick = () => {
-  if (pickType !== 'random') ls.set('brimful-recent', [pickType, ...(ls.get('brimful-recent') || []).filter((id) => id !== pickType)].slice(0, 6));
+  if (pickType !== 'random') { ls.set('brimful-recent', [pickType, ...(ls.get('brimful-recent') || []).filter((id) => id !== pickType)].slice(0, 6)); refreshRecent(); }
   const w = snapSize($('wW').value), d = snapSize($('wD').value);
   $('wW').value = w; $('wD').value = d; sizeNote();
   $('worlds').classList.remove('open');
