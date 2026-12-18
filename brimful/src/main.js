@@ -1138,6 +1138,24 @@ function chatBubbles() {   // a little speech bubble over anyone chatting, the t
 }
 const lanternGlass = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.4, 0.5) }), lanternFrame = new THREE.MeshLambertMaterial({ color: 0x3a2a20 }), lgGlass = new THREE.BoxGeometry(0.1, 0.13, 0.1), lgCap = new THREE.BoxGeometry(0.13, 0.03, 0.13), lgLoop = new THREE.BoxGeometry(0.02, 0.12, 0.02);
 const basketMat = new THREE.MeshLambertMaterial({ color: 0xa8743a }), basketGeo = new THREE.CylinderGeometry(0.13, 0.1, 0.13, 8, 1, true), basketHandle = new THREE.TorusGeometry(0.1, 0.012, 4, 10, Math.PI), produceGeo = new THREE.SphereGeometry(0.05, 5, 4), produceMats = [0xe8502a, 0xf0a030, 0x8ac44a, 0xd82a3a].map((c) => new THREE.MeshLambertMaterial({ color: c }));
+const toolWood = new THREE.MeshLambertMaterial({ color: 0x8a6440 }), toolIron = new THREE.MeshLambertMaterial({ color: 0x8a8c94 }), sackMat = new THREE.MeshLambertMaterial({ color: 0xc8a878 });
+const TOOLS_OF = {   // what each trade carries about by day
+  woodcutter: () => { const g = new THREE.Group(), h = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.5, 4), toolWood), b = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.03), toolIron); b.position.set(0.04, 0.22, 0); g.add(h, b); g.rotation.z = 0.25; return g; },
+  fisher: () => { const g = new THREE.Group(), r = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.014, 0.9, 4), toolWood); r.position.y = 0.35; g.add(r); g.rotation.x = -0.6; return g; },
+  builder: () => { const g = new THREE.Group(), h = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.3, 4), toolWood), b = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, 0.05), toolIron); b.position.y = 0.14; g.add(h, b); return g; },
+  trader: () => { const g = new THREE.Group(), s = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 5), sackMat); s.scale.set(1, 1.2, 0.9); g.add(s); return g; },
+  farmer: () => { const g = new THREE.Group(), h = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.6, 4), toolWood), b = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.06), toolIron); b.position.y = 0.3; g.add(h, b); g.rotation.z = 0.15; return g; },
+};
+const toolProto = {};
+function tradeTools() {
+  for (const c of critters.list) {
+    if (c.kind !== 'villager') continue;
+    const craft = critters.craftOf(c), want = !c.dead && !c.young && c.walk && night < 0.6 && !c.brolly && !c.lamp && !c.basket && !c.swim && TOOLS_OF[craft] ? craft : null;
+    if (c.tool && c.toolOf !== want) { c.mesh.remove(c.tool); c.tool = null; }
+    if (want && !c.tool) { const t = (toolProto[want] ||= TOOLS_OF[want]()).clone();   // clones share the shapes, so nothing piles up
+      t.position.set(0.24, (headY || 1.2) * 0.42, 0.04); c.mesh.add(t); c.tool = t; c.toolOf = want; }
+  }
+}
 function harvestBaskets() {   // autumn: farmers walk about with baskets of produce
   const autumn = state.seasons && Math.floor(state.year * 4) === 2;
   for (const c of critters.list) {
@@ -1175,7 +1193,7 @@ function flowerCrowns() {   // spring: the children go about in daisy chains
   }
 }
 function wearHats() {
-  markNamed(); umbrellas(); scarves(); handLanterns(); flowerCrowns(); harvestBaskets();
+  markNamed(); umbrellas(); scarves(); handLanterns(); flowerCrowns(); harvestBaskets(); tradeTools();
   for (const c of critters.list) {
     if (c.kind !== 'villager' || c.dead) continue;
     const craft = critters.craftOf(c) || '';
