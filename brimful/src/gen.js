@@ -286,6 +286,10 @@ export const PRESETS = [
   P('autumnisles', 'Autumn isles', 'Water', 'Islands ablaze with orange and red leaves', [109, 109, 29, 2], (c, x, z) => Math.min(4.5 + c.n(x, z) * 3.5 + sum(c.isles, (p) => gauss(x, z, p[0], p[1], p[2]) * (8 + p[2] * 0.5)), 17 + c.n(x, z) * 2), { sand: (c, x, z, h) => h < c.WL + 1, trees: 1.4, villages: 0.8 }),
   P('thistle', 'Thistle downs', 'Gentle', 'Purple thistles nodding on rolling downs', [110, 110, 25, 79], (c, x, z) => 12.5 + c.n(x, z) * 8 + c.hp(c, x, z), { hp: hillsAndPonds(4, 9), trees: 0.4, villages: 1 }),
   P('tors', 'Granite tors', 'Rugged', 'Grey rock tors crowning open moorland', [111, 111, 25, 8], (c, x, z) => 12 + c.n(x, z) * 5 + sum(c.pillars, (p) => (1 - sstep(p[2] * 0.4, p[2] * 0.9, Math.hypot(x - p[0], z - p[1]))) * p[3] * 0.55), { stoneAbove: 17, trees: 0.5, villages: 0.8 }),
+  P('irises', 'Iris banks', 'Water', 'Blue irises crowding the banks of a winding stream', [112, 112, 0, 63], (c, x, z) => 8 + sstep(1.5, 6, Math.abs(z - meander(c, x, 0.2))) * 5 + c.n(x, z) * 3, { trees: 0.8, villages: 1.2 }),
+  P('magnolia', 'Magnolia hills', 'Gentle', 'Pale magnolia blossom over soft green hills', [113, 113, 3, 0], (c, x, z) => 12.5 + c.n(x, z) * 8 + c.hp(c, x, z), { hp: hillsAndPonds(4, 9), trees: 1.1, villages: 1.1 }),
+  P('chestnut', 'Chestnut woods', 'Wild', 'Old sweet chestnuts, bronze-leaved, over a mossy floor', [114, 114, 29, 1], (c, x, z) => 12.5 + c.n(x, z) * 6 + c.hp(c, x, z), { hp: hillsAndPonds(4, 9), trees: 1.4, villages: 0.8 }),
+  P('snowdrops', 'Snowdrop vale', 'Gentle', 'A quiet valley white with snowdrops under dark firs', [115, 115, 64, 77], (c, x, z) => 11 + c.n(x, z) * 4 + Math.abs(x - W / 2) / W * 22 + c.hp(c, x, z), { hp: hillsAndPonds(3, 6), trees: 0.8, villages: 1 }),
   // ---------------------------------------------------------------- special
   P('random', 'Surprise me', 'Special', 'Any of the above, with mixed-up biomes', [0], null),
   P('flat', 'Flat sandbox', 'Special', 'Level ground, nothing else', [0], () => 12, { wl: 0, trees: 0, tufts: 0.2, villages: 0 }),
