@@ -136,4 +136,8 @@ export const BIO = [
   B('Golden wattle', 0x9aa85a, 0x808e48, 0xa2b062, 0xd0d098, [0xf0d020, 0xe8c010, 0x6a8a44], 'round', { trees: 1.2, tufts: 1.8, trunk: [3, 2], flowers: [0xf8e040, 0xffffff] }),
   B('Alder carr', 0x5a8a44, 0x467038, 0x62924c, 0x88b070, [0x3a6a34, 0x46763e, 0x325e2c], 'round', { trees: 1.6, tufts: 2.8, trunk: [4, 3], shroom: 1, flowers: [0xf0e050, 0xffffff, 0xb07ad8] }),
   B('Drowned forest', 0x6a8a5a, 0x567248, 0x729262, 0x98b088, [0x5a6a4a, 0x667656, 0x4e5e40], 'dead', { trees: 1.4, tufts: 1.6, trunk: [6, 3], flowers: [0xffffff, 0xd0e0a0] }),
+  B('Standing stones', 0x7e9258, 0x667a46, 0x86a060, 0xb0c088, [0x4e6e3a, 0x5a7a46, 0x426232], 'bush', { trees: 0.2, tufts: 2.4, trunk: [1, 1], flowers: [0xc87aa8, 0xffffff, 0xe8d06a] }),
+  B('Frozen falls', 0xe8f0f4, 0xc8d4da, 0xf0f6f8, 0xf8fcff, [0x2e4a3a, 0x385644, 0x264030], 'conifer', { trees: 0.7, tufts: 0.4, trunk: [4, 3], evergreen: true, snowy: true, flowers: [0xffffff] }),
+  B('Lavender isle', 0x8aa45e, 0x708a4c, 0x92ac66, 0xe0d4a8, [0x6a8a4e, 0x76965a, 0x5e7e42], 'round', { trees: 0.4, tufts: 3.6, trunk: [3, 2], sandy: true, flowers: [0x8a6ad0, 0x9a7ae0, 0x7a5ac0, 0xffffff] }),
+  B('Chalk stream', 0x7eba5a, 0x66a048, 0x86c262, 0xe8e8dc, [0x4a8a44, 0x56984e, 0x3e7a38], 'willow', { trees: 0.7, tufts: 2.6, trunk: [3, 2], flowers: [0xffffff, 0xf8f0a0, 0xd8f0ff] }),
 ];
