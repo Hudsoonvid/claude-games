@@ -258,6 +258,10 @@ export const PRESETS = [
   P('wheat', 'Wheatlands', 'Gentle', 'Golden wheat, poppies and cornflowers under a wide sky', [89, 89, 0, 19], (c, x, z) => 12.5 + c.n(x, z) * 4 + c.hp(c, x, z), { hp: hillsAndPonds(3, 6), pondN: 1, pondR: [3, 5], trees: 0.3, villages: 1.4 }),
   P('plums', 'Plum orchards', 'Gentle', 'Purple-leaved plum trees in pale blossom', [90, 90, 21, 0], (c, x, z) => 12.5 + c.n(x, z) * 6 + c.hp(c, x, z), { hp: hillsAndPonds(4, 9), trees: 1.3, villages: 1.2 }),
   P('thriftisle', 'Thrift isle', 'Water', 'A green island fringed with pink sea-thrift', [91, 91, 91, 0], (c, x, z) => { const r = Math.hypot(x - W / 2, z - D / 2) / c.S; return 5 + c.n(x, z) * 3 + Math.max(0, 14 - r * 0.42); }, { sand: (c, x, z, h) => h < c.WL + 1.5, villages: 1 }),
+  P('oaksavanna', 'Oak savanna', 'Gentle', 'Broad lone oaks over sweeping golden grass', [92, 92, 4, 0], (c, x, z) => 12.5 + c.n(x, z) * 5 + c.hp(c, x, z), { hp: hillsAndPonds(3, 7), pondN: 1, pondR: [3, 5], trees: 0.5, villages: 1 }),
+  P('lupins', 'Lupin valley', 'Gentle', 'Spires of lupins down to a glacier-blue river', [93, 93, 0, 10], (c, x, z) => 8 + sstep(2, 9, Math.abs(z - meander(c, x, 0.16))) * 7 + c.n(x, z) * 4, { trees: 0.6, villages: 1.1 }),
+  P('marram', 'Marram dunes', 'Water', 'Grassy sand dunes rolling down to the sea', [94, 94, 94, 0], (c, x, z) => 6 + (z / D) * 10 + c.nn(x, z, 6, 11) * 4 + c.n(x, z) * 2, { sand: (c, x, z, h) => h < c.WL + 2, villages: 0.8 }),
+  P('arcticbloom', 'Arctic bloom', 'Wild', 'Bright tundra flowers in the short northern summer', [95, 95, 5, 48], (c, x, z) => 12 + c.n(x, z) * 4 + c.hp(c, x, z), { hp: hillsAndPonds(3, 6), pondN: 3, pondR: [2, 4], trees: 0.3, villages: 0.6 }),
   // ---------------------------------------------------------------- special
   P('random', 'Surprise me', 'Special', 'Any of the above, with mixed-up biomes', [0], null),
   P('flat', 'Flat sandbox', 'Special', 'Level ground, nothing else', [0], () => 12, { wl: 0, trees: 0, tufts: 0.2, villages: 0 }),
