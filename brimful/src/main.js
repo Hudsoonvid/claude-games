@@ -471,6 +471,7 @@ const MILESTONES = [
   ['year', 'A full year passes', () => state.yearN >= 2],
   ['chat', 'Neighbours stop to chat', () => critters.list.some((c) => c.chat && !c.dead)],
   ['hens', 'Hens about the huts', () => hens.length > 0],
+  ['calf', 'A calf in the meadow', () => cows.some((c) => c.calf)],
   ['dog', 'A village dog', () => dogs.length > 0],
   ['chicks', 'Chicks hatch in spring', () => chicks.length > 0],
   ['cat', 'A cat about the village', () => cats.length > 0],
@@ -2527,6 +2528,67 @@ function makeHen(i) {
   g.add(body, neck, tail, l1, l2, ...wings, hit); body.castShadow = true; g.userData.neck = neck; g.userData.wings = wings; g.scale.setScalar(1.25);
   return g;
 }
+// ---- cows: a bigger village keeps a few cows that graze out past the huts, heads down, with a calf or two in spring
+const cows = [], cowMats = [0xf4f0e8, 0x8a5a3a, 0x2e2a28].map((c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true })), cowPatch = new THREE.MeshLambertMaterial({ color: 0x2e2a28, flatShading: true }), cowNose = new THREE.MeshLambertMaterial({ color: 0xe8a8a0 }), hornMat = new THREE.MeshLambertMaterial({ color: 0xe8e0c8 });
+const cowBody = new THREE.BoxGeometry(0.6, 0.5, 1.1), cowHead = new THREE.BoxGeometry(0.34, 0.34, 0.38), cowLeg = new THREE.BoxGeometry(0.13, 0.42, 0.13), cowSpot = new THREE.BoxGeometry(0.62, 0.3, 0.34), cowMuz = new THREE.BoxGeometry(0.3, 0.16, 0.12), cowHorn = new THREE.ConeGeometry(0.04, 0.16, 4);
+let cowCd = 0;
+function makeCow(coat) {
+  const g = new THREE.Group(), mat = cowMats[coat % 3], body = new THREE.Mesh(cowBody, mat); body.position.y = 0.66; body.castShadow = true; g.add(body);
+  if (coat % 3 === 0) for (const [z, y] of [[0.15, 0.72], [-0.3, 0.62]]) { const sp = new THREE.Mesh(cowSpot, cowPatch); sp.position.set(0, y, z); sp.scale.set(1.01, 0.7 + (z > 0 ? 0.2 : 0), 1); g.add(sp); }
+  const neck = new THREE.Group(); neck.position.set(0, 0.8, 0.55); g.add(neck);
+  const head = new THREE.Mesh(cowHead, mat); head.position.set(0, 0, 0.16); const muz = new THREE.Mesh(cowMuz, cowNose); muz.position.set(0, -0.08, 0.38);
+  const h1 = new THREE.Mesh(cowHorn, hornMat), h2 = h1.clone(); h1.position.set(0.13, 0.2, 0.1); h2.position.set(-0.13, 0.2, 0.1); h1.rotation.z = -0.5; h2.rotation.z = 0.5; neck.add(head, muz, h1, h2);
+  for (const [x, z] of [[0.2, 0.4], [-0.2, 0.4], [0.2, -0.4], [-0.2, -0.4]]) { const l = new THREE.Mesh(cowLeg, mat); l.position.set(x, 0.21, z); g.add(l); }
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.4, 0.04), mat); tail.position.set(0, 0.62, -0.56); tail.rotation.x = 0.15; g.add(tail);
+  const hit = new THREE.Mesh(petHitGeo, petHitMat); hit.position.y = 0.6; hit.scale.setScalar(1.6); g.add(hit);
+  g.userData.neck = neck; g.userData.tail = tail; return g;
+}
+function cowSpot2(v, r0, r1) {
+  for (let k = 0; k < 10; k++) {
+    const a = Math.random() * 6.283, r = r0 + Math.random() * (r1 - r0), x = v.x + Math.cos(a) * r, z = v.z + Math.sin(a) * r; if (x < 1.5 || z < 1.5 || x > W - 2.5 || z > D - 2.5) continue;
+    const y = world.groundY(x | 0, z | 0), m = world.get(x | 0, y, z | 0), gnd = world.get(x | 0, y - 1, z | 0); if (world.wet(x | 0, y, z | 0) || (m !== 0 && m !== TUFT) || (gnd !== 3 && gnd !== 21)) continue;
+    return [x, y, z];
+  }
+  return null;
+}
+function cowTick(dt) {
+  if ((cowCd -= dt) <= 0) {
+    cowCd = 4;
+    for (let k = cows.length - 1; k >= 0; k--) { const c = cows[k]; if (!critters.villages.includes(c.v) || critters.population(critters.villages.indexOf(c.v)) === 0 || (c.mom && !cows.includes(c.mom))) { grid.remove(c.g); cows.splice(k, 1); } }
+    critters.villages.forEach((v, vi) => {
+      if (v.ruin) return; const pop = critters.population(vi), want = pop >= 3 ? Math.min(3, 1 + Math.floor(pop / 6)) : 0;
+      let have = cows.filter((c) => c.v === v && !c.mom).length;
+      for (let tries = 0; have < want && tries < 6; tries++) { const p = cowSpot2(v, 8, 14); if (!p) continue; const coat = (cows.length + vi) % 3, g = makeCow(coat); g.position.set(p[0], p[1], p[2]); g.rotation.y = Math.random() * 6.28; grid.add(g); cows.push({ g, v, x: p[0], y: p[1], z: p[2], tx: p[0], tz: p[2], wait: Math.random() * 5, graze: 0, coat, cow: true }); have++; }
+      while (have > want) { const k = cows.findIndex((c) => c.v === v && !c.mom); grid.remove(cows[k].g); cows.splice(k, 1); have--; }
+    });
+    if ((!state.seasons || Math.floor(state.year * 4) === 0) && night < 0.5) for (const c of cows) {   /* spring: a calf */
+      if (c.mom || c.calved === state.yearN || cows.some((o) => o.mom === c) || Math.random() > 0.08) continue;
+      c.calved = state.yearN; const g = makeCow(c.coat); g.scale.setScalar(0.55); g.position.set(c.x, c.y, c.z); grid.add(g);
+      cows.push({ g, v: c.v, mom: c, x: c.x + 0.8, y: c.y, z: c.z, tx: c.x, tz: c.z, wait: 0, graze: 0, coat: c.coat, cow: true, calf: true });
+      if (booted) chronicle('A calf was born in ' + c.v.name);
+    }
+    if (state.seasons && Math.floor(state.year * 4) === 2) for (let k = cows.length - 1; k >= 0; k--) if (cows[k].calf && Math.random() < 0.1) { cows[k].calf = false; cows[k].mom = null; cows[k].g.scale.setScalar(1); }   /* autumn: calves grow up */
+  }
+  const t = performance.now() / 1000;
+  if (cows.length && night < 0.6 && booted && callsOn && Math.random() < dt * 0.05) {   /* a low moo from a nearby herd */
+    const cx = cam.tx + W / 2, cz = cam.tz + D / 2, c = cows[(Math.random() * cows.length) | 0], dist = Math.hypot(c.x - cx, c.z - cz);
+    if (dist < 30) { const vol = 0.05 * (1 - dist / 30), f = c.calf ? 190 : 110; sound.blip(f, 0.5, 'sawtooth', vol * 0.5); setTimeout(() => sound.blip(f * 0.82, 0.7, 'sawtooth', vol * 0.5), 380); }
+  }
+  for (const c of cows) {
+    const asleep = night > 0.7;
+    if (c.mom) { c.tx = c.mom.x + Math.sin(t * 0.2 + c.coat) * 0.9; c.tz = c.mom.z + Math.cos(t * 0.2 + c.coat) * 0.9; }
+    else if (!asleep && (c.wait -= dt) <= 0 && Math.hypot(c.tx - c.x, c.tz - c.z) < 0.15) { c.wait = 6 + Math.random() * 10; const p = cowSpot2(c.v, 7, 15); if (p && Math.abs(p[1] - c.y) <= 1 && Math.hypot(p[0] - c.x, p[2] - c.z) < 5) { c.tx = p[0]; c.tz = p[2]; } }
+    const dx = c.tx - c.x, dz = c.tz - c.z, d = Math.hypot(dx, dz), walking = !asleep && d > (c.mom ? 0.5 : 0.15);
+    if (walking) {
+      const st = Math.min(d, dt * (c.calf ? 0.7 : 0.45)); c.x += dx / d * st; c.z += dz / d * st;
+      const gy = world.groundY(c.x | 0, c.z | 0); if (Math.abs(gy - c.y) <= 1.01 && !world.wet(c.x | 0, gy, c.z | 0)) c.y += (gy - c.y) * Math.min(1, dt * 8); else { c.x -= dx / d * st; c.z -= dz / d * st; c.tx = c.x; c.tz = c.z; }
+      const want = Math.atan2(dx, dz); let da = want - c.g.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); c.g.rotation.y += da * Math.min(1, dt * 3);
+    }
+    c.g.position.set(c.x, c.y + (walking ? Math.abs(Math.sin(t * 5 + c.x)) * 0.02 : 0), c.z);
+    const down = !walking && !asleep ? 0.75 : asleep ? 0.3 : 0.1; c.g.userData.neck.rotation.x += (down - c.g.userData.neck.rotation.x) * Math.min(1, dt * 2);
+    c.g.userData.tail.rotation.z = Math.sin(t * 2.2 + c.coat * 2) * 0.25;
+  }
+}
 // chicks: in spring a hen hatches a few, who scurry after her until summer's end
 const chicks = [], chickMat = new THREE.MeshLambertMaterial({ color: 0xffe066 }), chickBody = new THREE.SphereGeometry(0.1, 7, 5), chickHead = new THREE.SphereGeometry(0.065, 6, 4);
 function makeChick() {
@@ -3836,6 +3898,13 @@ function syncCard() {
       $('cardWhat').textContent = world.raining && !world.snowing ? 'Indoors, out of the rain' : c.mode === 'nap' ? (night > 0.6 ? 'Curled up for the night' : 'Napping in the sun') : c.mode === 'pounce' ? 'Stalking a butterfly\u2026' : 'Prowling about';
       return;
     }
+    if (selectedDog.cow) {
+      const c = selectedDog; if (!cows.includes(c)) { selectedDog = null; inspect(null); return; }
+      const nm = $('cardName'); nm.contentEditable = 'false'; nm.title = '';
+      nm.textContent = `A ${['black-and-white', 'brown', 'black'][c.coat % 3]} ${c.calf ? 'calf' : 'cow'}`;
+      $('cardWhat').textContent = (night > 0.7 ? 'Lying down for the night' : c.calf ? 'Trotting after its mother' : Math.hypot(c.tx - c.x, c.tz - c.z) > 0.15 ? 'Ambling to fresh grass' : 'Grazing') + ` · ${c.v.name}`;
+      return;
+    }
     if (selectedDog.hen) {   // a hen: no name, just what it's up to
       const h = selectedDog; if (!hens.includes(h)) { selectedDog = null; inspect(null); return; }
       const nm = $('cardName'); nm.contentEditable = 'false'; nm.title = '';
@@ -3868,7 +3937,7 @@ const endPointer = (e) => {
     const r = gridRay(), c = critters.pick(r.o, r.d);
     const wishHit = wishSprite?.visible ? raycaster.intersectObject(wishSprite)[0] : null;   // the wish bubble opens its village's card
     let wishOpen = false; if (wishHit) { const i = critters.villages.findIndex((q) => q.name === state.wish?.v); if (i >= 0) { inspectVillage(i); wishOpen = true; } }
-    const pets = [...litter, ...dogs, ...cats, ...hens, ...swans], dogHit = pets.length ? raycaster.intersectObjects(pets.map((d) => d.g), true)[0] : null;   // a dog or hen under the cursor beats a villager close by
+    const pets = [...litter, ...dogs, ...cats, ...hens, ...cows, ...swans], dogHit = pets.length ? raycaster.intersectObjects(pets.map((d) => d.g), true)[0] : null;   // a dog or hen under the cursor beats a villager close by
     if (wishOpen) { /* its village's card is open */ }
     else if (c && !dogHit) inspect(c);
     else if (dogHit) { let g = dogHit.object; while (g && !pets.some((d) => d.g === g)) g = g.parent; const d = pets.find((q) => q.g === g); if (d?.swan || d?.pup) { selected = null; selectedVillage = -1; selectedDog = d; inspect(null); if (d.pup === 'kitten') sound.meow(0.03); else sound.blip(d.pup ? 700 : 440, d.pup ? 0.08 : 0.25, 'triangle', 0.025); }
@@ -4160,7 +4229,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); birdhouseTick(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); syncHammocks(); swayHammocks(now / 1000); skimTick(); paperBoatTick(dt); syncHopscotch(dt); anglerTick(dt * state.speed); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); weddings(dt * state.speed); wishes(dt * state.speed); owlHoots(dt); nestPeeps(dt); carols(dt); cicadas(dt); woodpecker(dt); swanTick(dt * state.speed); henTick(dt * state.speed); dogTick(dt * state.speed); catTick(dt * state.speed); litterTick(dt * state.speed); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt); puddles(dt * state.speed);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); birdhouseTick(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); syncHammocks(); swayHammocks(now / 1000); skimTick(); paperBoatTick(dt); syncHopscotch(dt); anglerTick(dt * state.speed); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); weddings(dt * state.speed); wishes(dt * state.speed); owlHoots(dt); nestPeeps(dt); carols(dt); cicadas(dt); woodpecker(dt); swanTick(dt * state.speed); henTick(dt * state.speed); cowTick(dt * state.speed); dogTick(dt * state.speed); catTick(dt * state.speed); litterTick(dt * state.speed); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt); puddles(dt * state.speed);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
@@ -4465,4 +4534,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { anglers, litter, wishes, buildNests, setRain, puddleMesh, layPicnics, raiseStatue, cineSubject, buildSnowForts, buildCastles, rakeLeaves, weddings, swans, cygnets, swanTick, hens, dogs, chicks, cats, inspectDog, sproutShrooms, shroomMeshes, sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, syncSigns, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { cows, anglers, litter, wishes, buildNests, setRain, puddleMesh, layPicnics, raiseStatue, cineSubject, buildSnowForts, buildCastles, rakeLeaves, weddings, swans, cygnets, swanTick, hens, dogs, chicks, cats, inspectDog, sproutShrooms, shroomMeshes, sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, syncSigns, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
