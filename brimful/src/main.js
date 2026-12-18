@@ -1671,6 +1671,16 @@ function footprints(dt) {
   if ((printT -= dt) <= 0 && !state.paused) {
     printT = 0.35;
     const cx = cam.tx + W / 2, cz = cam.tz + D / 2, r = Math.max(14, cam.dist * 0.4);
+    for (const c of critters.list) {   // a snow angel leaves its shape behind: body, head and two fanned wings
+      if (!c.angel || c.angelMarked === c.angel || c.dead) continue;
+      c.angelMarked = c.angel;
+      const bx = Math.floor(c.x), bz = Math.floor(c.z), by = Math.floor(c.y), sy = world.get(bx, by, bz) === SNOW ? by : world.get(bx, by - 1, bz) === SNOW ? by - 1 : -1; if (sy < 0) continue;
+      const top = sy + 0.12 + world.getAux(bx, sy, bz) * 0.14 + 0.02, yaw = c.mesh.rotation.y, fx = Math.sin(yaw), fz = Math.cos(yaw), sx = Math.cos(yaw), sz = -Math.sin(yaw);
+      const mark = (f, sd, s) => { if (prints.length >= PRINTS) prints.shift(); prints.push({ x: c.x + fx * f + sx * sd, y: top, z: c.z + fz * f + sz * sd, yaw, t: 0, s, life: 60 }); };
+      for (const f of [-0.35, -0.15, 0.05, 0.25]) mark(f, 0, 1.6);   // body
+      mark(-0.55, 0, 1.3);   // head
+      for (let k = 0; k < 5; k++) { const a = -0.6 + k * 0.35; for (const sd of [-1, 1]) mark(-0.1 + Math.sin(a) * 0.25, sd * (0.3 + Math.cos(a) * 0.25), 1.3); }   // wings
+    }
     for (const c of critters.list) {
       if (c.dead || !c.walk || c.swim || Math.abs(c.x - cx) > r || Math.abs(c.z - cz) > r || !c.ground) continue;
       const bx = Math.floor(c.x), bz = Math.floor(c.z), by = Math.floor(c.y);
@@ -1681,9 +1691,9 @@ function footprints(dt) {
       prints.push({ x: c.x + Math.cos(yaw) * side, y: top + 0.02, z: c.z - Math.sin(yaw) * side, yaw, t: 0, s: c.kind === 'villager' ? 1 : c.kind === 'bear' || c.kind === 'moose' ? 1.4 : 0.8 });
     }
   }
-  for (let i = prints.length - 1; i >= 0; i--) if ((prints[i].t += dt) > 30) prints.splice(i, 1);
+  for (let i = prints.length - 1; i >= 0; i--) if ((prints[i].t += dt) > (prints[i].life || 30)) prints.splice(i, 1);
   printMesh.count = prints.length;
-  prints.forEach((f, i) => { const k = Math.max(0, 1 - f.t / 30); prE.set(0, f.yaw, 0); prQ.setFromEuler(prE); prP.set(f.x, f.y, f.z); prS.set(f.s * k, 1, f.s * k); prM.compose(prP, prQ, prS); printMesh.setMatrixAt(i, prM); });
+  prints.forEach((f, i) => { const k = Math.max(0, 1 - f.t / (f.life || 30)); prE.set(0, f.yaw, 0); prQ.setFromEuler(prE); prP.set(f.x, f.y, f.z); prS.set(f.s * k, 1, f.s * k); prM.compose(prP, prQ, prS); printMesh.setMatrixAt(i, prM); });
   printMesh.instanceMatrix.needsUpdate = true;
 }
 let skateT = 0;

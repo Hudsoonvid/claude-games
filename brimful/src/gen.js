@@ -250,14 +250,14 @@ export const PRESETS = [
   P('peatbog', 'Peat bog', 'Wild', 'Dark pools, cotton-grass and old dead trees', [81, 81, 6, 25], (c, x, z) => 8.8 + c.n(x, z) * 3.2 + c.nn(x, z, 5, 9) * 1.8, { sand: (c, x, z, h) => h < c.WL - 1, tufts: 3, trees: 0.6, villages: 0.4 }),
   P('eucalyptus', 'Eucalyptus woods', 'Wild', 'Tall pale gums over dry, golden ground', [82, 82, 4, 27], (c, x, z) => 12 + c.n(x, z) * 6 + c.hp(c, x, z), { hp: hillsAndPonds(4, 9), pondN: 1, pondR: [3, 5], trees: 1.2, villages: 0.8 }),
   P('clover', 'Clover hills', 'Gentle', 'Round green hills thick with clover', [83, 83, 0, 32], (c, x, z) => 12.5 + c.n(x, z) * 9 + c.hp(c, x, z), { hp: hillsAndPonds(5, 9), trees: 0.4, villages: 1.2 }),
-  P('cranberry', 'Cranberry bogs', 'Water', 'Crimson flooded fields between low dikes', [84, 84, 6, 0], (c, x, z) => 9.6 + c.n(x, z) * 1.6 + (Math.abs(((x + 2) % 9) - 4.5) < 0.8 || Math.abs(((z + 2) % 9) - 4.5) < 0.8 ? 1.6 : 0), { sand: (c, x, z, h) => h < c.WL - 1, villages: 1 }),
+  P('cranberry', 'Cranberry bogs', 'Water', 'Crimson flooded fields between low dikes', [84, 84, 6, 0], (c, x, z) => (x < W * 0.28 ? 12 + c.n(x, z) * 0.8 : 9.6 + c.n(x, z) * 1.6 + (Math.abs(((x + 2) % 9) - 4.5) < 0.8 || Math.abs(((z + 2) % 9) - 4.5) < 0.8 ? 1.6 : 0)), { sand: (c, x, z, h) => h < c.WL - 1, villages: 1 }),   // the growers live on a dry bank along one side
   P('juniper', 'Juniper hills', 'Rugged', 'Dark junipers dotting dry, rocky hills', [85, 85, 27, 4], (c, x, z) => { const rg = c.ridge(x, z, 12); return 12 + c.n(x, z) * 6 + rg * rg * 12; }, { stoneAbove: 24, trees: 1, villages: 0.8 }),
   P('chalkcliffs', 'Clifftop downs', 'Water', 'Grassy downs ending in steep sea cliffs', [86, 86, 0, 32], (c, x, z) => z / D > 0.72 ? 5 + c.n(x, z) * 2 : 17 + c.n(x, z) * 5 - (z / D) * 4, { stoneAbove: 30, villages: 1.1 }),
   P('monsoon', 'Monsoon forest', 'Wild', 'Dripping green canopy over swollen streams', [87, 87, 7, 20], (c, x, z) => 7.5 + sstep(1.5, 5, Math.abs(z - meander(c, x, 0.25))) * 5.5 + c.n(x, z) * 6, { trees: 1.4, villages: 0.6 }),
   P('rhodo', 'Rhododendron slopes', 'Wild', 'Magenta blooms smothering steep, misty slopes', [88, 88, 88, 1], (c, x, z) => { const rg = c.ridge(x, z, 13); return 12 + c.n(x, z) * 5 + rg * rg * 16; }, { trees: 2.2, villages: 0.6 }),
   P('wheat', 'Wheatlands', 'Gentle', 'Golden wheat, poppies and cornflowers under a wide sky', [89, 89, 0, 19], (c, x, z) => 12.5 + c.n(x, z) * 4 + c.hp(c, x, z), { hp: hillsAndPonds(3, 6), pondN: 1, pondR: [3, 5], trees: 0.3, villages: 1.4 }),
   P('plums', 'Plum orchards', 'Gentle', 'Purple-leaved plum trees in pale blossom', [90, 90, 21, 0], (c, x, z) => 12.5 + c.n(x, z) * 6 + c.hp(c, x, z), { hp: hillsAndPonds(4, 9), trees: 1.3, villages: 1.2 }),
-  P('thriftisle', 'Thrift isle', 'Water', 'A green island fringed with pink sea-thrift', [91, 91, 91, 0], (c, x, z) => { const r = Math.hypot(x - W / 2, z - D / 2) / c.S; return 5 + c.n(x, z) * 3 + Math.max(0, 14 - r * 0.42); }, { sand: (c, x, z, h) => h < c.WL + 1.5, villages: 1 }),
+  P('thriftisle', 'Thrift isle', 'Water', 'A green island fringed with pink sea-thrift', [91, 91, 91, 0], (c, x, z) => { const r = Math.hypot(x - W / 2, z - D / 2) / c.S; return 5 + c.n(x, z) * 1.5 + Math.min(9, Math.max(0, 16 - r * 0.42)); }, { sand: (c, x, z, h) => h < c.WL + 1.5, villages: 1 }),   // a flat green top for a village
   P('oaksavanna', 'Oak savanna', 'Gentle', 'Broad lone oaks over sweeping golden grass', [92, 92, 4, 0], (c, x, z) => 12.5 + c.n(x, z) * 5 + c.hp(c, x, z), { hp: hillsAndPonds(3, 7), pondN: 1, pondR: [3, 5], trees: 0.5, villages: 1 }),
   P('lupins', 'Lupin valley', 'Gentle', 'Spires of lupins down to a glacier-blue river', [93, 93, 0, 10], (c, x, z) => 8 + sstep(2, 9, Math.abs(z - meander(c, x, 0.16))) * 7 + c.n(x, z) * 4, { trees: 0.6, villages: 1.1 }),
   P('marram', 'Marram dunes', 'Water', 'Grassy sand dunes rolling down to the sea', [94, 94, 94, 0], (c, x, z) => 6 + (z / D) * 10 + c.nn(x, z, 6, 11) * 4 + c.n(x, z) * 2, { sand: (c, x, z, h) => h < c.WL + 2, villages: 0.8 }),
@@ -412,7 +412,8 @@ export function generate(world, presetId, seedText) {
   let want = Math.round(Math.max(1, area) * (pre.villages ?? 1)), vt = 300 * Math.max(1, want);
   while (want > 0 && vt-- > 0) {
     const cx = 8 + ri(W - 16), cz = 8 + ri(D - 16), gy = hm[cx + cz * W];
-    if (gy <= WL || gy > 26 || world.get(cx, gy - 1, cz) !== TURF) continue;
+    const ground = world.get(cx, gy - 1, cz);
+    if (gy <= WL || gy > 26 || ![TURF, SOIL, SAND, SNOW].includes(ground) || (ground === SAND && gy <= WL + 1)) continue;   // grass, earth, snowfields or dry sand, not the beach
     if (villages.some((v) => Math.hypot(v.x - cx, v.z - cz) < 22)) continue;
     // find the sites first; build only if there is room for a real village, so no lone huts are left behind
     const sites = [], target = 3 + ri(3);

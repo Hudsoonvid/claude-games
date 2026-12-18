@@ -721,8 +721,9 @@ export class World {
     if (x < 2 || z < 2 || x > W - 3 || z > D - 3 || y < 1 || y > H - 5) return false;
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       if (!OPAQUE[this.get(x + dx, y - 1, z + dz)] || this.wet(x + dx, y, z + dz)) return false;
-      for (let dy = 0; dy < 4; dy++) { const m = this.get(x + dx, y + dy, z + dz); if (m !== AIR && m !== TUFT && m !== SEED) return false; }
+      for (let dy = 0; dy < 4; dy++) { const m = this.get(x + dx, y + dy, z + dz); if (m !== AIR && m !== TUFT && m !== SEED && m !== SNOW) return false; }
     }
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) for (let dy = 0; dy < 4; dy++) if (this.get(x + dx, y + dy, z + dz) === SNOW) this.set(x + dx, y + dy, z + dz, AIR);   // sweep the snow off the plot
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       const wall = dx !== 0 || dz !== 0, door = dx === 0 && dz === 1;
       this.set(x + dx, y, z + dz, wall && !door ? PLANK : AIR);
