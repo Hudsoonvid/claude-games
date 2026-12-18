@@ -2254,7 +2254,8 @@ function makeSwan() {
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), swanWhite); head.position.set(0, 0.53, 0.27); head.scale.z = 1.3;
   const beak = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.1, 4), swanBeak); beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.52, 0.37);
   const tail = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.18, 5), swanWhite); tail.rotation.x = -2.2; tail.position.set(0, 0.14, -0.3);
-  g.add(body, neck, head, beak, tail); g.scale.setScalar(2.1); return g;
+  const hit = new THREE.Mesh(petHitGeo, petHitMat); hit.position.y = 0.2;
+  g.add(body, neck, head, beak, tail, hit); g.scale.setScalar(2.1); return g;
 }
 function swanTick(dt) {
   if ((swanCd -= dt) <= 0) {
@@ -2264,7 +2265,7 @@ function swanTick(dt) {
     if (!swans.length && !world.winter && night < 0.6) {
       let spot = null;
       for (let k = 0; k < 120 && !spot; k++) { const x = 4 + Math.random() * (W - 8), z = 4 + Math.random() * (D - 8); if (world.depthAt(x, z) > 1 && world.depthAt(x + 3, z) > 0.7 && world.depthAt(x - 3, z) > 0.7 && world.depthAt(x, z + 3) > 0.7 && world.depthAt(x, z - 3) > 0.7 && !world.isFrozen?.(x, z)) spot = [x, z]; }
-      if (spot) for (let k = 0; k < 2; k++) { const g = makeSwan(); grid.add(g); swans.push({ g, x: spot[0] + k * 0.8, z: spot[1], tx: spot[0], tz: spot[1], t: 0, home: spot }); }
+      if (spot) for (let k = 0; k < 2; k++) { const g = makeSwan(); grid.add(g); swans.push({ g, x: spot[0] + k * 0.8, z: spot[1], tx: spot[0], tz: spot[1], t: 0, home: spot, swan: true }); }
     }
   }
   const t = performance.now() / 1000;
@@ -3101,6 +3102,12 @@ $('censusPets').addEventListener('pointerdown', (e) => {
 function syncCard() {
   if (!selected && selectedVillage >= 0) { villageCard(selectedVillage); return; }
   if (!selected && selectedDog) {
+    if (selectedDog.swan) {
+      if (!swans.includes(selectedDog)) { selectedDog = null; inspect(null); return; }
+      const nm = $('cardName'); nm.contentEditable = 'false'; nm.title = '';
+      nm.textContent = 'A pair of swans'; $('cardWhat').textContent = 'Gliding together on the still water \u00b7 they pair for life';
+      return;
+    }
     if (selectedDog.prey !== undefined) {   // a cat
       const c = selectedDog; if (!cats.includes(c)) { selectedDog = null; inspect(null); return; }
       const nm = $('cardName'); nm.contentEditable = 'false'; nm.title = '';
@@ -3139,9 +3146,10 @@ const endPointer = (e) => {
   if (downAt && state.tool === 'look' && !critters.possessed && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6 && performance.now() - downAt.t < 500) {
     state.mx = e.clientX; state.my = e.clientY;
     const r = gridRay(), c = critters.pick(r.o, r.d);
-    const pets = [...dogs, ...cats, ...hens], dogHit = pets.length ? raycaster.intersectObjects(pets.map((d) => d.g), true)[0] : null;   // a dog or hen under the cursor beats a villager close by
+    const pets = [...dogs, ...cats, ...hens, ...swans], dogHit = pets.length ? raycaster.intersectObjects(pets.map((d) => d.g), true)[0] : null;   // a dog or hen under the cursor beats a villager close by
     if (c && !dogHit) inspect(c);
-    else if (dogHit) { let g = dogHit.object; while (g && !pets.some((d) => d.g === g)) g = g.parent; const d = pets.find((q) => q.g === g); if (d?.hen || d?.prey !== undefined) { selected = null; selectedVillage = -1; selectedDog = d; inspect(null); if (d.hen) sound.blip(900, 0.08, 'square', 0.02); else { sound.meow(); fx.burst(d.x, d.y + 0.6, d.z, 6, 0xff8aa8, 0.9); if (d.mode === 'nap' && night < 0.6) d.t = 0; } } else if (d) inspectDog(d); }
+    else if (dogHit) { let g = dogHit.object; while (g && !pets.some((d) => d.g === g)) g = g.parent; const d = pets.find((q) => q.g === g); if (d?.swan) { selected = null; selectedVillage = -1; selectedDog = d; inspect(null); sound.blip(440, 0.25, 'triangle', 0.025); }
+    else if (d?.hen || d?.prey !== undefined) { selected = null; selectedVillage = -1; selectedDog = d; inspect(null); if (d.hen) sound.blip(900, 0.08, 'square', 0.02); else { sound.meow(); fx.burst(d.x, d.y + 0.6, d.z, 6, 0xff8aa8, 0.9); if (d.mode === 'nap' && night < 0.6) d.t = 0; } } else if (d) inspectDog(d); }
     else {   // no creature under the click: perhaps a village banner
       const hit = raycaster.intersectObjects(banners.group.children, true)[0];   // gridRay left the shared raycaster aimed in world space
       let g = hit && hit.object; while (g && g.parent !== banners.group) g = g.parent;
