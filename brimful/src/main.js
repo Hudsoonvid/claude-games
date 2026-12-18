@@ -301,6 +301,7 @@ const TOOLS = [
   { id: 'sinkhole', tab: 'powers', label: 'Sinkhole', type: 'landform', form: 'sinkhole', color: '#6a5a4a', glyph: '◡', gc: '#fff' },
   { id: 'season', tab: 'powers', label: 'Next season', type: 'season', color: '#c8a060', glyph: '◔', gc: '#fff' },
   { id: 'rainbow', tab: 'powers', label: 'Rainbow', type: 'rainbow', color: '#f6c0d8', glyph: '⌒' },
+  { id: 'fireworks', tab: 'powers', label: 'Fireworks', type: 'fireworks', color: '#2a2440', glyph: '✺', gc: '#ffb0d0' },
   { id: 'comet', tab: 'powers', label: 'Comet', type: 'comet', color: '#1e2448', glyph: '☄', gc: '#bfe4ff' },
   { id: 'starfall', tab: 'powers', label: 'Starfall', type: 'starfall', color: '#2a3058', glyph: '☆', gc: '#ffe9a0' },
   { id: 'aurora', tab: 'powers', label: 'Aurora', type: 'aurora', color: '#6fd8a8', glyph: '≈', gc: '#fff' },
@@ -2544,7 +2545,7 @@ function useTool(first) {
     return;
   }
   let hit = pick();
-  if (!hit && (type === 'aurora' || type === 'rainbow' || type === 'starfall' || type === 'comet' || type === 'season')) { const x = Math.round(camGoal.tx + W / 2), z = Math.round(camGoal.tz + D / 2); hit = { p: { x, y: world.groundY(x, z), z } }; }   // a sky power works even when you click the sky
+  if (!hit && (type === 'aurora' || type === 'fireworks' || type === 'rainbow' || type === 'starfall' || type === 'comet' || type === 'season')) { const x = Math.round(camGoal.tx + W / 2), z = Math.round(camGoal.tz + D / 2); hit = { p: { x, y: world.groundY(x, z), z } }; }   // a sky power works even when you click the sky
   if (!hit) return;
   toolTick++;
   const R = state.size * 0.75, Ri = Math.ceil(R), p = hit.p, at = hit.c || p;
@@ -2795,6 +2796,14 @@ function useTool(first) {
       const prev = Math.floor(state.year * 4); state.year = ((prev + 1) / 4 + 0.002) % 1; seasonTurned(prev);   // the usual festival, migration and chronicle
       sound.blip(520, 0.2, 'triangle', 0.05); setTimeout(() => sound.blip(780, 0.3, 'triangle', 0.05), 150);
       break;
+    case 'fireworks': {   // a show: a volley of rockets from where you click, best after dark
+      if (!first) break;
+      const { x, y, z } = hit.p;
+      for (let k = 0; k < 9; k++) setTimeout(() => firework(x + 0.5 + (rnd() - 0.5) * 5, y, z + 0.5 + (rnd() - 0.5) * 5), k * 320 + rnd() * 200);
+      if (night < 0.4) toast('Fireworks look best after dark');
+      chronicle('Fireworks lit up the sky');
+      break;
+    }
     case 'rainbow':
       if (!first) break;
       if (night > 0.4) { toast('A rainbow needs the sun: try this by day'); break; }
