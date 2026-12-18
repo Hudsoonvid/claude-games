@@ -296,7 +296,7 @@ export function describe(c, world, night) {
     if (c.chat && !c.chat.o.dead) return c.chat.love ? 'Celebrating their wedding' : 'Chatting with ' + (c.chat.o.name || 'a neighbour');
     if (c.circle) return c.vid != null && describe.ctx?.bonfires?.[describe.ctx.villages?.[c.vid]?.name] ? 'Round the bonfire' : 'Gathered round the fire';
     if (c.atMarket) return 'At the market';
-    if (c.playing) return 'Playing tag';
+    if (c.playing) return c.playing === 'fly' ? 'Chasing a butterfly' : 'Playing tag';
     if (c.sitting) return c.bench?.key.startsWith('picnic') ? 'Having a picnic' : c.bench?.key.startsWith('swing') ? 'On the swing' : c.bench?.key.startsWith('fountain') ? 'Sitting by the fountain' : 'Resting on a bench';
     if (night > 0.7) return 'Home for the night';
     if (c.job) return 'Off to fell a tree';
@@ -738,6 +738,10 @@ export class Critters {
       }
     }
     c.sitting = false;
+    if (c.young && this.night < 0.4 && !this.world.raining && rnd() < 0.35) {   // or run after a butterfly
+      const fly = this.list.find((o) => o.kind === 'butterfly' && !o.dead && Math.hypot(o.x - c.x, o.z - c.z) < 8);
+      if (fly) { c.walk = true; c.retarget = 0.6 + rnd() * 0.6; c.playing = 'fly'; return Math.atan2(fly.x - c.x, fly.z - c.z); }
+    }
     if (c.young && this.night < 0.4 && !this.world.raining) {   // children play tag: dash after another child of the village
       const pals = this.list.filter((o) => o !== c && o.young && o.kind === 'villager' && !o.dead && o.vid === c.vid && Math.hypot(o.x - c.x, o.z - c.z) < 14);
       if (pals.length && rnd() < 0.7) { const o = pals[ri(pals.length)]; c.walk = true; c.retarget = 0.8 + rnd(); c.playing = true; return Math.atan2(o.x - c.x, o.z - c.z) + (rnd() - 0.5) * 0.6; }
