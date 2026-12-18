@@ -56,7 +56,7 @@ const water = makeWater(renderer); grid.add(water.mesh, water.skirt);
 let post = null;
 
 const world = new World();
-const fx = new Fx(grid);
+const fx = new Fx(grid), skyFx = new Fx(grid, { size: 1.1, glow: true });   // skyFx: big glowing sparks for fireworks
 const critters = new Critters(world, grid, fx);
 const sound = new Sound();
 let W = WM.W, D = WM.D, H = WM.H, SF = 1;
@@ -2305,7 +2305,7 @@ function resetScene() {
   history.clear();
   for (const o of live) { grid.remove(o); o.geometry?.dispose(); }
   live.clear(); transients.length = 0;
-  fx.clear(); world.events.length = 0;
+  fx.clear(); skyFx.clear(); world.events.length = 0;
   state.shake = 0; state.flash = 0; state.painting = false; state.weatherT = 90; state.year = 0.1;
   pourLevel = 0; sound.pour(0); sound.babble(0);
   acc = 0; ember.intensity = 0; glowGoal = 0; overcast = 0; U.uRain.value = 0; U.uUnder.value = 0;
@@ -2331,16 +2331,16 @@ const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'], TIERS = ['hamlet', 'vi
 const vname = (c) => (critters.villages[c.vid] || {}).name || 'the wilds';
 // ---- festivals: on the first night of each season every village sets off fireworks over its hearth
 const FIRE_COLS = [0xff5a6a, 0xffd84a, 0x6ad0ff, 0xb08aff, 0x7aff9a, 0xffffff, 0xff9a3a];
-function firework(x, y, z) {
-  let t = 0, py = y; const top = y + 9 + rnd() * 6, col = FIRE_COLS[ri(FIRE_COLS.length)], col2 = FIRE_COLS[ri(FIRE_COLS.length)];
+function firework(x, y, z, big = false) {
+  let t = 0, py = y; const top = y + (big ? 13 : 9) + rnd() * 6, col = FIRE_COLS[ri(FIRE_COLS.length)], col2 = FIRE_COLS[ri(FIRE_COLS.length)];
   sound.blip(300 + rnd() * 200, 0.5, 'sine', 0.025);
   transients.push((dt) => {
     t += dt; py += dt * 16;
     fx.emit(x + (rnd() - 0.5) * 0.2, py, z + (rnd() - 0.5) * 0.2, 0, -1, 0, 0xffd8a0, 0.35, 0.2);
     if (py < top) return false;
-    for (let k = 0; k < 120; k++) {
-      const u = rnd() * 2 - 1, a = rnd() * 6.283, r = Math.sqrt(1 - u * u), sp = 6 + rnd() * 1.5;
-      fx.emit(x, py, z, Math.cos(a) * r * sp, u * sp, Math.sin(a) * r * sp, k & 1 ? col : col2, 1.1 + rnd() * 0.8, 0.12);
+    for (let k = 0, n = big ? 150 : 120; k < n; k++) {
+      const u = rnd() * 2 - 1, a = rnd() * 6.283, r = Math.sqrt(1 - u * u), sp = (big ? 8 : 6) + rnd() * 1.5;
+      skyFx.emit(x, py, z, Math.cos(a) * r * sp, u * sp, Math.sin(a) * r * sp, k & 1 ? col : col2, (big ? 1.6 : 1.1) + rnd() * 0.8, big ? 0.22 : 0.12);
     }
     sound.boom(0.08, 0.6, 600); return true;
   });
@@ -2799,7 +2799,7 @@ function useTool(first) {
     case 'fireworks': {   // a show: a volley of rockets from where you click, best after dark
       if (!first) break;
       const { x, y, z } = hit.p;
-      for (let k = 0; k < 9; k++) setTimeout(() => firework(x + 0.5 + (rnd() - 0.5) * 5, y, z + 0.5 + (rnd() - 0.5) * 5), k * 320 + rnd() * 200);
+      for (let k = 0; k < 9; k++) setTimeout(() => firework(x + 0.5 + (rnd() - 0.5) * 5, y, z + 0.5 + (rnd() - 0.5) * 5, true), k * 320 + rnd() * 200);
       if (night < 0.4) toast('Fireworks look best after dark');
       chronicle('Fireworks lit up the sky');
       break;
@@ -3388,7 +3388,7 @@ function frame(now) {
   readInput(); keyCamera(dt); cine.update(dt);
   if (state.auroraT > 0) state.auroraT -= dt;
   critters.tod = state.tod; critters.benches = (state.decor || []).filter((d) => d[0] === 'bench' || d[0] === 'picnic' || d[0] === 'swing' || d[0] === 'fountain'); critters.festive = typeof state.festival === 'number'; critters.winter = world.winter = state.seasons && Math.floor(state.year * 4) === 3; if (!state.paused) critters.update(dt * Math.min(3, state.speed), input, night);
-  fx.update(dt);
+  fx.update(dt); skyFx.update(dt);
   remesh(gfx.level === 0 ? 3 : 6);
   water.update(world);
   updateSky();

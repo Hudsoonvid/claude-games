@@ -1,10 +1,10 @@
 // A small pooled particle system (splashes, steam, embers, crumbs).
 import * as THREE from 'three';
 
-const MAX = 700;
+const MAX = 1400;
 
 export class Fx {
-  constructor(scene) {
+  constructor(scene, opts = {}) {
     this.pos = new Float32Array(MAX * 3).fill(-999);
     this.col = new Float32Array(MAX * 3);
     this.vel = new Float32Array(MAX * 3);
@@ -16,8 +16,10 @@ export class Fx {
     geo.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
     geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(32, 20, 32), 200);
     const c = document.createElement('canvas'); c.width = c.height = 32;
-    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.beginPath(); g.arc(16, 16, 14, 0, 7); g.fill();
-    this.points = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.42, map: new THREE.CanvasTexture(c), vertexColors: true, transparent: true, alphaTest: 0.4, toneMapped: false }));
+    const g = c.getContext('2d');
+    if (opts.glow) { const r = g.createRadialGradient(16, 16, 0, 16, 16, 15); r.addColorStop(0, '#fff'); r.addColorStop(0.35, 'rgba(255,255,255,0.8)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); }
+    else { g.fillStyle = '#fff'; g.beginPath(); g.arc(16, 16, 14, 0, 7); g.fill(); }
+    this.points = new THREE.Points(geo, new THREE.PointsMaterial({ size: opts.size || 0.42, map: new THREE.CanvasTexture(c), vertexColors: true, transparent: true, alphaTest: opts.glow ? 0 : 0.4, toneMapped: false, fog: false, depthWrite: !opts.glow, blending: opts.glow ? THREE.AdditiveBlending : THREE.NormalBlending }));   // no fog: sparks stay bright at night
     this.points.frustumCulled = false;
     scene.add(this.points);
     this.tmp = new THREE.Color();
