@@ -474,6 +474,7 @@ const MILESTONES = [
   ['hens', 'Hens about the huts', () => hens.length > 0],
   ['calf', 'A calf in the meadow', () => cows.some((c) => c.calf)],
   ['horses', 'Wild horses on the run', () => !!herd?.gallop],
+  ['otters', 'An otter floating on its back', () => otters.some((o) => o.mode === 'back')],
   ['dog', 'A village dog', () => dogs.length > 0],
   ['chicks', 'Chicks hatch in spring', () => chicks.length > 0],
   ['cat', 'A cat about the village', () => cats.length > 0],
@@ -2670,6 +2671,49 @@ function horseTick(dt) {
     ud.tail.rotation.z = Math.sin(t * 2 + h.phase) * 0.2; ud.tail.rotation.x = fast ? 0.9 : 0.35;
   }
 }
+// ---- otters: where there's plenty of open water a few otters play, swimming, floating on their backs and diving
+const otters = [], otterMat = new THREE.MeshLambertMaterial({ color: 0x5a3a22, flatShading: true }), otterBelly = new THREE.MeshLambertMaterial({ color: 0xa88a6a, flatShading: true });
+const oEar = new THREE.BoxGeometry(0.04, 0.04, 0.03), otterNose = new THREE.MeshLambertMaterial({ color: 0x1a1210 }), oBody = new THREE.BoxGeometry(0.22, 0.16, 0.56), oHead = new THREE.BoxGeometry(0.18, 0.15, 0.17), oTail = new THREE.BoxGeometry(0.08, 0.06, 0.34), oBellyG = new THREE.BoxGeometry(0.18, 0.04, 0.4);
+let otterKey = '', otterCd = 0;
+function makeOtter() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const b = new THREE.Mesh(oBody, otterMat), bl = new THREE.Mesh(oBellyG, otterBelly), h = new THREE.Mesh(oHead, otterMat), t = new THREE.Mesh(oTail, otterMat);
+  bl.position.set(0, -0.07, 0.02); h.position.set(0, 0.04, 0.34); t.position.set(0, -0.02, -0.42); body.add(b, bl, h, t);
+  for (const sx of [-0.06, 0.06]) { const e = new THREE.Mesh(oEar, otterMat); e.position.set(sx, 0.13, 0.31); body.add(e); }
+  const nose = new THREE.Mesh(oEar, otterNose); nose.position.set(0, 0.06, 0.43); body.add(nose);
+  const hit = new THREE.Mesh(petHitGeo, petHitMat); hit.scale.setScalar(1.2); g.add(hit); g.userData.body = body; g.scale.setScalar(1.3); return g;
+}
+function otterWater(x, z) { return x > 1.5 && z > 1.5 && x < W - 1.5 && z < D - 1.5 && world.surfAt(x, z) > 0 && world.depthAt(x, z) > 0.5; }
+function otterTick(dt) {
+  const key = 'g' + worldGen;
+  if ((otterCd -= dt) <= 0 || key !== otterKey) {
+    otterCd = 10;
+    if (key !== otterKey) { for (const o of otters) grid.remove(o.g); otters.length = 0; otterKey = key; }
+    for (let k = otters.length - 1; k >= 0; k--) if (!otterWater(otters[k].x, otters[k].z) && otters[k].mode !== 'dive') { grid.remove(otters[k].g); otters.splice(k, 1); }   /* frozen or drained: off they go */
+    if (!otters.length && !world.winter) {
+      let wet = 0; for (let k = 0; k < 300; k++) if (otterWater(2 + Math.random() * (W - 4), 2 + Math.random() * (D - 4))) wet++;
+      if (wet > 30 && Math.random() < 0.7) for (let k = 0; k < 200 && otters.length < 3; k++) {
+        const x = 2 + Math.random() * (W - 4), z = 2 + Math.random() * (D - 4); if (!otterWater(x, z) || otters.some((o) => Math.hypot(o.x - x, o.z - z) < 6)) continue;
+        const g = makeOtter(); grid.add(g); otters.push({ g, x, z, a: Math.random() * 6.28, mode: 'swim', t: 3 + Math.random() * 5, otter: true, roll: 0, sink: 0 });
+      }
+    }
+  }
+  const tt = performance.now() / 1000;
+  for (const o of otters) {
+    if ((o.t -= dt) <= 0) {
+      const r = Math.random(); o.mode = r < 0.35 ? 'back' : r < 0.55 ? 'dive' : 'swim'; o.t = o.mode === 'back' ? 6 + Math.random() * 8 : o.mode === 'dive' ? 2.5 : 4 + Math.random() * 6;
+      if (o.mode === 'dive') { const s = world.surfAt(o.x, o.z); if (s > 0) { fx.burst(o.x, s + 0.05, o.z, 6, 0xd8f0ff, 1.4); world.ripple(o.x, o.z, 0.1); } }
+    }
+    const spd = o.mode === 'swim' ? 0.9 : o.mode === 'dive' ? 1.6 : 0.08;
+    o.a += Math.sin(tt * 0.7 + o.x) * dt * 0.8; const nx = o.x + Math.sin(o.a) * spd * dt, nz = o.z + Math.cos(o.a) * spd * dt;
+    if (otterWater(nx, nz)) { o.x = nx; o.z = nz; } else o.a += Math.PI * (0.6 + Math.random() * 0.8);
+    const surf = world.surfAt(o.x, o.z); if (surf < 0) continue;
+    o.sink += ((o.mode === 'dive' ? 0.7 : 0) - o.sink) * Math.min(1, dt * 3); o.roll += ((o.mode === 'back' ? Math.PI : 0) - o.roll) * Math.min(1, dt * 2.5);
+    if (o.mode === 'dive' && o.t < 0.2 && !o.up) { o.up = true; fx.burst(o.x, surf + 0.05, o.z, 5, 0xd8f0ff, 1.2); } if (o.mode !== 'dive') o.up = false;
+    o.g.position.set(o.x, surf - 0.02 - o.sink + Math.sin(tt * 2 + o.x) * 0.015, o.z); o.g.rotation.y = o.a; o.g.userData.body.rotation.z = o.roll;
+    if (o.mode === 'swim' && Math.random() < dt * 2) world.ripple(o.x, o.z, 0.03);
+  }
+}
 // chicks: in spring a hen hatches a few, who scurry after her until summer's end
 const chicks = [], chickMat = new THREE.MeshLambertMaterial({ color: 0xffe066 }), chickBody = new THREE.SphereGeometry(0.1, 7, 5), chickHead = new THREE.SphereGeometry(0.065, 6, 4);
 function makeChick() {
@@ -3988,6 +4032,12 @@ function syncCard() {
       $('cardWhat').textContent = world.raining && !world.snowing ? 'Indoors, out of the rain' : c.mode === 'nap' ? (night > 0.6 ? 'Curled up for the night' : 'Napping in the sun') : c.mode === 'pounce' ? 'Stalking a butterfly\u2026' : 'Prowling about';
       return;
     }
+    if (selectedDog.otter) {
+      const o = selectedDog; if (!otters.includes(o)) { selectedDog = null; inspect(null); return; }
+      const nm = $('cardName'); nm.contentEditable = 'false'; nm.title = ''; nm.textContent = 'An otter';
+      $('cardWhat').textContent = o.mode === 'back' ? 'Floating on its back' : o.mode === 'dive' ? 'Diving for fish' : 'Swimming about';
+      return;
+    }
     if (selectedDog.horse) {
       const h = selectedDog; if (!horses.includes(h)) { selectedDog = null; inspect(null); return; }
       const nm = $('cardName'); nm.contentEditable = 'false'; nm.title = '';
@@ -4034,7 +4084,7 @@ const endPointer = (e) => {
     const r = gridRay(), c = critters.pick(r.o, r.d);
     const wishHit = wishSprite?.visible ? raycaster.intersectObject(wishSprite)[0] : null;   // the wish bubble opens its village's card
     let wishOpen = false; if (wishHit) { const i = critters.villages.findIndex((q) => q.name === state.wish?.v); if (i >= 0) { inspectVillage(i); wishOpen = true; } }
-    const pets = [...litter, ...dogs, ...cats, ...hens, ...cows, ...horses, ...swans], dogHit = pets.length ? raycaster.intersectObjects(pets.map((d) => d.g), true)[0] : null;   // a dog or hen under the cursor beats a villager close by
+    const pets = [...litter, ...dogs, ...cats, ...hens, ...cows, ...horses, ...otters, ...swans], dogHit = pets.length ? raycaster.intersectObjects(pets.map((d) => d.g), true)[0] : null;   // a dog or hen under the cursor beats a villager close by
     if (wishOpen) { /* its village's card is open */ }
     else if (c && !dogHit) inspect(c);
     else if (dogHit) { let g = dogHit.object; while (g && !pets.some((d) => d.g === g)) g = g.parent; const d = pets.find((q) => q.g === g); if (d?.swan || d?.pup) { selected = null; selectedVillage = -1; selectedDog = d; inspect(null); if (d.pup === 'kitten') sound.meow(0.03); else sound.blip(d.pup ? 700 : 440, d.pup ? 0.08 : 0.25, 'triangle', 0.025); }
@@ -4326,7 +4376,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); birdhouseTick(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); syncHammocks(); swayHammocks(now / 1000); skimTick(); paperBoatTick(dt); syncHopscotch(dt); anglerTick(dt * state.speed); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); weddings(dt * state.speed); wishes(dt * state.speed); owlHoots(dt); nestPeeps(dt); carols(dt); cicadas(dt); woodpecker(dt); swanTick(dt * state.speed); henTick(dt * state.speed); cowTick(dt * state.speed); horseTick(dt * state.speed); dogTick(dt * state.speed); catTick(dt * state.speed); litterTick(dt * state.speed); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt); puddles(dt * state.speed);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); birdhouseTick(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); syncHammocks(); swayHammocks(now / 1000); skimTick(); paperBoatTick(dt); syncHopscotch(dt); anglerTick(dt * state.speed); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); weddings(dt * state.speed); wishes(dt * state.speed); owlHoots(dt); nestPeeps(dt); carols(dt); cicadas(dt); woodpecker(dt); swanTick(dt * state.speed); henTick(dt * state.speed); cowTick(dt * state.speed); horseTick(dt * state.speed); otterTick(dt * state.speed); dogTick(dt * state.speed); catTick(dt * state.speed); litterTick(dt * state.speed); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt); puddles(dt * state.speed);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
@@ -4631,4 +4681,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { horses, getHerd: () => herd, floatLantern, cows, anglers, litter, wishes, buildNests, setRain, puddleMesh, layPicnics, raiseStatue, cineSubject, buildSnowForts, buildCastles, rakeLeaves, weddings, swans, cygnets, swanTick, hens, dogs, chicks, cats, inspectDog, sproutShrooms, shroomMeshes, sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, syncSigns, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { otters, horses, getHerd: () => herd, floatLantern, cows, anglers, litter, wishes, buildNests, setRain, puddleMesh, layPicnics, raiseStatue, cineSubject, buildSnowForts, buildCastles, rakeLeaves, weddings, swans, cygnets, swanTick, hens, dogs, chicks, cats, inspectDog, sproutShrooms, shroomMeshes, sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, syncSigns, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
