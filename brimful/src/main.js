@@ -302,6 +302,7 @@ const TOOLS = [
   { id: 'season', tab: 'powers', label: 'Next season', type: 'season', color: '#c8a060', glyph: '◔', gc: '#fff' },
   { id: 'rainbow', tab: 'powers', label: 'Rainbow', type: 'rainbow', color: '#f6c0d8', glyph: '⌒' },
   { id: 'petals', tab: 'powers', label: 'Petal shower', type: 'petals', color: '#f8d0e0', glyph: '❀', gc: '#d05080' },
+  { id: 'floaters', tab: 'powers', label: 'Water lanterns', type: 'floaters', color: '#f4c870', glyph: '◈', gc: '#8a4a10' },
   { id: 'fireworks', tab: 'powers', label: 'Fireworks', type: 'fireworks', color: '#2a2440', glyph: '✺', gc: '#ffb0d0' },
   { id: 'comet', tab: 'powers', label: 'Comet', type: 'comet', color: '#1e2448', glyph: '☄', gc: '#bfe4ff' },
   { id: 'starfall', tab: 'powers', label: 'Starfall', type: 'starfall', color: '#2a3058', glyph: '☆', gc: '#ffe9a0' },
@@ -331,7 +332,7 @@ const toolById = Object.fromEntries(TOOLS.map((t) => [t.id, t]));
 const TABS = [['earth', 'Earth'], ['life', 'Life'], ['build', 'Build'], ['powers', 'Powers']];
 
 const TIPS = {
-  fountain: 'Set down a stone fountain with a splashing jet', swing: 'Put up a swing for the village children', hammock: 'String up a hammock for a lazy afternoon doze', picnic: 'Spread a picnic blanket that villagers like to sit on', bench: 'Set down a wooden bench', tub: 'Set down a tub of flowers',
+  fountain: 'Set down a stone fountain with a splashing jet', swing: 'Put up a swing for the village children', floaters: 'Set glowing paper lanterns afloat on a pond or lake (lovely after dark)', hammock: 'String up a hammock for a lazy afternoon doze', picnic: 'Spread a picnic blanket that villagers like to sit on', bench: 'Set down a wooden bench', tub: 'Set down a tub of flowers',
   scarecrow: 'Put up a scarecrow', beehive: 'Set down a straw beehive with its bees', streetlamp: 'Put up a streetlamp that lights at dusk', stall: 'Set up a striped market stall',
   season: 'Skip ahead to the start of the next season',
   rainbow: 'Paint a rainbow across the daytime sky (clears any rain)',
@@ -1458,6 +1459,23 @@ function syncHopscotch(dt) {
     critters.hopscotch.push(found);
     const m = new THREE.Mesh(hopGeo, hopMat); m.rotation.x = -Math.PI / 2; m.rotation.z = found.dx ? Math.PI / 2 : 0; m.position.set(found.x0 + found.dx, found.y + 0.02, found.z0 + found.dz); hopGroup.add(m);
   }
+}
+// ---- water lanterns: little glowing paper lanterns that drift on the water for a minute or so, then gutter out
+const floatBase = new THREE.BoxGeometry(0.26, 0.05, 0.26), floatPaper = new THREE.BoxGeometry(0.2, 0.2, 0.2), floatGlow = [new THREE.Color(2.4, 1.3, 0.45), new THREE.Color(2.4, 0.9, 0.5), new THREE.Color(2.2, 1.6, 0.7)].map((c) => new THREE.MeshBasicMaterial({ color: c, transparent: true }));
+const floatWood = new THREE.MeshLambertMaterial({ color: 0x6a4a2a });
+function floatLantern(x, z) {
+  if (live.size > 420 || world.surfAt(x, z) < 0) return;
+  const g = new THREE.Group(), mat = floatGlow[Math.floor(Math.random() * 3)].clone(), base = mat.color.clone(), p = new THREE.Mesh(floatPaper, mat), b = new THREE.Mesh(floatBase, floatWood); p.position.y = 0.14; g.add(b, p); grid.add(g); live.add(g);
+  let a = Math.random() * 6.283, t = 0; const life = 50 + Math.random() * 40, spd = 0.12 + Math.random() * 0.1, ph = Math.random() * 9;
+  transients.push((d) => {
+    t += d; a += Math.sin(t * 0.3 + ph) * 0.2 * d; const nx = x + Math.sin(a) * spd * d, nz = z + Math.cos(a) * spd * d;
+    if (world.surfAt(nx, nz) > 0 && world.depthAt(nx, nz) > 0.15) { x = nx; z = nz; } else a += 2;
+    const surf = world.surfAt(x, z), fade = Math.min(1, Math.max(0, (life - t) / 6));
+    if (surf < 0 || t > life) { grid.remove(g); live.delete(g); mat.dispose(); return true; }
+    g.position.set(x, surf + Math.sin(t * 1.7 + ph) * 0.02, z); g.rotation.set(Math.sin(t * 1.3 + ph) * 0.05, a * 0.3, Math.sin(t * 1.1 + ph) * 0.05);
+    const flick = 0.85 + Math.sin(t * 9 + ph) * 0.08 + Math.sin(t * 23 + ph) * 0.05; mat.opacity = fade; p.scale.setScalar(0.6 + 0.4 * fade); mat.color.copy(base).multiplyScalar(flick * (0.3 + 0.7 * fade));
+    return false;
+  });
 }
 // ---- paper boats: after rain, children set folded paper boats afloat; they drift and bob, then sink
 const paperGeo = (() => { const g = new THREE.BufferGeometry(), v = [-0.16, 0, -0.07, 0.16, 0, -0.07, 0, 0.13, 0, -0.16, 0, 0.07, 0.16, 0, 0.07, 0, 0.13, 0, -0.1, 0, -0.07, 0.1, 0, -0.07, 0.1, 0, 0.07, -0.1, 0, -0.07, 0.1, 0, 0.07, -0.1, 0, 0.07, -0.16, 0, -0.07, -0.1, 0, -0.07, -0.1, 0, 0.07]; g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); return g; })();
@@ -3647,6 +3665,14 @@ function useTool(first) {
       if (!first) break;
       state.petalT = 25; wowAt = { x: W / 2, z: D / 2, r: 999, until: performance.now() + 6000 }; chronicle('Petals drifted down over the land'); [659, 784, 988].forEach((f, k) => setTimeout(() => sound.blip(f, 0.5, 'sine', 0.03), k * 180));
       break;
+    case 'floaters': {   // glowing paper lanterns set afloat on the water
+      if (!first) break;
+      const { x, z } = hit.p; let n = 0;
+      for (let k = 0; k < 40 && n < 14; k++) { const lx = x + 0.5 + (rnd() - 0.5) * 7, lz = z + 0.5 + (rnd() - 0.5) * 7; if (world.surfAt(lx, lz) > 0 && world.depthAt(lx, lz) > 0.2) { setTimeout(() => floatLantern(lx, lz), n * 220); n++; } }
+      if (!n) { toast('Water lanterns need a pond, lake or the sea'); break; }
+      wowAt = { x: x + 0.5, z: z + 0.5, until: performance.now() + 6000 }; chronicle('Lanterns were set afloat on the water'); [523, 659, 784].forEach((f, k) => setTimeout(() => sound.blip(f, 0.6, 'sine', 0.025), k * 240));
+      break;
+    }
     case 'fireworks': {   // a show: a volley of rockets from where you click, best after dark
       if (!first) break;
       const { x, y, z } = hit.p;
@@ -4534,4 +4560,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { cows, anglers, litter, wishes, buildNests, setRain, puddleMesh, layPicnics, raiseStatue, cineSubject, buildSnowForts, buildCastles, rakeLeaves, weddings, swans, cygnets, swanTick, hens, dogs, chicks, cats, inspectDog, sproutShrooms, shroomMeshes, sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, syncSigns, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { floatLantern, cows, anglers, litter, wishes, buildNests, setRain, puddleMesh, layPicnics, raiseStatue, cineSubject, buildSnowForts, buildCastles, rakeLeaves, weddings, swans, cygnets, swanTick, hens, dogs, chicks, cats, inspectDog, sproutShrooms, shroomMeshes, sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, syncSigns, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
