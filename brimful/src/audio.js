@@ -47,6 +47,15 @@ export class Sound {
     o.connect(g).connect(this.master); o.start(); o.stop(ctx.currentTime + dur + 0.02);
   }
 
+  cicada(vol = 0.02) {   // a dry, pulsing summer buzz that swells and fades
+    const ctx = this.ctx; if (!ctx || !this.noise) return;
+    const t = ctx.currentTime + 0.02, len = 2.5 + Math.random() * 2, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), am = ctx.createGain(), lfo = ctx.createOscillator();
+    s.buffer = this.noise; f.type = 'bandpass'; f.frequency.value = 4800 + Math.random() * 1200; f.Q.value = 6;
+    lfo.frequency.value = 38 + Math.random() * 12; lfo.connect(am.gain); am.gain.value = 0.5;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + len * 0.4); g.gain.linearRampToValueAtTime(0, t + len);
+    s.connect(f).connect(am).connect(g).connect(this.master); s.start(t); s.stop(t + len + 0.05); lfo.start(t); lfo.stop(t + len + 0.05);
+  }
+
   hoot(f = 340, len = 0.4, vol = 0.04) {   // a soft, breathy owl note that falls a little
     const ctx = this.ctx; if (!ctx) return;
     const t = ctx.currentTime + 0.01, o = ctx.createOscillator(), g = ctx.createGain();
