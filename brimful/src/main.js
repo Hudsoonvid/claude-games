@@ -518,7 +518,7 @@ function renderCensus() {
   $('censusWorld').innerHTML = (state.seasons ? row('Season', SEASONS[Math.floor(state.year * 4)]) : '') + row('Type', (WORLD_TYPES.find((t) => t[0] === state.preset) || [0, state.preset])[1]) + row('Weather', forecast()) + row('Seed', state.seed || '—') + row('Size', `${W} × ${D}`) + row('Water', Math.round(world.totalWater())) + row('Trees', Math.round(world.count(WOOD) / 5)) + row('Huts', Math.round(world.count(19))) + (hens.length || dogs.length || cats.length ? row('Farmyard', [hens.length && `${hens.length} hen${hens.length > 1 ? 's' : ''}`, dogs.length && `${dogs.length} dog${dogs.length > 1 ? 's' : ''}`, cats.length && `${cats.length} cat${cats.length > 1 ? 's' : ''}`].filter(Boolean).join(' · ')) : '') + (state.shrooms?.length ? row('Fairy rings', state.shrooms.length) : '');
 }
 $('chronAll').onclick = (e) => { e.stopPropagation(); chronAll = !chronAll; renderCensus(); };
-$('bWorld').onclick = (e) => { e.stopPropagation(); openSheet('worlds'); };
+$('bWorld').onclick = (e) => { e.stopPropagation(); labelDaily(); openSheet('worlds'); };
 $('bSet').onclick = (e) => { e.stopPropagation(); openSheet('settings'); };
 document.addEventListener('pointerdown', (e) => { if (!sheets.some((s) => $(s).contains(e.target)) && !$('ctl').contains(e.target) && !$('brand').contains(e.target)) { for (const s of sheets) $(s).classList.remove('open'); $('brand').classList.remove('on'); } });
 const showHelp = (v) => $('help').classList.toggle('open', v);
@@ -890,10 +890,15 @@ function sizeNote() {
   if (TABLET && a > 4096) $('sizeNote').textContent = 'Big for a tablet: may run slowly. Medium 64×64 or smaller is smoothest here.';
 }
 sizeNote();
-$('bDaily').onclick = () => {   // today's world: the date picks the type and the seed, so everyone gets the same one
+function dailyWorld() {   // today's world: the date picks the type and the seed, so everyone gets the same one
   const t = new Date(), day = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`, pool = WORLD_TYPES.filter((t) => !['flat', 'bare', 'random'].includes(t[0]));
   let h = 7; for (const ch of day) h = (h * 31 + ch.charCodeAt(0)) % 1000003;
-  pickType = pool[h % pool.length][0]; $('wSeed').value = 'day-' + day;
+  return { type: pool[h % pool.length], seed: 'day-' + day };
+}
+function labelDaily() { const d = dailyWorld(); $('bDaily').textContent = `Today: ${d.type[1]}`; $('bDaily').title = `World of the day: ${d.type[1]}, the same for everyone today`; }
+labelDaily();
+$('bDaily').onclick = () => {
+  const d = dailyWorld(); pickType = d.type[0]; $('wSeed').value = d.seed;
   for (const q of $('types').querySelectorAll('.pick')) q.classList.toggle('on', q.dataset.t === pickType);
   $('bCreate').click();
 };
