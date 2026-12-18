@@ -294,7 +294,7 @@ export function describe(c, world, night) {
   if (k === 'villager') {
     if (wet) return 'Out in the boat' + ((c.meal || 0) < 2 ? ', fishing' : '');
     if (c.chat && !c.chat.o.dead) return c.chat.love ? 'Celebrating their wedding' : 'Chatting with ' + (c.chat.o.name || 'a neighbour');
-    if (c.circle) return c.vid != null && this.bonfires?.[this.villages[c.vid]?.name] ? 'Round the bonfire' : 'Gathered round the fire';
+    if (c.circle) return c.vid != null && describe.ctx?.bonfires?.[describe.ctx.villages?.[c.vid]?.name] ? 'Round the bonfire' : 'Gathered round the fire';
     if (c.atMarket) return 'At the market';
     if (c.playing) return 'Playing tag';
     if (c.sitting) return c.bench?.key.startsWith('picnic') ? 'Having a picnic' : c.bench?.key.startsWith('swing') ? 'On the swing' : c.bench?.key.startsWith('fountain') ? 'Sitting by the fountain' : 'Resting on a bench';

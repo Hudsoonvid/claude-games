@@ -57,7 +57,7 @@ let post = null;
 
 const world = new World();
 const fx = new Fx(grid), skyFx = new Fx(grid, { size: 1.1, glow: true });   // skyFx: big glowing sparks for fireworks
-const critters = new Critters(world, grid, fx);
+const critters = new Critters(world, grid, fx); describe.ctx = critters;   // describe() reads villages and bonfires from here
 const sound = new Sound();
 let W = WM.W, D = WM.D, H = WM.H, SF = 1;
 
@@ -1100,8 +1100,19 @@ function chatBubbles() {   // a little speech bubble over anyone chatting, the t
     else if (c.bubble) { c.mesh.remove(c.bubble); c.bubble.material.dispose(); c.bubble = null; }
   }
 }
+const lanternGlass = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.4, 0.5) }), lanternFrame = new THREE.MeshLambertMaterial({ color: 0x3a2a20 }), lgGlass = new THREE.BoxGeometry(0.1, 0.13, 0.1), lgCap = new THREE.BoxGeometry(0.13, 0.03, 0.13), lgLoop = new THREE.BoxGeometry(0.02, 0.12, 0.02);
+function handLanterns() {   // after dark, anyone out walking carries a little lantern
+  for (const c of critters.list) {
+    if (c.kind !== 'villager') continue;
+    const want = !c.dead && night > 0.6 && c.walk && !c.swim && !c.young && !c.brolly;
+    if (want && !c.lamp) {
+      const g = new THREE.Group(), glass = new THREE.Mesh(lgGlass, lanternGlass), cap = new THREE.Mesh(lgCap, lanternFrame), loop = new THREE.Mesh(lgLoop, lanternFrame);
+      cap.position.y = 0.08; loop.position.y = 0.15; g.add(glass, cap, loop); g.position.set(-0.22, (headY || 1.2) * 0.42, 0.08); c.mesh.add(g); c.lamp = g;
+    } else if (!want && c.lamp) { c.mesh.remove(c.lamp); c.lamp = null; }
+  }
+}
 function wearHats() {
-  markNamed(); umbrellas(); scarves();
+  markNamed(); umbrellas(); scarves(); handLanterns();
   for (const c of critters.list) {
     if (c.kind !== 'villager' || c.dead) continue;
     const craft = critters.craftOf(c) || '';
