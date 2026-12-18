@@ -316,6 +316,7 @@ const TOOLS = [
   { id: 'fountain', tab: 'build', label: 'Fountain', type: 'decor', decor: 'fountain', color: '#8ac4e4', glyph: '⛲', gc: '#fff' },
   { id: 'swing', tab: 'build', label: 'Swing', type: 'decor', decor: 'swing', color: '#8a6a44', glyph: 'π', gc: '#fff' },
   { id: 'bunting', tab: 'build', label: 'Bunting', type: 'decor', decor: 'bunting', color: '#f6c0c8', glyph: '▾', gc: '#d04a5a' },
+  { id: 'garden', tab: 'build', label: 'Veg patch', type: 'decor', decor: 'garden', color: '#6a4a30', glyph: '❦', gc: '#8ad06a' },
   { id: 'birdhouse', tab: 'build', label: 'Birdhouse', type: 'decor', decor: 'birdhouse', color: '#c89a62', glyph: '⌂', gc: '#fff' },
   { id: 'picnic', tab: 'build', label: 'Picnic', type: 'decor', decor: 'picnic', color: '#e05a50', glyph: '▦', gc: '#fff' },
   { id: 'tub', tab: 'build', label: 'Flower tub', type: 'decor', decor: 'tub', color: '#f0a0c0', glyph: '✿' },
@@ -2057,7 +2058,15 @@ function birdhouseTick(t) {   // a little bird comes and goes; bunting flutters 
     else { b.position.set(0, 1.56, 0.25); b.rotation.y = 0; }
   }
 }
-const decorMeshes = new Map(), DECOR = { bunting: () => makeBunting(), birdhouse: () => makeBirdhouse(), fountain: () => makeFountain(), swing: () => makeSwing(), picnic: () => makePicnic(), crow: () => makeCrowMesh(), hive: () => makeHiveMesh(), lamp: () => makeLampMesh(), stall: (i) => makeStall(i), bench: () => makeBench(), tub: (i) => makeTub(i) };
+const vegMats = { soil: new THREE.MeshLambertMaterial({ color: 0x5a3e2a }), cab: new THREE.MeshLambertMaterial({ color: 0x8ac46a, flatShading: true }), leaf: new THREE.MeshLambertMaterial({ color: 0x4a9a3a }), carrot: new THREE.MeshLambertMaterial({ color: 0xf08a2a }), frame: new THREE.MeshLambertMaterial({ color: 0x8a6a44 }) };
+function makeGarden() {   // a raised bed: two rows of cabbages and a row of carrot tops
+  const g = new THREE.Group(), bed = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.16, 1.2), vegMats.soil); bed.position.y = 0.08; bed.receiveShadow = true; g.add(bed);
+  for (const [x, z, w, d] of [[0, 0.62, 1.9, 0.08], [0, -0.62, 1.9, 0.08], [0.93, 0, 0.08, 1.2], [-0.93, 0, 0.08, 1.2]]) { const f = new THREE.Mesh(new THREE.BoxGeometry(w, 0.22, d), vegMats.frame); f.position.set(x, 0.11, z); g.add(f); }
+  for (let i = 0; i < 5; i++) for (const z of [-0.35, 0]) { const c = new THREE.Mesh(new THREE.IcosahedronGeometry(0.14, 0), vegMats.cab); c.position.set(-0.68 + i * 0.34, 0.24, z); c.scale.y = 0.8; c.castShadow = true; g.add(c); }
+  for (let i = 0; i < 7; i++) { const t = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.2, 4), vegMats.leaf); t.position.set(-0.72 + i * 0.24, 0.26, 0.35); g.add(t); const r = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.01, 0.06, 4), vegMats.carrot); r.position.set(-0.72 + i * 0.24, 0.17, 0.35); g.add(r); }
+  return g;
+}
+const decorMeshes = new Map(), DECOR = { garden: () => makeGarden(), bunting: () => makeBunting(), birdhouse: () => makeBirdhouse(), fountain: () => makeFountain(), swing: () => makeSwing(), picnic: () => makePicnic(), crow: () => makeCrowMesh(), hive: () => makeHiveMesh(), lamp: () => makeLampMesh(), stall: (i) => makeStall(i), bench: () => makeBench(), tub: (i) => makeTub(i) };
 function syncDecor() {
   const list = state.decor || [], want = new Set(list.map((d) => d.join(',')));
   for (const [k, g] of decorMeshes) if (!want.has(k)) { grid.remove(g); decorMeshes.delete(k); }
