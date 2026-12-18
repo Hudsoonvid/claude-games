@@ -890,6 +890,13 @@ function sizeNote() {
   if (TABLET && a > 4096) $('sizeNote').textContent = 'Big for a tablet: may run slowly. Medium 64×64 or smaller is smoothest here.';
 }
 sizeNote();
+$('bDaily').onclick = () => {   // today's world: the date picks the type and the seed, so everyone gets the same one
+  const day = new Date().toISOString().slice(0, 10), pool = WORLD_TYPES.filter((t) => !['flat', 'bare', 'random'].includes(t[0]));
+  let h = 7; for (const ch of day) h = (h * 31 + ch.charCodeAt(0)) % 1000003;
+  pickType = pool[h % pool.length][0]; $('wSeed').value = 'day-' + day;
+  for (const q of $('types').querySelectorAll('.pick')) q.classList.toggle('on', q.dataset.t === pickType);
+  $('bCreate').click();
+};
 $('bCreate').onclick = () => {
   const w = snapSize($('wW').value), d = snapSize($('wD').value);
   $('wW').value = w; $('wD').value = d; sizeNote();

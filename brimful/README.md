@@ -88,7 +88,7 @@ Then open the printed local URL. `npm run build` produces a single self-containe
   winter, broadleaf woods turn and shed their leaves in autumn, songbirds fly south and bees and butterflies sleep
   through winter, and
   weather comes and goes by itself (showers, summer storms, winter snow). It can be switched off in Settings.
-- **Worlds**: 156 world types in five groups (gentle, water, rugged, wild and special), from orchard hills and lake
+- **Worlds**: a World of the day button gives everyone the same world on the same date; 156 world types in five groups (gentle, water, rugged, wild and special), from orchard hills and lake
   districts to fjords, mesas, crater lakes, twin volcanoes, glaciers, fungal wilds, a volcanic island, stone pillars, a bayou and a moonlit glade, plus a
   biome checkerboard and *Surprise me*. Type any
   width and depth from 16 to 256 blocks (in steps of 16). Villages are generated where there is room. Every world has a seed (shown in the menu under the
