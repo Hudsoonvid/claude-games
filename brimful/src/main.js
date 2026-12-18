@@ -393,7 +393,7 @@ $('bSpeed').onclick = () => { state.speed = state.speed >= 8 ? 1 : state.speed *
 function setRain(r, storm = false, snow = false) {
   const was = world.snowing ? 'snow' : state.storm ? 'storm' : world.raining ? 'rain' : '', now = snow ? 'snow' : r && storm ? 'storm' : r ? 'rain' : '';
   if (typeof booted !== 'undefined' && booted && was !== now && now) chronicle({ rain: 'Rain set in', storm: 'A storm broke', snow: 'Snow began to fall' }[now]);
-  if (typeof booted !== 'undefined' && booted && (was === 'rain' || was === 'storm') && !now && typeof night !== 'undefined' && night < 0.3) { state.rainbow = 1; chronicle('A rainbow came out after the rain'); [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => sound.blip(f, 0.6, 'sine', 0.035), i * 160)); }   // sun after rain
+  if (typeof booted !== 'undefined' && booted && (was === 'rain' || was === 'storm') && !now && typeof night !== 'undefined' && night < 0.3) { state.rainbow = 1; wowAt = { x: W / 2, z: D / 2, r: 999, until: performance.now() + 6000 }; chronicle('A rainbow came out after the rain'); [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => sound.blip(f, 0.6, 'sine', 0.035), i * 160)); }   // sun after rain
   world.raining = !!r && !snow; world.snowing = !!snow; state.storm = !!r && storm && !snow;
   if (r || snow) state.dust = false;
   $('bRain').classList.toggle('on', !!r || !!snow); $('bRain').textContent = snow ? 'Snow' : state.storm ? 'Storm' : 'Rain';
@@ -1092,7 +1092,7 @@ function chatBubbles() {   // a little speech bubble over anyone chatting, the t
     else if (!sleepy && c.snooze) { c.mesh.remove(c.snooze); c.snooze.material.dispose(); c.snooze = null; }
     if (c.snooze) { const ph = (performance.now() / 2200 + (c.name?.length || c.x)) % 1; c.snooze.position.set(0.15 + ph * 0.2, (c.kind === 'villager' ? headY || 1.2 : 0.9) + 0.3 + ph * 0.5, 0); c.snooze.material.opacity = Math.sin(ph * Math.PI); }
     if (c.kind !== 'villager') continue;
-    const wow = wowAt && performance.now() < wowAt.until && !c.dead && Math.hypot(c.x - wowAt.x, c.z - wowAt.z) < 28 && Math.floor(performance.now() / 700 + (c.name?.length || 0)) % 3 !== 0;   // oohs and aahs at the fireworks
+    const wow = wowAt && performance.now() < wowAt.until && !c.dead && Math.hypot(c.x - wowAt.x, c.z - wowAt.z) < (wowAt.r || 28) && Math.floor(performance.now() / 700 + (c.name?.length || 0)) % 3 !== 0;   // oohs and aahs at the fireworks
     const talking = wow || (c.chat && !c.dead && Math.floor((c.chat.until - c.age) / 1.6) % 2 === (c.chat.first ? 1 : 0));   // they take turns
     if (talking && !c.bubble) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: chatTex[0], depthWrite: false })); sp.scale.set(0.85, 0.85, 1); sp.position.y = (headY || 1.2) + 0.6; c.mesh.add(sp); c.bubble = sp; }
     if (talking && c.chat?.love && !wow) c.bubble.material.map = chatTex[1];
@@ -2956,7 +2956,7 @@ function useTool(first) {
     case 'rainbow':
       if (!first) break;
       if (night > 0.4) { toast('A rainbow needs the sun: try this by day'); break; }
-      state.rainbow = 1; if (world.raining) setRain(false); [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => sound.blip(f, 0.6, 'sine', 0.035), i * 160));
+      state.rainbow = 1; wowAt = { x: W / 2, z: D / 2, r: 999, until: performance.now() + 6000 }; if (world.raining) setRain(false); [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => sound.blip(f, 0.6, 'sine', 0.035), i * 160));
       chronicle('A rainbow was painted across the sky');
       break;
     case 'comet':
