@@ -297,7 +297,7 @@ export function describe(c, world, night) {
     if (c.circle && describe.ctx?.winter) return 'Singing carols by the fire';
     if (c.circle && c.storyteller) return 'Telling a story by the fire';
     if (c.circle) return c.vid != null && describe.ctx?.bonfires?.[describe.ctx.villages?.[c.vid]?.name] ? 'Round the bonfire' : 'Gathered round the fire';
-    if (c.angle?.on && !c.walk && Math.hypot(c.x - c.angle.x, c.z - c.angle.z) < 0.8) return c.angle.got ? 'Fishing from the bank (caught ' + c.angle.got + ')' : 'Fishing from the bank';
+    if (c.angle?.on && !c.walk && Math.hypot(c.x - c.angle.x, c.z - c.angle.z) < 0.8) return (c.angle.ice ? 'Fishing through the ice' : 'Fishing from the bank') + (c.angle.got ? ' (caught ' + c.angle.got + ')' : '');
     if (c.atMarket) return 'At the market';
     if (c.playing) return c.playing === 'fly' ? 'Chasing a butterfly' : c.playing === 'sand' ? (c.sand?.snow ? 'Building a snow fort' : 'Building a sandcastle') : c.playing === 'leaves' ? 'Jumping in the leaves' : c.playing === 'puddle' ? 'Splashing in the puddles' : c.playing === 'angel' ? 'Making a snow angel' : c.playing === 'ducks' ? 'Feeding the ducks' : c.playing === 'skim' ? 'Skipping stones' : c.playing === 'paper' ? 'Sailing paper boats' : c.playing === 'hop' ? 'Playing hopscotch' : c.playing === 'sled' ? (c.sledding ? 'Sledging downhill' : 'Pulling the sled uphill') : 'Playing tag';
     if (c.stargazing) return 'Lying out under the stars';
@@ -625,7 +625,8 @@ export class Critters {
     c.vx = moving ? dx * sp : 0; c.vz = moving ? dz * sp : 0;
     // on ice everything slides: speed builds and fades slowly, so villagers skate and animals skid
     c.onIce = c.ground && !inWater && w.get(cx, Math.floor(c.y - 0.5), cz) === ICE;
-    if (c.onIce) {
+    if (c.onIce && c.angle?.on && !c.walk) { c.svx = c.svz = c.vx = c.vz = 0; }   /* sat fishing on the ice: no sliding */
+    else if (c.onIce) {
       const k = Math.min(1, dt * 1.2); c.svx = (c.svx || 0) + (c.vx * 1.6 - (c.svx || 0)) * k; c.svz = (c.svz || 0) + (c.vz * 1.6 - (c.svz || 0)) * k;
       c.vx = c.svx; c.vz = c.svz;
       if (Math.hypot(c.vx, c.vz) > 1 && rnd() < dt * 3) this.fx.emit(c.x, c.y + 0.05, c.z, (rnd() - 0.5) * 0.6, 0.4, (rnd() - 0.5) * 0.6, 0xe8f6ff, 0.5, 0.5);
@@ -761,9 +762,15 @@ export class Critters {
         c.walk = false; c.lounge = h.y; c.retarget = 2; return h.a;
       }
     } else c.hmk = null;
-    if (!c.young && this.night < 0.35 && !this.world.raining && !this.winter && (c.angle || rnd() < 0.06)) {   /* a quiet hour fishing from the bank */
+    if (!c.young && this.night < 0.35 && (!this.world.raining || this.world.snowing) && (c.angle || rnd() < 0.06)) {   /* a quiet hour fishing from the bank */
       if (c.angle && (c.angle.t -= 3) <= 0) { c.angle = null; c.angleCd = c.age + 200; }
-      if (!c.angle && !(c.angleCd > c.age)) for (let k = 0; k < 40; k++) {
+      if (!c.angle && !(c.angleCd > c.age) && this.winter) for (let k = 0; k < 40; k++) {   /* winter: out onto the frozen lake to fish through a hole in the ice */
+        const x = c.x + (rnd() - 0.5) * 26, z = c.z + (rnd() - 0.5) * 26, gx = Math.floor(x), gz = Math.floor(z);
+        if (gx < 2 || gz < 2 || gx > W - 3 || gz > D - 3) continue;
+        let ok = true; for (let dz = -1; dz <= 1 && ok; dz++) for (let dx = -1; dx <= 1 && ok; dx++) { const y = this.world.groundY(gx + dx, gz + dz); ok = this.world.get(gx + dx, y - 1, gz + dz) === ICE; }
+        if (ok) { c.angle = { x: gx + 0.5, z: gz + 0.5, a: rnd() * 6.283, t: 60 + rnd() * 60, got: 0, ice: true }; break; }
+      }
+      if (!c.angle && !(c.angleCd > c.age) && !this.winter) for (let k = 0; k < 40; k++) {
         const x = c.x + (rnd() - 0.5) * 22, z = c.z + (rnd() - 0.5) * 22, gx = Math.floor(x), gz = Math.floor(z), y = this.world.groundY(gx, gz);
         if (this.world.wet(gx, y, gz) || this.world.depthAt(x, z) > 0.05) continue;
         const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dz]) => this.world.depthAt(x + dx * 1.5, z + dz * 1.5) > 0.3 && this.world.depthAt(x + dx * 3, z + dz * 3) > 0.4);

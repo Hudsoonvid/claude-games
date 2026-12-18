@@ -1524,18 +1524,21 @@ function syncHammocks() {
 function swayHammocks(t) { for (const [, g] of decorMeshes) if (g.userData.ham) { const busy = critters.list.some((c) => c.lounge && c.hmk && Math.abs(c.hmk.h.x - g.position.x) < 0.1 && Math.abs(c.hmk.h.z - g.position.z) < 0.1); g.userData.ham.rotation.x = Math.sin(t * 1.3 + g.position.x) * (busy ? 0.1 : 0.04); } }
 // ---- bank anglers: a villager sits at the water's edge with a rod; the float bobs, dips, and now and then a fish comes flipping out
 const anglers = new Map(), floatMat = new THREE.MeshLambertMaterial({ color: 0xe8402a }), floatGeo = new THREE.SphereGeometry(0.07, 6, 5), rodGeo = new THREE.CylinderGeometry(0.012, 0.022, 1.6, 4), catchGeo = new THREE.ConeGeometry(0.07, 0.3, 5), catchMat = new THREE.MeshLambertMaterial({ color: 0xa8b8c0, flatShading: true });
+const iceHoleGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.02, 12), iceHoleMat = new THREE.MeshBasicMaterial({ color: 0x0e2a3a });
 const _rodTip = new THREE.Vector3(), atBank = (c) => c.angle?.on && !c.walk && Math.hypot(c.x - c.angle.x, c.z - c.angle.z) < 0.8;
 let anglerScan = 0;
 function anglerTick(dt) {
-  for (const [c, o] of anglers) if (c.dead || !atBank(c) || !critters.list.includes(c)) { grid.remove(o.rod, o.bob, o.line); o.line.geometry.dispose(); anglers.delete(c); }
+  for (const [c, o] of anglers) if (c.dead || !atBank(c) || !critters.list.includes(c)) { grid.remove(o.rod, o.bob, o.line); if (o.hole) grid.remove(o.hole); o.line.geometry.dispose(); anglers.delete(c); }
   if ((anglerScan -= dt) <= 0) { anglerScan = 0.5; for (const c of critters.list) {
     if (c.kind !== 'villager' || !atBank(c) || anglers.has(c)) continue;
     const rod = new THREE.Mesh(rodGeo, toolWood), bob = new THREE.Mesh(floatGeo, floatMat), line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), kiteLine);
     grid.add(rod, bob, line); anglers.set(c, { rod, bob, line, bite: 4 + Math.random() * 10, dip: 0, t: Math.random() * 9 });
   } }
   for (const [c, o] of anglers) {
-    const a = c.angle.a, sx = Math.sin(a), sz = Math.cos(a), bx = c.x + sx * 3, bz = c.z + sz * 3, surf = world.surfAt(bx, bz);
-    if (surf < 0) { c.angle.t = 0; continue; }
+    const a = c.angle.a, sx = Math.sin(a), sz = Math.cos(a), ice = c.angle.ice, reach = ice ? 0.9 : 3, bx = c.x + sx * reach, bz = c.z + sz * reach, surf = ice ? world.groundY(Math.floor(bx), Math.floor(bz)) : world.surfAt(bx, bz);
+    if (!ice && surf < 0) { c.angle.t = 0; continue; }
+    if (ice && !o.hole) { o.hole = new THREE.Mesh(iceHoleGeo, iceHoleMat); grid.add(o.hole); o.bob.scale.setScalar(0.6); }
+    if (o.hole) o.hole.position.set(bx, surf + 0.012, bz);
     o.t += dt; o.bite -= dt;
     if (o.bite <= 0 && !o.dip) { o.dip = 1.2; sound.blip(520, 0.06, 'sine', 0.01); }
     let bobY = surf + 0.03 + Math.sin(o.t * 2.2) * 0.025;
@@ -1544,15 +1547,15 @@ function anglerTick(dt) {
       if (o.dip <= 0) {
         o.dip = 0; o.bite = 15 + Math.random() * 30;
         if (Math.random() < 0.6) {   // landed one
-          c.angle.got = (c.angle.got || 0) + 1; c.meal = (c.meal || 0) + 1; fx.burst(bx, surf + 0.1, bz, 10, 0xe0f2ff, 2); world.ripple(bx, bz, 0.15); sound.blip(780, 0.08, 'triangle', 0.015);
+          c.angle.got = (c.angle.got || 0) + 1; c.meal = (c.meal || 0) + 1; fx.burst(bx, surf + 0.1, bz, 10, 0xe0f2ff, 2); if (!ice) world.ripple(bx, bz, 0.15); sound.blip(780, 0.08, 'triangle', 0.015);
           const f = new THREE.Mesh(catchGeo, catchMat); grid.add(f); live.add(f); let k = 0;
           transients.push((d2) => { k += d2 * 1.4; const u = Math.min(1, k); f.position.set(bx + (c.x - bx) * u, surf + Math.sin(u * Math.PI) * 1.8 + (c.y + 0.6 - surf) * u, bz + (c.z - bz) * u); f.rotation.set(k * 14, a, Math.PI / 2); if (u < 1) return false; grid.remove(f); live.delete(f); return true; });
-        } else world.ripple(bx, bz, 0.08);
+        } else if (!ice) world.ripple(bx, bz, 0.08);
       }
     }
     o.bob.position.set(bx, bobY, bz);
-    o.rod.position.set(c.x + sx * 0.75, c.y + 0.95, c.z + sz * 0.75); o.rod.rotation.set(0, 0, 0); o.rod.rotateY(a); o.rod.rotateX(0.95 + (o.dip ? Math.sin(o.t * 22) * 0.06 : 0));
-    _rodTip.set(0, 0.8, 0).applyQuaternion(o.rod.quaternion).add(o.rod.position);
+    o.rod.position.set(c.x + sx * (ice ? 0.45 : 0.75), c.y + (ice ? 0.75 : 0.95), c.z + sz * (ice ? 0.45 : 0.75)); o.rod.scale.y = ice ? 0.5 : 1; o.rod.rotation.set(0, 0, 0); o.rod.rotateY(a); o.rod.rotateX((ice ? 1.2 : 0.95) + (o.dip ? Math.sin(o.t * 22) * 0.06 : 0));
+    _rodTip.set(0, 0.8 * o.rod.scale.y, 0).applyQuaternion(o.rod.quaternion).add(o.rod.position);
     const pa = o.line.geometry.attributes.position; pa.setXYZ(0, _rodTip.x, _rodTip.y, _rodTip.z); pa.setXYZ(1, bx, bobY + 0.05, bz); pa.needsUpdate = true; o.line.geometry.computeBoundingSphere();
   }
 }
