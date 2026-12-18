@@ -156,7 +156,7 @@ export const PRESETS = [
   }, { villages: 2, trees: 0.6 }),
   P('islandchain', 'Island chain', 'Water', 'A long string of islands across the sea', [18, 37, 0, 7], (c, x, z) => {
     const lz = D / 2 + Math.sin(x / W * 6.28 + c.ph) * D * 0.18;
-    return 5 + c.n(x, z) * 3 + Math.max(0, c.nn(x, z, 7, 13) - 0.35) * 30 * gauss(0, z, 0, lz, D * 0.16);
+    return Math.min(13 + c.n(x, z) * 0.6, 5 + c.n(x, z) * 3 + Math.max(0, c.nn(x, z, 7, 13) - 0.35) * 30 * gauss(0, z, 0, lz, D * 0.16));   // flat-topped islands with room for a village
   }, { sand: atollSand, villages: 0.8 }),
   P('saltflats', 'Salt flats', 'Rugged', 'A white plain ringed by red hills', [38, 38, 51], (c, x, z) => {
     const r = Math.hypot((x - W / 2) / W, (z - D / 2) / D) * 2;
@@ -195,7 +195,7 @@ export const PRESETS = [
     return 5 + c.n(x, z) * 3 + Math.max(0, 15 - r * 0.6) + Math.max(0, 14 - r * 1.1) - Math.max(0, 3.5 - r) * 3;
   }, { cones: 'center', sand: (c, x, z, h) => h < c.WL + 2, trees: 1.3, villages: 0.6 }),
   P('mushroomisle', 'Mushroom isle', 'Water', 'A violet island of giant caps', [16, 16, 34], (c, x, z) => 5 + c.n(x, z) * 3 + gauss(x, z, W / 2, D / 2, Math.min(W, D) * 0.3) * 14, { sand: (c, x, z, h) => h < c.WL + 2, trees: 1.3, villages: 0.4 }),
-  P('mountainlakes', 'Mountain lakes', 'Rugged', 'Tarns strung between rocky ridges', [10, 17, 5, 1], (c, x, z) => { const rg = c.ridge(x, z, 12); return 12 + c.n(x, z) * 4 + rg * rg * 16 + c.hp(c, x, z); }, { hp: hillsAndPonds(0, 12), pondN: 4, pondR: [3, 6], stoneAbove: 23, snowline: 28 }),
+  P('mountainlakes', 'Mountain lakes', 'Rugged', 'Tarns strung between rocky ridges', [10, 17, 5, 1], (c, x, z) => { const rg = c.ridge(x, z, 12); return quant(12 + c.n(x, z) * 4 + rg * rg * 16 + c.hp(c, x, z), 2); }, { hp: hillsAndPonds(0, 12), pondN: 4, pondR: [3, 6], stoneAbove: 23, snowline: 28 }),
   P('basin', 'Great basin', 'Rugged', 'A salt lake in a wide dry bowl', [38, 12, 19, 51], (c, x, z) => {
     const r = Math.hypot((x - W / 2) / W, (z - D / 2) / D) * 2;
     return 8 + c.n(x, z) * 2 + sstep(0.15, 1, r) * 15 + c.nn(x, z, 10, 4) * 3 * r;
