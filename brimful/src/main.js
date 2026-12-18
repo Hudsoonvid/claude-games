@@ -1973,7 +1973,7 @@ function syncNests() {
     for (let e = 0; e < 3; e++) { const egg = new THREE.Mesh(new THREE.SphereGeometry(0.045, 5, 4), nestEgg); egg.position.set(Math.cos(e * 2.1) * 0.07, 0.05, Math.sin(e * 2.1) * 0.07); egg.scale.y = 1.3; g.add(egg); eggs.push(egg);
       const ch = new THREE.Mesh(new THREE.SphereGeometry(0.05, 5, 4), chickMat); ch.position.copy(egg.position); ch.visible = false; g.add(ch); chicks.push(ch); }
     g.userData.eggs = eggs; g.userData.chicks = chicks;
-    const bird = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 5), nestBird); bird.position.set(0.18, 0.14, 0); bird.scale.set(1, 0.9, 1.3); g.add(bird);
+    const bird = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 5), nestBird); bird.position.set(0.18, 0.14, 0); bird.scale.set(1, 0.9, 1.3); g.add(bird); g.userData.bird = bird; g.userData.ph = Math.random() * 10;
     g.position.set(h[0] + 0.5, h[1], h[2] + 0.5); g.scale.setScalar(1.5); grid.add(g); nestMeshes.set(k, g);
   }
 }
@@ -2079,6 +2079,9 @@ function nestLife(t) {   // the eggs hatch a few weeks into spring; the chicks b
   const hatched = state.seasons ? (state.year % 1) > 0.12 : true;
   for (const g of nestMeshes.values()) {
     const u = g.userData; if (!u.eggs) continue;
+    const b = u.bird, c = (t + u.ph) % 10;
+    if (hatched && night < 0.5 && c < 5) { const a = c / 5 * 6.283; b.position.set(Math.sin(a) * 2.2, 0.6 + Math.sin(a * 2) * 0.4, Math.cos(a) * 2.2 - 2.2 + 0.0); b.rotation.y = a + Math.PI / 2; }   // off to find food and back again
+    else { b.position.set(0.18, 0.14, 0); b.rotation.y = 0; }
     u.eggs.forEach((e, i) => { e.visible = !hatched; const c = u.chicks[i]; c.visible = hatched; if (hatched) c.position.y = 0.09 + Math.max(0, Math.sin(t * 6 + i * 2)) * 0.06; });
   }
 }
