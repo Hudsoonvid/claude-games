@@ -298,6 +298,10 @@ export const PRESETS = [
   P('sagebrush', 'Sagebrush steppe', 'Wild', 'Silver-grey sage rolling away to dry buttes', [121, 121, 19, 11], (c, x, z) => 12 + c.n(x, z) * 4 + sum(c.pillars, (p) => (1 - sstep(p[2] * 0.7, p[2] * 1.1, Math.hypot(x - p[0], z - p[1]))) * p[3] * 0.6), { stoneAbove: 17, trees: 0.5, villages: 0.7 }),
   P('cypress', 'Cypress hills', 'Gentle', 'Dark cypress spires on golden rolling hills', [122, 122, 30, 0], (c, x, z) => 12.5 + c.n(x, z) * 9 + c.hp(c, x, z), { hp: hillsAndPonds(5, 10), trees: 0.8, villages: 1.2 }),
   P('fernisle', 'Fern isle', 'Water', 'A lush green island thick with ferns in a calm sea', [123, 123, 54, 0], (c, x, z) => { const r = Math.hypot(x - W / 2, z - D / 2) / c.S; return 6 + c.n(x, z) * 3 + Math.max(0, 13 - r * 0.36); }, { sand: (c, x, z, h) => h < c.WL + 1.5, trees: 1.2, villages: 1.2 }),
+  P('pampas', 'Pampas', 'Wild', 'Feathery pampas plumes over endless rolling grass', [124, 124, 74, 4], (c, x, z) => 12.5 + c.n(x, z) * 5 + c.hp(c, x, z), { hp: hillsAndPonds(3, 6), pondN: 1, pondR: [3, 5], trees: 0.3, villages: 1 }),
+  P('wattle', 'Golden wattle', 'Gentle', 'Bright yellow wattle blooming among gum trees', [125, 125, 82, 0], (c, x, z) => 12.5 + c.n(x, z) * 7 + c.hp(c, x, z), { hp: hillsAndPonds(4, 8), trees: 1.1, villages: 1 }),
+  P('aldercarr', 'Alder carr', 'Water', 'A wet wood of alders standing in still, shallow pools', [126, 126, 6, 0], (c, x, z) => 9 + c.n(x, z) * 3.2 + c.nn(x, z, 6, 11) * 1.8, { sand: (c, x, z, h) => h < c.WL - 1, tufts: 2.5, trees: 1.4, villages: 0.8 }),
+  P('drowned', 'Drowned forest', 'Water', 'Silver dead trunks standing in a flooded valley', [127, 127, 28, 0], (c, x, z) => { const v = Math.abs(z - meander(c, x, 0.15)) / D; return 7.5 + c.n(x, z) * 2.5 + sstep(0.12, 0.42, v) * 10 + c.n(x * 1.7, z * 1.7) * 1.5; }, { trees: 1.2, villages: 1.6 }),
   // ---------------------------------------------------------------- special
   P('random', 'Surprise me', 'Special', 'Any of the above, with mixed-up biomes', [0], null),
   P('flat', 'Flat sandbox', 'Special', 'Level ground, nothing else', [0], () => 12, { wl: 0, trees: 0, tufts: 0.2, villages: 0 }),
