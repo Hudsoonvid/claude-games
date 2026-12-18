@@ -1194,6 +1194,22 @@ function harvestBaskets() {   // autumn: farmers walk about with baskets of prod
     } else if (!want && c.basket) { c.mesh.remove(c.basket); c.basket = null; }
   }
 }
+const sledMat = new THREE.MeshLambertMaterial({ color: 0xc8322a, flatShading: true }), runnerMat = new THREE.MeshLambertMaterial({ color: 0x5a3a24 }), sledDeck = new THREE.BoxGeometry(0.42, 0.06, 0.8), sledRunner = new THREE.BoxGeometry(0.04, 0.05, 0.9), sledCurl = new THREE.BoxGeometry(0.42, 0.18, 0.05);
+let sledProto = null;
+function sleds() {   /* winter: a little red sled under each child riding downhill, or towed behind on the way up */
+  if (!sledProto) {
+    sledProto = new THREE.Group(); const deck = new THREE.Mesh(sledDeck, sledMat); deck.position.y = 0.1; sledProto.add(deck);
+    for (const sx of [-0.17, 0.17]) { const r = new THREE.Mesh(sledRunner, runnerMat); r.position.set(sx, 0.03, 0); sledProto.add(r); }
+    const curl = new THREE.Mesh(sledCurl, sledMat); curl.position.set(0, 0.17, 0.4); curl.rotation.x = -0.5; sledProto.add(curl);
+  }
+  for (const c of critters.list) {
+    if (c.kind !== 'villager') continue;
+    const want = !c.dead && c.playing === 'sled' && c.sled;
+    if (want && !c.sledMesh) { c.sledMesh = sledProto.clone(); c.mesh.add(c.sledMesh); }
+    else if (!want && c.sledMesh) { c.mesh.remove(c.sledMesh); c.sledMesh = null; }
+    if (c.sledMesh) { const s = 1 / (c.mesh.scale.x || 1); c.sledMesh.scale.setScalar(s); c.sledMesh.position.set(0, 0, c.sledding ? 0 : -0.9 * s); }
+  }
+}
 function handLanterns() {   // after dark, anyone out walking carries a little lantern
   for (const c of critters.list) {
     if (c.kind !== 'villager') continue;
@@ -1219,7 +1235,7 @@ function flowerCrowns() {   // spring: the children go about in daisy chains
   }
 }
 function wearHats() {
-  markNamed(); umbrellas(); scarves(); handLanterns(); flowerCrowns(); harvestBaskets(); tradeTools();
+  markNamed(); umbrellas(); scarves(); handLanterns(); flowerCrowns(); harvestBaskets(); tradeTools(); sleds();
   for (const c of critters.list) {
     if (c.kind !== 'villager' || c.dead) continue;
     const craft = critters.craftOf(c) || '';

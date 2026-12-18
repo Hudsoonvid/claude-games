@@ -299,7 +299,7 @@ export function describe(c, world, night) {
     if (c.circle) return c.vid != null && describe.ctx?.bonfires?.[describe.ctx.villages?.[c.vid]?.name] ? 'Round the bonfire' : 'Gathered round the fire';
     if (c.angle?.on && !c.walk && Math.hypot(c.x - c.angle.x, c.z - c.angle.z) < 0.8) return c.angle.got ? 'Fishing from the bank (caught ' + c.angle.got + ')' : 'Fishing from the bank';
     if (c.atMarket) return 'At the market';
-    if (c.playing) return c.playing === 'fly' ? 'Chasing a butterfly' : c.playing === 'sand' ? (c.sand?.snow ? 'Building a snow fort' : 'Building a sandcastle') : c.playing === 'leaves' ? 'Jumping in the leaves' : c.playing === 'puddle' ? 'Splashing in the puddles' : c.playing === 'angel' ? 'Making a snow angel' : c.playing === 'ducks' ? 'Feeding the ducks' : c.playing === 'skim' ? 'Skipping stones' : 'Playing tag';
+    if (c.playing) return c.playing === 'fly' ? 'Chasing a butterfly' : c.playing === 'sand' ? (c.sand?.snow ? 'Building a snow fort' : 'Building a sandcastle') : c.playing === 'leaves' ? 'Jumping in the leaves' : c.playing === 'puddle' ? 'Splashing in the puddles' : c.playing === 'angel' ? 'Making a snow angel' : c.playing === 'ducks' ? 'Feeding the ducks' : c.playing === 'skim' ? 'Skipping stones' : c.playing === 'sled' ? (c.sledding ? 'Sledging downhill' : 'Pulling the sled uphill') : 'Playing tag';
     if (c.stargazing) return 'Lying out under the stars';
     if (c.sitting) return c.bench?.key.startsWith('picnic') ? 'Having a picnic' : c.bench?.key.startsWith('swing') ? 'On the swing' : c.bench?.key.startsWith('fountain') ? 'Sitting by the fountain' : c.bench?.key.startsWith('garden') ? 'Tending the vegetables' : c.bench?.key.startsWith('shrine') ? 'Paying respects at the shrine' : 'Resting on a bench';
     if (night > 0.7) return 'Home for the night';
@@ -599,6 +599,7 @@ export class Critters {
       if (c.walk) { dx = Math.sin(c.heading); dz = Math.cos(c.heading); }
     }
     if (c.flee > 0) { c.flee -= dt; sp *= 1.6; }
+    if (c.sledding && c.walk) sp *= 3.2;
     if (inWater && (dx || dz) && rnd() < dt * 6) w.ripple(c.x, c.z, kind === 'deer' || kind === 'villager' ? 0.04 : 0.025);
     if (kind === 'frog' && this.night > 0.6 && inWater && rnd() < dt * 0.04) this.onEvent('croak', c);
     // vertical
@@ -747,7 +748,7 @@ export class Critters {
         c.walk = false; c.sitting = true; return c.bench.face;
       }
     }
-    c.sitting = false;
+    c.sitting = false; c.sledding = false;
     if (!c.young && this.night < 0.35 && !this.world.raining && !this.winter && (c.angle || rnd() < 0.06)) {   /* a quiet hour fishing from the bank */
       if (c.angle && (c.angle.t -= 3) <= 0) { c.angle = null; c.angleCd = c.age + 200; }
       if (!c.angle && !(c.angleCd > c.age)) for (let k = 0; k < 40; k++) {
@@ -793,6 +794,20 @@ export class Critters {
         return c.skim.a;
       }
     } else c.skim = null;
+    if (c.young && this.night < 0.4 && this.winter && !this.world.raining && (c.sled || rnd() < 0.15)) {   /* winter: up the hill with a sled, then whoosh down */
+      if (c.sled && c.age > c.sled.end) { c.sled = null; c.sledding = false; c.sledCd = c.age + 90; }
+      if (!c.sled && !(c.sledCd > c.age)) for (let k = 0; k < 40; k++) {
+        const x = c.x + (rnd() - 0.5) * 24, z = c.z + (rnd() - 0.5) * 24, gx = Math.floor(x), gz = Math.floor(z), y = this.world.groundY(gx, gz);
+        if (this.world.wet(gx, y, gz) || this.world.depthAt(x, z) > 0.02) continue;
+        const a = rnd() * 6.283, bx = x + Math.sin(a) * 6, bz = z + Math.cos(a) * 6, by = this.world.groundY(Math.floor(bx), Math.floor(bz));
+        if (y - by >= 2 && y - by <= 6 && this.world.depthAt(bx, bz) < 0.02 && !this.world.wet(Math.floor(bx), by, Math.floor(bz))) { c.sled = { tx: x, tz: z, bx, bz, a, up: true, end: c.age + 40 + rnd() * 30 }; break; }
+      }
+      if (c.sled) {
+        const s = c.sled, gx = s.up ? s.tx : s.bx, gz = s.up ? s.tz : s.bz, d = Math.hypot(gx - c.x, gz - c.z); c.playing = 'sled';
+        if (d < 0.6) s.up = !s.up;
+        c.sledding = !s.up; c.walk = true; c.retarget = 0.4; c.sitting = c.sledding; return Math.atan2((s.up ? s.tx : s.bx) - c.x, (s.up ? s.tz : s.bz) - c.z);
+      }
+    } else { c.sled = null; c.sledding = false; }
     if (c.young && this.night < 0.4 && this.winter && (c.angel || c.angelGo || rnd() < 0.15)) {   // winter: flop down in the snow and make an angel
       if (c.angel && (c.angel.t -= 3) <= 0) { c.angel = null; c.angelGo = null; c.angelCd = c.age + 60; }
       else if (!c.angelGo && !c.angel && !(c.angelCd > c.age)) { const a = rnd() * 6.28, x = c.x + Math.cos(a) * 3, z = c.z + Math.sin(a) * 3, gx = Math.floor(x), gz = Math.floor(z), y = this.world.groundY(gx, gz); if (!this.world.wet(gx, y, gz)) c.angelGo = { x, z }; }
