@@ -476,6 +476,7 @@ const MILESTONES = [
   ['photo', 'Take a photograph', () => (state.photos || 0) > 0],
   ['story', 'A story by the fire', () => critters.list.some((c) => c.storyteller)],
   ['wish', 'Grant a village its wish', () => (state.granted || 0) > 0],
+  ['wish10', 'Grant ten wishes', () => (state.granted || 0) >= 10],
   ['wedding', 'A village wedding', () => (state.weddings || 0) > 0],
   ['statue', 'A city raises a statue', () => critters.villages.some((v) => v.statue)],
   ['castle', 'Sandcastles on the beach', () => (state.castles || []).some((h) => !h[3])],
@@ -517,7 +518,7 @@ function renderCensus() {
   $('censusDate').textContent = dateLabel(); drawGraph(); renderMilestones();
   $('chronAll').textContent = chronAll ? 'Show fewer' : `Show all (${state.chron.length})`; $('chronAll').hidden = state.chron.length <= 8;
   $('censusChron').innerHTML = state.chron.length ? state.chron.slice(chronAll ? 0 : -8).reverse().map((e) => `<li><small>${e.d}</small>${e.t}${e.n > 1 ? ` <b>×${e.n}</b>` : ''}</li>`).join('') : '<li class="zero">Nothing has happened yet.</li>';
-  $('censusWorld').innerHTML = (state.seasons ? row('Season', SEASONS[Math.floor(state.year * 4)]) : '') + row('Type', (WORLD_TYPES.find((t) => t[0] === state.preset) || [0, state.preset])[1]) + row('Weather', forecast()) + (state.wish ? row('A wish', `${state.wish.v} ${WISHES.find((q) => q.id === state.wish.id)?.text || ''}`) : '') + row('Seed', state.seed || '—') + row('Size', `${W} × ${D}`) + row('Water', Math.round(world.totalWater())) + row('Trees', Math.round(world.count(WOOD) / 5)) + row('Huts', Math.round(world.count(19))) + (hens.length || dogs.length || cats.length ? row('Farmyard', [hens.length && `${hens.length} hen${hens.length > 1 ? 's' : ''}`, dogs.length && `${dogs.length} dog${dogs.length > 1 ? 's' : ''}`, cats.length && `${cats.length} cat${cats.length > 1 ? 's' : ''}`].filter(Boolean).join(' · ')) : '') + (state.shrooms?.length ? row('Fairy rings', state.shrooms.length) : '');
+  $('censusWorld').innerHTML = (state.seasons ? row('Season', SEASONS[Math.floor(state.year * 4)]) : '') + row('Type', (WORLD_TYPES.find((t) => t[0] === state.preset) || [0, state.preset])[1]) + row('Weather', forecast()) + (state.granted ? row('Wishes granted', state.granted) : '') + (state.wish ? row('A wish', `${state.wish.v} ${WISHES.find((q) => q.id === state.wish.id)?.text || ''}`) : '') + row('Seed', state.seed || '—') + row('Size', `${W} × ${D}`) + row('Water', Math.round(world.totalWater())) + row('Trees', Math.round(world.count(WOOD) / 5)) + row('Huts', Math.round(world.count(19))) + (hens.length || dogs.length || cats.length ? row('Farmyard', [hens.length && `${hens.length} hen${hens.length > 1 ? 's' : ''}`, dogs.length && `${dogs.length} dog${dogs.length > 1 ? 's' : ''}`, cats.length && `${cats.length} cat${cats.length > 1 ? 's' : ''}`].filter(Boolean).join(' · ')) : '') + (state.shrooms?.length ? row('Fairy rings', state.shrooms.length) : '');
 }
 $('chronAll').onclick = (e) => { e.stopPropagation(); chronAll = !chronAll; renderCensus(); };
 $('bWorld').onclick = (e) => { e.stopPropagation(); labelDaily(); openSheet('worlds'); };
