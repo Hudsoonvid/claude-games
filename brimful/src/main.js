@@ -1375,7 +1375,16 @@ function leavesTick(dt) {
   const wind = U.uWind.value, t = performance.now() / 1000;
   for (let i = fallen.length - 1; i >= 0; i--) {
     const f = fallen[i];
-    if (f.rest >= 0) { f.rest += dt; if (f.rest > 6) { fallen.splice(i, 1); } continue; }
+    if (f.rest >= 0) {
+      f.rest += dt;
+      if (f.wet === undefined) f.wet = world.depthAt(f.x, f.z) > 0.15;
+      if (f.wet) {   // afloat: drift slowly with the breeze and turn as it goes
+        f.ph += dt * 0.4; const nx = f.x + (wind * 0.25 + Math.sin(f.ph) * 0.08) * dt, nz = f.z + (wind * 0.12 + Math.cos(f.ph * 0.8) * 0.08) * dt;
+        if (world.depthAt(nx, nz) > 0.1) { f.x = nx; f.z = nz; }
+      }
+      if (f.rest > (f.wet ? 16 : 6)) fallen.splice(i, 1);
+      continue;
+    }
     f.ph += dt * f.sp;
     f.vx += (Math.sin(f.ph) * 0.9 + wind * 0.8 - f.vx) * Math.min(1, dt * 2); f.vz += (Math.cos(f.ph * 0.7) * 0.6 + wind * 0.4 - f.vz) * Math.min(1, dt * 2);
     f.x += f.vx * dt; f.z += f.vz * dt; f.y -= (0.32 + Math.abs(Math.sin(f.ph)) * 0.28) * dt;
@@ -1385,9 +1394,9 @@ function leavesTick(dt) {
   }
   leafMesh.count = fallen.length;
   fallen.forEach((f, i) => {
-    const resting = f.rest >= 0, k = resting ? Math.max(0, 1 - Math.max(0, f.rest - 4) / 2) : 1;
+    const resting = f.rest >= 0, k = resting ? Math.max(0, 1 - Math.max(0, f.rest - (f.wet ? 14 : 4)) / 2) : 1;
     if (resting && world.surfAt(f.x, f.z) > 0) f.y = world.surfAt(f.x, f.z) + 0.02;   // floats on water
-    lfE.set(resting ? -Math.PI / 2 : Math.sin(f.ph) * 1.1, f.ph * 0.6, resting ? 0 : Math.cos(f.ph * 1.3) * 0.8); lfQ.setFromEuler(lfE);
+    lfE.set(resting ? -Math.PI / 2 : Math.sin(f.ph) * 1.1, resting && f.wet ? f.ph : f.ph * 0.6, resting ? 0 : Math.cos(f.ph * 1.3) * 0.8); lfQ.setFromEuler(lfE);
     lfP.set(f.x, f.y, f.z); lfS.setScalar(k * (f.k || 1)); lfM.compose(lfP, lfQ, lfS); leafMesh.setMatrixAt(i, lfM); leafMesh.setColorAt(i, f.c);
   });
   leafMesh.instanceMatrix.needsUpdate = true; if (leafMesh.instanceColor) leafMesh.instanceColor.needsUpdate = true;
