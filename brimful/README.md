@@ -75,7 +75,7 @@ Then open the printed local URL. `npm run build` produces a single self-containe
   northern lights hang over snowy lands; raindrops ring the ponds; fish leap clear of the water and splash back; autumn leaves and spring blossom petals flutter down from the trees (pines keep their needles) and float on ponds; the moon waxes and wanes; shooting stars cross clear nights; starlings wheel at
   dusk; a hot-air balloon drifts over on fine days; volcanoes erupt; whales breach in deep seas; ice is slippery.
   Natural disasters can be switched off in Settings. U hides the interface for photos, and the Photo button (K) saves a
-  picture of the world with a postcard caption of its name and the day.
+  picture of the world with a postcard caption of its name and the day, in a natural, warm, vintage or black-and-white style (Settings).
 - **Season length**: Settings can make seasons short (about 2½ minutes), normal (7½) or long (19).
 - **Clock**: under the world's name, the day, season and weather at a glance.
 - **Census**: the menu under the title lists the villages (click one to fly there) and every kind of creature (click a kind to follow one, again for the next), and also has a population graph and 51 milestones to tick off.

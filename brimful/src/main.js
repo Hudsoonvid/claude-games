@@ -670,6 +670,25 @@ function cineSubject() {
   }
   return null;
 }
+let photoStyle = 'natural'; try { photoStyle = localStorage.getItem('brimful-photo') || 'natural'; } catch { /* unavailable */ }
+$('gPhoto').value = photoStyle;
+$('gPhoto').onchange = (e) => { photoStyle = e.target.value; try { localStorage.setItem('brimful-photo', photoStyle); } catch { /* unavailable */ } toast('Photos will be ' + e.target.selectedOptions[0].textContent.toLowerCase()); };
+function photoFilter(g, w, h) {   // tint the picture by hand, so it works in every browser
+  if (photoStyle === 'natural') return;
+  const img = g.getImageData(0, 0, w, h), d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    let r = d[i], gg = d[i + 1], b = d[i + 2];
+    if (photoStyle === 'mono') { const l = r * 0.3 + gg * 0.59 + b * 0.11; r = gg = b = Math.min(255, (l - 128) * 1.1 + 128); }
+    else if (photoStyle === 'warm') { r = r * 1.08 + 10; gg = gg * 1.02 + 4; b = b * 0.9; }
+    else { const l = r * 0.3 + gg * 0.59 + b * 0.11; r = l * 0.55 + r * 0.45 + 22; gg = l * 0.55 + gg * 0.45 + 10; b = l * 0.55 + b * 0.45 - 12; }   // vintage: faded, sepia-ish
+    d[i] = Math.max(0, Math.min(255, r)); d[i + 1] = Math.max(0, Math.min(255, gg)); d[i + 2] = Math.max(0, Math.min(255, b));
+  }
+  if (photoStyle === 'vintage') {   // a soft dark edge
+    const cx = w / 2, cy = h / 2, m = Math.hypot(cx, cy);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = 1 - Math.max(0, Math.hypot(x - cx, y - cy) / m - 0.6) * 0.9, i = (y * w + x) * 4; d[i] *= k; d[i + 1] *= k; d[i + 2] *= k; }
+  }
+  g.putImageData(img, 0, 0);
+}
 let seasonLen = 1; try { const v = +localStorage.getItem('brimful-season'); if (v > 0) seasonLen = v; } catch { /* unavailable */ }
 $('gSeason').value = String(seasonLen); if ($('gSeason').value !== String(seasonLen)) { seasonLen = 1; $('gSeason').value = '1'; }
 $('gSeason').onchange = (e) => { seasonLen = +e.target.value || 1; try { localStorage.setItem('brimful-season', String(seasonLen)); } catch { /* unavailable */ } toast(`Seasons now last about ${Math.round(7.5 * seasonLen * 10) / 10} minutes`); };
@@ -3432,7 +3451,7 @@ function takePhoto() {
   photoDue = false;
   // a postcard caption in the corner: the world's name and the day, in a soft rounded label
   const src = renderer.domElement, out = document.createElement('canvas'); out.width = src.width; out.height = src.height;
-  const g2 = out.getContext('2d'); g2.drawImage(src, 0, 0);
+  const g2 = out.getContext('2d'); g2.drawImage(src, 0, 0); photoFilter(g2, out.width, out.height);
   const sc = Math.max(1, src.width / 1400), title = state.name || 'Brimful', sub = dateLabel();
   g2.font = `600 ${Math.round(22 * sc)}px Georgia, 'Times New Roman', serif`; const tw = g2.measureText(title).width;
   g2.font = `${Math.round(14 * sc)}px system-ui, sans-serif`; const sw = g2.measureText(sub).width;
