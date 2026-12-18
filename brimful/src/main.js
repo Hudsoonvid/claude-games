@@ -1063,7 +1063,7 @@ function scarves() {   // in winter everyone wraps up in a knitted scarf of thei
     } else if (!cold && c.scarf) { c.mesh.remove(c.scarf); c.scarf = null; }
   }
 }
-let zTex = null;
+let zTex = null, wowAt = null;   // wowAt: where and until when a fireworks show is on
 const CHAT = ['…', '♥', '☺', '♪', '?', '!', '☀', '✿', '★', '☕'], chatTex = [];
 function chatBubbles() {   // a little speech bubble over anyone chatting, the topic changing as they talk
   if (!chatTex.length) for (const g of CHAT) {
@@ -1087,9 +1087,10 @@ function chatBubbles() {   // a little speech bubble over anyone chatting, the t
     else if (!sleepy && c.snooze) { c.mesh.remove(c.snooze); c.snooze.material.dispose(); c.snooze = null; }
     if (c.snooze) { const ph = (performance.now() / 2200 + (c.name?.length || c.x)) % 1; c.snooze.position.set(0.15 + ph * 0.2, (c.kind === 'villager' ? headY || 1.2 : 0.9) + 0.3 + ph * 0.5, 0); c.snooze.material.opacity = Math.sin(ph * Math.PI); }
     if (c.kind !== 'villager') continue;
-    const talking = c.chat && !c.dead && Math.floor((c.chat.until - c.age) / 1.6) % 2 === (c.chat.first ? 1 : 0);   // they take turns
+    const wow = wowAt && performance.now() < wowAt.until && !c.dead && Math.hypot(c.x - wowAt.x, c.z - wowAt.z) < 28 && Math.floor(performance.now() / 700 + (c.name?.length || 0)) % 3 !== 0;   // oohs and aahs at the fireworks
+    const talking = wow || (c.chat && !c.dead && Math.floor((c.chat.until - c.age) / 1.6) % 2 === (c.chat.first ? 1 : 0));   // they take turns
     if (talking && !c.bubble) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: chatTex[0], depthWrite: false })); sp.scale.set(0.85, 0.85, 1); sp.position.y = (headY || 1.2) + 0.6; c.mesh.add(sp); c.bubble = sp; }
-    if (talking) c.bubble.material.map = chatTex[(Math.floor((c.chat.until - c.age) / 3.2) * 7 + (c.name?.length || 0)) % chatTex.length];
+    if (talking) c.bubble.material.map = wow ? chatTex[(Math.floor(performance.now() / 900) + (c.name?.length || 0)) % 2 ? 8 : 5] : chatTex[(Math.floor((c.chat.until - c.age) / 3.2) * 7 + (c.name?.length || 0)) % chatTex.length];
     else if (c.bubble) { c.mesh.remove(c.bubble); c.bubble.material.dispose(); c.bubble = null; }
   }
 }
@@ -2799,6 +2800,7 @@ function useTool(first) {
     case 'fireworks': {   // a show: a volley of rockets from where you click, best after dark
       if (!first) break;
       const { x, y, z } = hit.p;
+      wowAt = { x: x + 0.5, z: z + 0.5, until: performance.now() + 5000 };
       for (let k = 0; k < 9; k++) setTimeout(() => firework(x + 0.5 + (rnd() - 0.5) * 5, y, z + 0.5 + (rnd() - 0.5) * 5, true), k * 320 + rnd() * 200);
       if (night < 0.4) toast('Fireworks look best after dark');
       chronicle('Fireworks lit up the sky');
