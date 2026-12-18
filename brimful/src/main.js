@@ -1116,8 +1116,22 @@ function handLanterns() {   // after dark, anyone out walking carries a little l
     } else if (!want && c.lamp) { c.mesh.remove(c.lamp); c.lamp = null; }
   }
 }
+const daisyMats = [0xffffff, 0xfff07a, 0xffb0cc].map((c) => new THREE.MeshLambertMaterial({ color: c })), daisyGeo = new THREE.SphereGeometry(0.045, 5, 4), crownStem = new THREE.MeshLambertMaterial({ color: 0x5a9a4a });
+function flowerCrowns() {   // spring: the children go about in daisy chains
+  const spring = state.seasons && Math.floor(state.year * 4) === 0;
+  for (const c of critters.list) {
+    if (c.kind !== 'villager') continue;
+    if (!headY && !c.dead && !c.young) { const box = new THREE.Box3().setFromObject(c.mesh); headY = (box.max.y - c.mesh.position.y) / (c.mesh.scale.y || 1); }   // measured once, from a grown-up
+    const want = spring && c.young && !c.dead && headY;
+    if (want && !c.crown) {
+      const g = new THREE.Group(), ring = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.018, 4, 12), crownStem); ring.rotation.x = Math.PI / 2; g.add(ring);
+      for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283, f = new THREE.Mesh(daisyGeo, daisyMats[k % 3]); f.position.set(Math.cos(a) * 0.16, 0.02, Math.sin(a) * 0.16); g.add(f); }
+      g.position.y = headY - 0.08; c.mesh.add(g); c.crown = g;
+    } else if (!want && c.crown) { c.mesh.remove(c.crown); c.crown.children[0].geometry.dispose(); c.crown = null; }
+  }
+}
 function wearHats() {
-  markNamed(); umbrellas(); scarves(); handLanterns();
+  markNamed(); umbrellas(); scarves(); handLanterns(); flowerCrowns();
   for (const c of critters.list) {
     if (c.kind !== 'villager' || c.dead) continue;
     const craft = critters.craftOf(c) || '';
