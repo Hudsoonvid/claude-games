@@ -1936,8 +1936,10 @@ function makeBirdhouse() {   // a little house on a pole, with a round door
   bb.scale.set(1, 0.9, 1.3); bk.rotation.x = Math.PI / 2; bk.position.z = 0.08; bird.add(bb, bk); bird.scale.setScalar(1.8); bird.visible = false; g.add(bird);
   g.add(pole, box, top, door, perch); g.userData.bird = bird; g.userData.phase = Math.random() * 20; return g;
 }
+const decorFlags = [];
 function birdhouseTick(t) {   // a little bird comes and goes; bunting flutters in the breeze
-  for (const g of decorMeshes.values()) {
+  for (let k = decorFlags.length - 1; k >= 0; k--) if (!decorFlags[k].parent) decorFlags.splice(k, 1);
+  for (const g of [...decorMeshes.values(), ...decorFlags]) {
     if (g.userData.flags) g.userData.flags.forEach((f, i) => { f.rotation.x = Math.sin(t * 3 + i * 0.9) * 0.35; });
     const b = g.userData.bird; if (!b) continue;
     const c = (t + g.userData.phase) % 20, day = night < 0.6 && !world.raining;
@@ -2527,6 +2529,17 @@ function seasonTurned(prev) {   // what happens as one season gives way to the n
   if (now === 0 && state.hay?.length) { state.hay = []; syncHay(); }
   if (now === 2) sproutShrooms(); else if (state.shrooms?.length) { state.shrooms = []; syncShrooms(); }
   chronicle(`${SEASONS[now]} came`); if (critters.villages.length) state.festival = 'due'; migrate(now); tickClock();
+}
+const festBunting = new Map();
+function syncFestBunting() {   // from the turn of the season until the festival night is over, bunting hangs by each village fire
+  const on = state.festival === 'due' || typeof state.festival === 'number';
+  const want = new Set(on ? critters.villages.filter((v) => !v.ruin).map((v) => v.name) : []);
+  for (const [k, g] of festBunting) if (!want.has(k)) { grid.remove(g); festBunting.delete(k); }
+  for (const v of critters.villages) {
+    if (!want.has(v.name) || festBunting.has(v.name)) continue;
+    const x = Math.round(v.x) - 2, z = Math.round(v.z) + 2, g = makeBunting();
+    g.position.set(x + 0.5, world.groundY(x, z), z + 0.5); g.rotation.y = 0.6; grid.add(g); festBunting.set(v.name, g); decorFlags.push(g);
+  }
 }
 function festivals(dt) {
   if (state.festival === 'due' && night > 0.6) {
@@ -3687,7 +3700,7 @@ function frame(now) {
 
   statT += dt;
   if (statT > 0.5) {
-    statT = 0; if (selected || selectedVillage >= 0 || selectedDog) syncCard(); banners.sync(); syncClocks(); syncStalls(); syncStreetLamps(); syncScarecrows(); syncXmas(); syncEaves(); syncMaypoles(); syncHives(); syncLaundry(); syncSigns(); lightPumpkins(); lightStreetLamps();
+    statT = 0; if (selected || selectedVillage >= 0 || selectedDog) syncCard(); banners.sync(); syncClocks(); syncStalls(); syncStreetLamps(); syncScarecrows(); syncXmas(); syncEaves(); syncFestBunting(); syncMaypoles(); syncHives(); syncLaundry(); syncSigns(); lightPumpkins(); lightStreetLamps();
     critters.villages.forEach((v, i) => { // hamlets grow into villages and villages into towns
       const pop = critters.population(i), tier = pop >= 20 && v.hall ? 3 : pop >= 15 ? 2 : pop >= 6 ? 1 : 0;
       if (v.tier === undefined) v.tier = tier;
