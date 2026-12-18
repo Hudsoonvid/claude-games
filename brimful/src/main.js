@@ -3451,18 +3451,18 @@ function makeThumb() {
 }
 // inside claude.ai the viewer saves through the artifact's downloads capability; elsewhere a plain download link works
 const downloadsNs = window.claude?.use ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
-function takePhoto() {
-  photoDue = false;
-  // a postcard caption in the corner: the world's name and the day, in a soft rounded label
-  const src = renderer.domElement, out = document.createElement('canvas'); out.width = src.width; out.height = src.height;
-  const g2 = out.getContext('2d'); g2.drawImage(src, 0, 0); photoFilter(g2, out.width, out.height);
-  const sc = Math.max(1, src.width / 1400), title = state.name || 'Brimful', sub = dateLabel();
-  g2.font = `600 ${Math.round(22 * sc)}px Georgia, 'Times New Roman', serif`; const tw = g2.measureText(title).width;
-  g2.font = `${Math.round(14 * sc)}px system-ui, sans-serif`; const sw = g2.measureText(sub).width;
-  const pad = 14 * sc, bw = Math.max(tw, sw) + pad * 2, bh = 62 * sc, bx = 18 * sc, by = out.height - bh - 18 * sc;
-  g2.fillStyle = 'rgba(253, 249, 240, 0.86)'; g2.beginPath(); g2.roundRect(bx, by, bw, bh, 12 * sc); g2.fill();
-  g2.fillStyle = '#3a2e26'; g2.font = `600 ${Math.round(22 * sc)}px Georgia, 'Times New Roman', serif`; g2.fillText(title, bx + pad, by + 28 * sc);
-  g2.fillStyle = 'rgba(58, 46, 38, 0.7)'; g2.font = `${Math.round(14 * sc)}px system-ui, sans-serif`; g2.fillText(sub, bx + pad, by + 50 * sc);
+function framedPhoto(src) {   // an instant-camera print: a square-ish crop in a white frame, the name written underneath
+  const side = Math.min(src.width, src.height), m = Math.round(side * 0.06), foot = Math.round(side * 0.2);
+  const out = document.createElement('canvas'); out.width = side + m * 2; out.height = side + m + foot;
+  const g = out.getContext('2d'); g.fillStyle = '#fbf8f1'; g.fillRect(0, 0, out.width, out.height);
+  g.drawImage(src, (src.width - side) / 2, (src.height - side) / 2, side, side, m, m, side, side);
+  g.strokeStyle = 'rgba(0,0,0,0.12)'; g.lineWidth = 2; g.strokeRect(m, m, side, side);
+  g.fillStyle = '#3a3040'; g.textAlign = 'center'; g.font = `italic ${Math.round(foot * 0.32)}px 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive`;
+  g.fillText(state.name || 'Brimful', out.width / 2, side + m + foot * 0.45);
+  g.font = `${Math.round(foot * 0.16)}px system-ui, sans-serif`; g.fillStyle = 'rgba(58,48,64,0.6)'; g.fillText(dateLabel(), out.width / 2, side + m + foot * 0.75);
+  savePhoto(out);
+}
+function savePhoto(out) {
   out.toBlob(async (blob) => {
     if (!blob) { toast('Could not take a picture here'); return; }
     const filename = `${(state.name || 'brimful').replace(/[^\w -]+/g, '').trim() || 'brimful'} - ${dateLabel().replace(/[^\w ,-]+/g, '')}.png`;
@@ -3477,6 +3477,21 @@ function takePhoto() {
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     toast('Picture saved');
   }, 'image/png');
+}
+function takePhoto() {
+  photoDue = false;
+  // a postcard caption in the corner: the world's name and the day, in a soft rounded label
+  const src = renderer.domElement, out = document.createElement('canvas'); out.width = src.width; out.height = src.height;
+  if (photoStyle === 'polaroid') { framedPhoto(src); return; }
+  const g2 = out.getContext('2d'); g2.drawImage(src, 0, 0); photoFilter(g2, out.width, out.height);
+  const sc = Math.max(1, src.width / 1400), title = state.name || 'Brimful', sub = dateLabel();
+  g2.font = `600 ${Math.round(22 * sc)}px Georgia, 'Times New Roman', serif`; const tw = g2.measureText(title).width;
+  g2.font = `${Math.round(14 * sc)}px system-ui, sans-serif`; const sw = g2.measureText(sub).width;
+  const pad = 14 * sc, bw = Math.max(tw, sw) + pad * 2, bh = 62 * sc, bx = 18 * sc, by = out.height - bh - 18 * sc;
+  g2.fillStyle = 'rgba(253, 249, 240, 0.86)'; g2.beginPath(); g2.roundRect(bx, by, bw, bh, 12 * sc); g2.fill();
+  g2.fillStyle = '#3a2e26'; g2.font = `600 ${Math.round(22 * sc)}px Georgia, 'Times New Roman', serif`; g2.fillText(title, bx + pad, by + 28 * sc);
+  g2.fillStyle = 'rgba(58, 46, 38, 0.7)'; g2.font = `${Math.round(14 * sc)}px system-ui, sans-serif`; g2.fillText(sub, bx + pad, by + 50 * sc);
+  savePhoto(out);
 }
 $('bPhoto').onclick = (e) => { e.stopPropagation(); photoDue = true; };
 addEventListener('keydown', (e) => {
