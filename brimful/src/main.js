@@ -473,6 +473,7 @@ const MILESTONES = [
   ['cat', 'A cat about the village', () => cats.length > 0],
   ['swans', 'A pair of swans', () => swans.length > 0],
   ['photo', 'Take a photograph', () => (state.photos || 0) > 0],
+  ['story', 'A story by the fire', () => critters.list.some((c) => c.storyteller)],
   ['wedding', 'A village wedding', () => (state.weddings || 0) > 0],
   ['statue', 'A city raises a statue', () => critters.villages.some((v) => v.statue)],
   ['castle', 'Sandcastles on the beach', () => (state.castles || []).some((h) => !h[3])],
@@ -1136,6 +1137,19 @@ function chatBubbles() {   // a little speech bubble over anyone chatting, the t
   }
 }
 const lanternGlass = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.4, 0.5) }), lanternFrame = new THREE.MeshLambertMaterial({ color: 0x3a2a20 }), lgGlass = new THREE.BoxGeometry(0.1, 0.13, 0.1), lgCap = new THREE.BoxGeometry(0.13, 0.03, 0.13), lgLoop = new THREE.BoxGeometry(0.02, 0.12, 0.02);
+const basketMat = new THREE.MeshLambertMaterial({ color: 0xa8743a }), basketGeo = new THREE.CylinderGeometry(0.13, 0.1, 0.13, 8, 1, true), basketHandle = new THREE.TorusGeometry(0.1, 0.012, 4, 10, Math.PI), produceGeo = new THREE.SphereGeometry(0.05, 5, 4), produceMats = [0xe8502a, 0xf0a030, 0x8ac44a, 0xd82a3a].map((c) => new THREE.MeshLambertMaterial({ color: c }));
+function harvestBaskets() {   // autumn: farmers walk about with baskets of produce
+  const autumn = state.seasons && Math.floor(state.year * 4) === 2;
+  for (const c of critters.list) {
+    if (c.kind !== 'villager') continue;
+    const want = autumn && !c.dead && !c.young && c.walk && night < 0.6 && !c.brolly && !c.lamp && critters.craftOf(c) === 'farmer';
+    if (want && !c.basket) {
+      const g = new THREE.Group(), b = new THREE.Mesh(basketGeo, basketMat), h = new THREE.Mesh(basketHandle, basketMat); basketMat.side = THREE.DoubleSide; h.position.y = 0.06; g.add(b, h);
+      for (let k = 0; k < 4; k++) { const f = new THREE.Mesh(produceGeo, produceMats[k]); f.position.set(Math.cos(k * 1.6) * 0.06, 0.06, Math.sin(k * 1.6) * 0.06); g.add(f); }
+      g.position.set(0.24, (headY || 1.2) * 0.4, 0.06); c.mesh.add(g); c.basket = g;
+    } else if (!want && c.basket) { c.mesh.remove(c.basket); c.basket = null; }
+  }
+}
 function handLanterns() {   // after dark, anyone out walking carries a little lantern
   for (const c of critters.list) {
     if (c.kind !== 'villager') continue;
@@ -1161,7 +1175,7 @@ function flowerCrowns() {   // spring: the children go about in daisy chains
   }
 }
 function wearHats() {
-  markNamed(); umbrellas(); scarves(); handLanterns(); flowerCrowns();
+  markNamed(); umbrellas(); scarves(); handLanterns(); flowerCrowns(); harvestBaskets();
   for (const c of critters.list) {
     if (c.kind !== 'villager' || c.dead) continue;
     const craft = critters.craftOf(c) || '';
