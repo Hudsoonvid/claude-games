@@ -2206,6 +2206,10 @@ function dogTick(dt) {
     }
     let tx = o ? o.x - Math.sin(o.heading || 0) * 0.9 + 0.4 : d.x, tz = o ? o.z - Math.cos(o.heading || 0) * 0.9 : d.z;
     if (d.chase) { const h = d.chase.hen; tx = h.x; tz = h.z; if (Math.hypot(h.x - d.x, h.z - d.z) < 2.5) scare(h, d); }
+    if (!d.chase && night < 0.5) {   // children at play: the dog bounds along with them
+      if (!d.play || !d.play.playing || d.play.dead || Math.hypot(d.play.x - d.x, d.play.z - d.z) > 18) d.play = Math.random() < dt * 0.5 ? critters.list.find((c) => c.kind === 'villager' && c.young && c.playing && !c.dead && c.vid === critters.villages.indexOf(d.v) && Math.hypot(c.x - d.x, c.z - d.z) < 16) || null : d.play && d.play.playing ? d.play : null;
+      if (d.play) { tx = d.play.x + 0.6; tz = d.play.z + 0.6; }
+    } else d.play = null;
     const dx = tx - d.x, dz = tz - d.z, dist = Math.hypot(dx, dz), asleep = night > 0.7 && (!o || !o.walk);
     if (dist > 14) { d.x = tx; d.z = tz; d.y = world.groundY(tx | 0, tz | 0); }   // caught up off-screen
     const moving = !asleep && dist > 0.5;
@@ -3195,7 +3199,7 @@ function syncCard() {
     const d = selectedDog, o = d.owner; if (!dogs.includes(d)) { selectedDog = null; inspect(null); return; }
     const nm = $('cardName'); nm.contentEditable = 'false'; nm.title = '';
     nm.textContent = `${d.name}, ${o?.name ? o.name + '\u2019s' : 'a village'} dog`;
-    $('cardWhat').textContent = night > 0.7 && (!o || !o.walk) ? 'Curled up asleep' : d.chase ? 'Chasing the hens!' : d.sit > 0.6 ? `Sitting by ${o?.name || 'its person'}, tail wagging` : `Trotting at ${o?.name || 'its person'}\u2019s heels`;
+    $('cardWhat').textContent = night > 0.7 && (!o || !o.walk) ? 'Curled up asleep' : d.chase ? 'Chasing the hens!' : d.play ? 'Playing with the children' : d.sit > 0.6 ? `Sitting by ${o?.name || 'its person'}, tail wagging` : `Trotting at ${o?.name || 'its person'}\u2019s heels`;
     $('cardWhat').textContent += ` · ${d.v.name}`;
     return;
   }
