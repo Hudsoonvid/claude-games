@@ -2741,7 +2741,7 @@ function litterTick(dt) {
   if (season === 0 && Math.random() < dt * 0.05) for (const m of [...dogs, ...cats]) {
     if (m.litter === state.yearN || litter.some((y) => y.mom === m)) continue;
     m.litter = state.yearN; const isDog = dogs.includes(m), n = 2 + (Math.random() * 2 | 0);
-    for (let k = 0; k < n; k++) { const g = isDog ? makeDog(Math.floor(Math.random() * 4)) : makeCat(Math.floor(Math.random() * 4)); g.scale.setScalar(isDog ? 0.75 : 0.75); grid.add(g); litter.push({ g, mom: m, pup: isDog ? 'puppy' : 'kitten', x: m.x, z: m.z, y: m.y, a: (k - (n - 1) / 2) * 0.8, r: 0.8 + k * 0.35 }); }
+    for (let k = 0; k < n; k++) { const g = isDog ? makeDog(Math.floor(Math.random() * 4)) : makeCat(Math.floor(Math.random() * 4)); g.scale.setScalar(0.75); g.traverse((o) => { if (o.material === petHitMat) o.scale.multiplyScalar(2); }); grid.add(g); litter.push({ g, mom: m, pup: isDog ? 'puppy' : 'kitten', x: m.x, z: m.z, y: m.y, a: (k - (n - 1) / 2) * 0.8, r: 0.8 + k * 0.35 }); }
     if (booted) chronicle(`${m.name} had ${isDog ? 'puppies' : 'kittens'} in ${m.v.name}`);
     break;
   }
