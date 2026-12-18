@@ -502,7 +502,7 @@ function renderCensus() {
   if ($('censusVillages').innerHTML !== vilHtml) $('censusVillages').innerHTML = vilHtml;
   $('censusDate').textContent = dateLabel(); drawGraph(); renderMilestones();
   $('censusChron').innerHTML = state.chron.length ? state.chron.slice(-8).reverse().map((e) => `<li><small>${e.d}</small>${e.t}${e.n > 1 ? ` <b>×${e.n}</b>` : ''}</li>`).join('') : '<li class="zero">Nothing has happened yet.</li>';
-  $('censusWorld').innerHTML = (state.seasons ? row('Season', SEASONS[Math.floor(state.year * 4)]) : '') + row('Type', (WORLD_TYPES.find((t) => t[0] === state.preset) || [0, state.preset])[1]) + row('Seed', state.seed || '—') + row('Size', `${W} × ${D}`) + row('Water', Math.round(world.totalWater())) + row('Trees', Math.round(world.count(WOOD) / 5)) + row('Huts', Math.round(world.count(19))) + (hens.length || dogs.length || cats.length ? row('Farmyard', [hens.length && `${hens.length} hen${hens.length > 1 ? 's' : ''}`, dogs.length && `${dogs.length} dog${dogs.length > 1 ? 's' : ''}`, cats.length && `${cats.length} cat${cats.length > 1 ? 's' : ''}`].filter(Boolean).join(' · ')) : '') + (state.shrooms?.length ? row('Fairy rings', state.shrooms.length) : '');
+  $('censusWorld').innerHTML = (state.seasons ? row('Season', SEASONS[Math.floor(state.year * 4)]) : '') + row('Type', (WORLD_TYPES.find((t) => t[0] === state.preset) || [0, state.preset])[1]) + row('Weather', forecast()) + row('Seed', state.seed || '—') + row('Size', `${W} × ${D}`) + row('Water', Math.round(world.totalWater())) + row('Trees', Math.round(world.count(WOOD) / 5)) + row('Huts', Math.round(world.count(19))) + (hens.length || dogs.length || cats.length ? row('Farmyard', [hens.length && `${hens.length} hen${hens.length > 1 ? 's' : ''}`, dogs.length && `${dogs.length} dog${dogs.length > 1 ? 's' : ''}`, cats.length && `${cats.length} cat${cats.length > 1 ? 's' : ''}`].filter(Boolean).join(' · ')) : '') + (state.shrooms?.length ? row('Fairy rings', state.shrooms.length) : '');
 }
 $('bWorld').onclick = (e) => { e.stopPropagation(); openSheet('worlds'); };
 $('bSet').onclick = (e) => { e.stopPropagation(); openSheet('settings'); };
@@ -2440,6 +2440,18 @@ function firework(x, y, z, big = false) {
     sound.boom(0.08, 0.6, 600); return true;
   });
 }
+function pickWeather(season) {   // the next spell of weather, decided ahead so the census can forecast it
+  const r = Math.random();
+  if (season === 3) return r < 0.65 ? 'snow' : 'clear';
+  if (season === 1) return r < 0.15 ? 'storm' : r < 0.3 ? 'rain' : 'clear';
+  return r < 0.4 ? 'rain' : 'clear';
+}
+function forecast() {
+  const now = world.snowing ? 'Snowing' : state.storm ? 'Stormy' : world.raining ? 'Raining' : state.dust ? 'Dust storm' : 'Fair';
+  const wx = state.nextWx, soon = state.weatherT < 25 ? 'soon' : 'later';
+  const next = !wx || (wx === 'clear' && now === 'Fair') ? 'more of the same' : wx === 'clear' ? `clearing ${soon}` : wx === 'snow' ? `snow ${soon}` : wx === 'storm' ? `a storm ${soon}` : `rain ${soon}`;
+  return `${now}, ${next}`;
+}
 function seasonTurned(prev) {   // what happens as one season gives way to the next
   const now = Math.floor(state.year * 4);
   if (prev === 3) state.yearN++;
@@ -3447,11 +3459,11 @@ function frame(now) {
         else if (on) { setRain(false); state.weatherT = 70 + Math.random() * 110; }
         else if (!calm && (state.dry || 0) > 0.3 && season !== 3 && r < 0.35) { state.dust = true; state.weatherT = 40 + Math.random() * 40; chronicle('A dust storm blew in'); }   // dry lands get dust instead of rain
         else {
-          if (season === 3) { if (r < 0.65) setRain(false, false, true); }
-          else if (season === 1) { if (r < 0.15) setRain(true, true); else if (r < 0.3) setRain(true); }
-          else if (r < 0.4) setRain(true);
+          const wx = state.nextWx || pickWeather(season);   // what the forecast promised
+          if (wx === 'snow') setRain(false, false, true); else if (wx === 'storm') setRain(true, true); else if (wx === 'rain') setRain(true);
           state.weatherT = (world.raining || world.snowing) ? 35 + Math.random() * 45 : 60 + Math.random() * 60;
         }
+        state.nextWx = world.raining || world.snowing ? 'clear' : pickWeather(Math.floor(state.year * 4));
       }
     }
     if (state.storm && !calm && Math.random() < dt * 0.22) { const x = 2 + ri(W - 4), z = 2 + ri(D - 4); strike({ x, y: Math.max(world.groundY(x, z), Math.ceil(world.cs[x + z * W])), z }); }
