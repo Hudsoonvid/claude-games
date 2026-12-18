@@ -2961,18 +2961,18 @@ function useTool(first) {
       break;
     case 'comet':
       if (!first) break;
-      state.comet = { from: state.day + state.tod - 1.2, dir: [rnd() - 0.5, 0.13 + rnd() * 0.12, rnd() - 0.5] };   // already near its brightest; it fades over the next two days
+      wowAt = { x: W / 2, z: D / 2, r: 999, until: performance.now() + 6000 }; state.comet = { from: state.day + state.tod - 1.2, dir: [rnd() - 0.5, 0.13 + rnd() * 0.12, rnd() - 0.5] };   // already near its brightest; it fades over the next two days
       toast(night > 0.5 ? 'A comet hangs in the sky' : 'A comet will show once it is dark'); chronicle('A comet was called into the sky');
       if (night > 0.5) { const d = state.comet.dir; camGoal.yaw = Math.atan2(-d[0], -d[2]); camGoal.pitch = 0.12; camGoal.look = 0.35; }   // turn to face it sound.blip(440, 1.2, 'sine', 0.04);
       break;
     case 'starfall':
       if (!first) break;
       if (night < 0.6) { toast('Shooting stars need a dark sky: try this at night'); break; }
-      state.starfallT = 30; toast('Make a wish'); chronicle('Stars fell across the night sky');
+      wowAt = { x: W / 2, z: D / 2, r: 999, until: performance.now() + 6000 }; state.starfallT = 30; toast('Make a wish'); chronicle('Stars fell across the night sky');
       break;
     case 'aurora':
       if (!first) break;
-      state.auroraT = 120; sound.blip(660, 0.6, 'sine', 0.05); setTimeout(() => sound.blip(990, 0.8, 'sine', 0.04), 250);
+      wowAt = { x: W / 2, z: D / 2, r: 999, until: performance.now() + 6000 }; state.auroraT = 120; sound.blip(660, 0.6, 'sine', 0.05); setTimeout(() => sound.blip(990, 0.8, 'sine', 0.04), 250);
       toast(night > 0.5 ? 'The northern lights unfurl overhead' : 'The northern lights will show once it is dark'); chronicle('The northern lights were called down');
       break;
     case 'lighthouse':
