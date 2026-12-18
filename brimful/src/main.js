@@ -3561,7 +3561,7 @@ function villageCard(i) {
   couples = Math.floor(couples / 2);   // each spouse counted once per pair
   const craftText = Object.entries(crafts).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${k}${n > 1 ? 's' : ''}`).join(', ');
   $('cardWhat').textContent = `${pop} ${pop === 1 ? 'person' : 'people'}` + (craftText ? ` (${craftText})` : '') + (built.length ? ` · has ${built.length > 1 ? built.slice(0, -1).join(', ') + ' and ' + built.at(-1) : built[0]}` : '') + (links.length ? ` · road to ${links.join(' and ')}` : '')
-    + (boats.some((b) => b.v === v) ? ` · a rowboat${b0(v)}` : '') + (v.fish ? ` · ${v.fish} fish landed` : '') + (couples || kids ? ` · ${[couples && `${couples} couple${couples > 1 ? 's' : ''}`, kids && `${kids} child${kids > 1 ? 'ren' : ''}`].filter(Boolean).join(', ')}` : '');
+    + (boats.some((b) => b.v === v) ? ` · a rowboat${b0(v)}` : '') + (v.fish ? ` · ${v.fish} fish landed` : '') + (couples || kids ? ` · ${[couples && `${couples} couple${couples > 1 ? 's' : ''}`, kids && `${kids} child${kids > 1 ? 'ren' : ''}`].filter(Boolean).join(', ')}` : '') + (state.wish?.v === v.name ? ` · ★ ${WISHES.find((q) => q.id === state.wish.id)?.text || ''}` : '');
 }
 function b0(v) { const b = boats.find((o) => o.v === v); return b.mode === 'fish' ? ' out fishing' : b.mode === 'moored' ? ' moored' : ' on the water'; }
 // renaming a village: click its name on the card, type, press Enter
@@ -3649,8 +3649,11 @@ const endPointer = (e) => {
   if (downAt && state.tool === 'look' && !critters.possessed && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6 && performance.now() - downAt.t < 500) {
     state.mx = e.clientX; state.my = e.clientY;
     const r = gridRay(), c = critters.pick(r.o, r.d);
+    const wishHit = wishSprite?.visible ? raycaster.intersectObject(wishSprite)[0] : null;   // the wish bubble opens its village's card
+    let wishOpen = false; if (wishHit) { const i = critters.villages.findIndex((q) => q.name === state.wish?.v); if (i >= 0) { inspectVillage(i); wishOpen = true; } }
     const pets = [...dogs, ...cats, ...hens, ...swans], dogHit = pets.length ? raycaster.intersectObjects(pets.map((d) => d.g), true)[0] : null;   // a dog or hen under the cursor beats a villager close by
-    if (c && !dogHit) inspect(c);
+    if (wishOpen) { /* its village's card is open */ }
+    else if (c && !dogHit) inspect(c);
     else if (dogHit) { let g = dogHit.object; while (g && !pets.some((d) => d.g === g)) g = g.parent; const d = pets.find((q) => q.g === g); if (d?.swan) { selected = null; selectedVillage = -1; selectedDog = d; inspect(null); sound.blip(440, 0.25, 'triangle', 0.025); }
     else if (d?.hen || d?.prey !== undefined) { selected = null; selectedVillage = -1; selectedDog = d; inspect(null); if (d.hen) sound.blip(900, 0.08, 'square', 0.02); else { sound.meow(); fx.burst(d.x, d.y + 0.6, d.z, 6, 0xff8aa8, 0.9); if (d.mode === 'nap' && night < 0.6) d.t = 0; } } else if (d) inspectDog(d); }
     else {   // no creature under the click: perhaps a village banner
