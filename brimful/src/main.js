@@ -301,6 +301,7 @@ const TOOLS = [
   { id: 'sinkhole', tab: 'powers', label: 'Sinkhole', type: 'landform', form: 'sinkhole', color: '#6a5a4a', glyph: '◡', gc: '#fff' },
   { id: 'season', tab: 'powers', label: 'Next season', type: 'season', color: '#c8a060', glyph: '◔', gc: '#fff' },
   { id: 'rainbow', tab: 'powers', label: 'Rainbow', type: 'rainbow', color: '#f6c0d8', glyph: '⌒' },
+  { id: 'petals', tab: 'powers', label: 'Petal shower', type: 'petals', color: '#f8d0e0', glyph: '❀', gc: '#d05080' },
   { id: 'fireworks', tab: 'powers', label: 'Fireworks', type: 'fireworks', color: '#2a2440', glyph: '✺', gc: '#ffb0d0' },
   { id: 'comet', tab: 'powers', label: 'Comet', type: 'comet', color: '#1e2448', glyph: '☄', gc: '#bfe4ff' },
   { id: 'starfall', tab: 'powers', label: 'Starfall', type: 'starfall', color: '#2a3058', glyph: '☆', gc: '#ffe9a0' },
@@ -782,7 +783,7 @@ function newWorld(preset, w = W, d = D, seedText = randomSeed()) {
   try { unfollow(); } catch { /* not set up yet */ }
   state.seed = seedText;
   release(); resetScene();
-  state.preset = preset; state.name = ''; state.day = 1; state.yearN = 1; state.chron = []; state.hist = []; state.festival = null; state.away = {}; state.rainbow = 0; try { prints.length = 0; state.decor = []; syncDecor(); } catch { /* not set up yet */ } state.weddings = 0; weddingT = 60; state.petNames = {}; state.photos = 0; state.hay = []; try { syncHay(); } catch { /* not set up yet */ } state.shrooms = []; try { syncShrooms(); } catch { /* not set up yet */ } state.castles = []; try { syncCastles(); } catch { /* not set up yet */ } state.picnics = []; try { syncPicnics(); } catch { /* not set up yet */ } try { for (const a of [...swans, ...cygnets, ...hens, ...chicks, ...dogs, ...cats]) grid.remove(a.g); cygnets.length = 0; swans.length = hens.length = chicks.length = dogs.length = cats.length = 0; swanCd = 2; henCd = dogCd = catCd = 0; selectedDog = null; } catch { /* not set up yet */ } state.auroraT = 0; state.starfallT = 0; state.comet = null; state.ms = []; state.msQuiet = 2; state.dust = false; state.dustV = 0; state.dry = undefined; vents = []; ventT = 0; eruptT = 0; eruptCd = 90 + rnd() * 90; syncMills([]); syncLights([]); if (balloon) { grid.remove(balloon.g); balloon = null; } syncBridges([]); syncSnowmen([]); syncPumpkins([]);
+  state.preset = preset; state.name = ''; state.day = 1; state.yearN = 1; state.chron = []; state.hist = []; state.festival = null; state.away = {}; state.rainbow = 0; try { prints.length = 0; state.decor = []; syncDecor(); } catch { /* not set up yet */ } state.weddings = 0; weddingT = 60; state.petalT = 0; state.petNames = {}; state.photos = 0; state.hay = []; try { syncHay(); } catch { /* not set up yet */ } state.shrooms = []; try { syncShrooms(); } catch { /* not set up yet */ } state.castles = []; try { syncCastles(); } catch { /* not set up yet */ } state.picnics = []; try { syncPicnics(); } catch { /* not set up yet */ } try { for (const a of [...swans, ...cygnets, ...hens, ...chicks, ...dogs, ...cats]) grid.remove(a.g); cygnets.length = 0; swans.length = hens.length = chicks.length = dogs.length = cats.length = 0; swanCd = 2; henCd = dogCd = catCd = 0; selectedDog = null; } catch { /* not set up yet */ } state.auroraT = 0; state.starfallT = 0; state.comet = null; state.ms = []; state.msQuiet = 2; state.dust = false; state.dustV = 0; state.dry = undefined; vents = []; ventT = 0; eruptT = 0; eruptCd = 90 + rnd() * 90; syncMills([]); syncLights([]); if (balloon) { grid.remove(balloon.g); balloon = null; } syncBridges([]); syncSnowmen([]); syncPumpkins([]);
   critters.clear();
   if (w !== WM.W || d !== WM.D) world.resize(w, d);
   const villages = generate(world, preset, seedText);
@@ -1440,6 +1441,7 @@ function boatTick(dt) {
 const LEAVES = 180, leafGeo = new THREE.PlaneGeometry(0.26, 0.18);
 const leafMesh = new THREE.InstancedMesh(leafGeo, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), LEAVES);
 leafMesh.frustumCulled = false; for (let i = 0; i < LEAVES; i++) leafMesh.setColorAt(i, new THREE.Color(0xd9622b)); leafMesh.count = 0; grid.add(leafMesh);   // the colour buffer exists before the shader compiles
+const showerCols = [0xffc0d8, 0xffffff, 0xf8a0c0, 0xffe0ec].map((c) => new THREE.Color(c));
 const leafCols = [0xd9622b, 0xe8a032, 0xc0392b, 0xf0c040, 0xa8562a, 0xd88a2a].map((c) => new THREE.Color(c));
 const fallen = []; let leafAcc = 0, leafKey = '';
 const petalCols = new Map(); function petalCol(bio) { const c = Math.random() < 0.5 || !bio.flowers ? bio.petals : bio.flowers[(Math.random() * bio.flowers.length) | 0]; if (!petalCols.has(c)) petalCols.set(c, new THREE.Color(c)); return petalCols.get(c); }
@@ -1466,6 +1468,14 @@ function leavesTick(dt) {
     fallen.push({ x: x + Math.random(), y: y - 0.05, z: z + Math.random(), vx: 0, vz: 0, ph: Math.random() * 6.28, sp: 1.5 + Math.random() * 2, rest: -1, c: petal ? petalCol(bio) : leafCols[(Math.random() * leafCols.length) | 0], k: petal ? 0.6 : 1 });
   }
   if (leafAcc > 3) leafAcc = 3;
+  if (state.petalT > 0) {   // the Petal shower power
+    state.petalT -= dt;
+    for (let k = 0; k < 4; k++) if (Math.random() < dt * 12) {
+      const x = cx + (Math.random() * 2 - 1) * r, z = cz + (Math.random() * 2 - 1) * r; if (x < 1 || z < 1 || x > W - 2 || z > D - 2) continue;
+      if (fallen.length >= LEAVES) fallen.shift();
+      fallen.push({ x, y: world.groundY(x | 0, z | 0) + 6 + Math.random() * 6, z, vx: 0, vz: 0, ph: Math.random() * 6.28, sp: 1.5 + Math.random() * 2, rest: -1, c: showerCols[(Math.random() * showerCols.length) | 0], k: 0.6 });
+    }
+  }
   const wind = U.uWind.value, t = performance.now() / 1000;
   for (let i = fallen.length - 1; i >= 0; i--) {
     const f = fallen[i];
@@ -2972,7 +2982,7 @@ function useTool(first) {
     return;
   }
   let hit = pick();
-  if (!hit && (type === 'aurora' || type === 'fireworks' || type === 'rainbow' || type === 'starfall' || type === 'comet' || type === 'season')) { const x = Math.round(camGoal.tx + W / 2), z = Math.round(camGoal.tz + D / 2); hit = { p: { x, y: world.groundY(x, z), z } }; }   // a sky power works even when you click the sky
+  if (!hit && (type === 'aurora' || type === 'petals' || type === 'fireworks' || type === 'rainbow' || type === 'starfall' || type === 'comet' || type === 'season')) { const x = Math.round(camGoal.tx + W / 2), z = Math.round(camGoal.tz + D / 2); hit = { p: { x, y: world.groundY(x, z), z } }; }   // a sky power works even when you click the sky
   if (!hit) return;
   toolTick++;
   const R = state.size * 0.75, Ri = Math.ceil(R), p = hit.p, at = hit.c || p;
@@ -3222,6 +3232,10 @@ function useTool(first) {
       if (!state.seasons) { toast('Seasons are switched off in this world'); break; }
       const prev = Math.floor(state.year * 4); state.year = ((prev + 1) / 4 + 0.002) % 1; seasonTurned(prev);   // the usual festival, migration and chronicle
       sound.blip(520, 0.2, 'triangle', 0.05); setTimeout(() => sound.blip(780, 0.3, 'triangle', 0.05), 150);
+      break;
+    case 'petals':   // a soft shower of blossom drifting down all around
+      if (!first) break;
+      state.petalT = 25; chronicle('Petals drifted down over the land'); [659, 784, 988].forEach((f, k) => setTimeout(() => sound.blip(f, 0.5, 'sine', 0.03), k * 180));
       break;
     case 'fireworks': {   // a show: a volley of rockets from where you click, best after dark
       if (!first) break;
