@@ -471,6 +471,7 @@ const MILESTONES = [
   ['chicks', 'Chicks hatch in spring', () => chicks.length > 0],
   ['cat', 'A cat about the village', () => cats.length > 0],
   ['swans', 'A pair of swans', () => swans.length > 0],
+  ['wedding', 'A village wedding', () => (state.weddings || 0) > 0],
   ['cygnets', 'Cygnets on the water', () => cygnets.length > 0],
   ['chase', 'The dog chases the hens', () => hens.some((h) => h.flap > 0)],
   ['shrooms', 'A fairy ring of toadstools', () => (state.shrooms?.length || 0) > 0],
@@ -748,7 +749,7 @@ function newWorld(preset, w = W, d = D, seedText = randomSeed()) {
   try { unfollow(); } catch { /* not set up yet */ }
   state.seed = seedText;
   release(); resetScene();
-  state.preset = preset; state.name = ''; state.day = 1; state.yearN = 1; state.chron = []; state.hist = []; state.festival = null; state.away = {}; state.rainbow = 0; try { prints.length = 0; state.decor = []; syncDecor(); } catch { /* not set up yet */ } state.hay = []; try { syncHay(); } catch { /* not set up yet */ } state.shrooms = []; try { syncShrooms(); } catch { /* not set up yet */ } try { for (const a of [...swans, ...cygnets, ...hens, ...chicks, ...dogs, ...cats]) grid.remove(a.g); cygnets.length = 0; swans.length = hens.length = chicks.length = dogs.length = cats.length = 0; swanCd = 2; henCd = dogCd = catCd = 0; selectedDog = null; } catch { /* not set up yet */ } state.auroraT = 0; state.starfallT = 0; state.comet = null; state.ms = []; state.msQuiet = 2; state.dust = false; state.dustV = 0; state.dry = undefined; vents = []; ventT = 0; eruptT = 0; eruptCd = 90 + rnd() * 90; syncMills([]); syncLights([]); if (balloon) { grid.remove(balloon.g); balloon = null; } syncBridges([]); syncSnowmen([]); syncPumpkins([]);
+  state.preset = preset; state.name = ''; state.day = 1; state.yearN = 1; state.chron = []; state.hist = []; state.festival = null; state.away = {}; state.rainbow = 0; try { prints.length = 0; state.decor = []; syncDecor(); } catch { /* not set up yet */ } state.weddings = 0; weddingT = 60; state.hay = []; try { syncHay(); } catch { /* not set up yet */ } state.shrooms = []; try { syncShrooms(); } catch { /* not set up yet */ } try { for (const a of [...swans, ...cygnets, ...hens, ...chicks, ...dogs, ...cats]) grid.remove(a.g); cygnets.length = 0; swans.length = hens.length = chicks.length = dogs.length = cats.length = 0; swanCd = 2; henCd = dogCd = catCd = 0; selectedDog = null; } catch { /* not set up yet */ } state.auroraT = 0; state.starfallT = 0; state.comet = null; state.ms = []; state.msQuiet = 2; state.dust = false; state.dustV = 0; state.dry = undefined; vents = []; ventT = 0; eruptT = 0; eruptCd = 90 + rnd() * 90; syncMills([]); syncLights([]); if (balloon) { grid.remove(balloon.g); balloon = null; } syncBridges([]); syncSnowmen([]); syncPumpkins([]);
   critters.clear();
   if (w !== WM.W || d !== WM.D) world.resize(w, d);
   const villages = generate(world, preset, seedText);
@@ -1094,7 +1095,8 @@ function chatBubbles() {   // a little speech bubble over anyone chatting, the t
     const wow = wowAt && performance.now() < wowAt.until && !c.dead && Math.hypot(c.x - wowAt.x, c.z - wowAt.z) < 28 && Math.floor(performance.now() / 700 + (c.name?.length || 0)) % 3 !== 0;   // oohs and aahs at the fireworks
     const talking = wow || (c.chat && !c.dead && Math.floor((c.chat.until - c.age) / 1.6) % 2 === (c.chat.first ? 1 : 0));   // they take turns
     if (talking && !c.bubble) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: chatTex[0], depthWrite: false })); sp.scale.set(0.85, 0.85, 1); sp.position.y = (headY || 1.2) + 0.6; c.mesh.add(sp); c.bubble = sp; }
-    if (talking) c.bubble.material.map = wow ? chatTex[(Math.floor(performance.now() / 900) + (c.name?.length || 0)) % 2 ? 8 : 5] : chatTex[(Math.floor((c.chat.until - c.age) / 3.2) * 7 + (c.name?.length || 0)) % chatTex.length];
+    if (talking && c.chat?.love && !wow) c.bubble.material.map = chatTex[1];
+    else if (talking) c.bubble.material.map = wow ? chatTex[(Math.floor(performance.now() / 900) + (c.name?.length || 0)) % 2 ? 8 : 5] : chatTex[(Math.floor((c.chat.until - c.age) / 3.2) * 7 + (c.name?.length || 0)) % chatTex.length];
     else if (c.bubble) { c.mesh.remove(c.bubble); c.bubble.material.dispose(); c.bubble = null; }
   }
 }
@@ -2052,6 +2054,25 @@ function chickTick(dt, t) {
     if (moving) { const st = Math.min(d, dt * (d > 1 ? 2.4 : 1.2)); c.x += dx / d * st; c.z += dz / d * st; const gy = world.groundY(c.x | 0, c.z | 0); if (Math.abs(gy - c.y) <= 1.01) c.y += (gy - c.y) * Math.min(1, dt * 10); c.g.rotation.y = Math.atan2(dx, dz); }
     c.g.position.set(c.x, c.y + (moving ? Math.abs(Math.sin(t * 20 + c.a * 9)) * 0.05 : 0), c.z);
   }
+}
+// ---- weddings: now and then two villagers of the same village are wed by the fire
+let weddingT = 60;
+function weddings(dt) {
+  if ((weddingT -= dt) > 0 || night > 0.6 || world.raining) return;
+  weddingT = 140 + Math.random() * 160;
+  const vi = Math.floor(Math.random() * critters.villages.length), v = critters.villages[vi]; if (!v || v.ruin) return;
+  const single = critters.list.filter((c) => c.kind === 'villager' && !c.dead && !c.young && c.vid === vi && !c.spouse && c.name && !c.swim);
+  if (single.length < 2) return;
+  const a = single[(Math.random() * single.length) | 0], b = single.filter((c) => c !== a)[(Math.random() * (single.length - 1)) | 0];
+  a.spouse = b.name; b.spouse = a.name;
+  const hy = world.groundY(Math.round(v.x + 1.5), Math.round(v.z));   // they stand together by the village fire
+  a.x = v.x + 1.2; a.z = v.z; a.y = hy + 0.02; b.x = v.x + 2; b.z = v.z; b.y = hy + 0.02; a.vy = b.vy = 0;
+  const len = 9; a.chat = { o: b, until: a.age + len, first: true, love: true }; b.chat = { o: a, until: b.age + len, love: true };
+  const y = world.groundY(Math.round(v.x), Math.round(v.z));
+  for (let k = 0; k < 4; k++) setTimeout(() => fx.burst(v.x + (Math.random() - 0.5) * 3, y + 2, v.z + (Math.random() - 0.5) * 3, 16, [0xffc0d8, 0xffffff, 0xffe0a0][k % 3], 2.2, 0.3), k * 400);
+  [784, 659, 523, 659, 784, 1047].forEach((f, k) => setTimeout(() => sound.blip(f, 0.9, 'sine', 0.03), k * 280));   // wedding bells
+  chronicle(`${a.name} and ${b.name} of ${v.name} were wed`);
+  state.weddings = (state.weddings || 0) + 1;
 }
 function henTick(dt) {
   if ((henCd -= dt) <= 0) {
@@ -3163,7 +3184,7 @@ function syncCard() {
   const nm = $('cardName'); nm.contentEditable = 'plaintext-only'; nm.title = selected.kind === 'villager' ? 'Click to rename' : 'Click to give it a name';
   if (document.activeElement !== nm) nm.textContent = selected.kind === 'villager' && selected.name ? `${selected.name} of ${vil ? vil.name : 'nowhere yet'}${craft ? ', ' + craft : ''}` : selected.name ? `${selected.name} the ${k}` : an + k;
   const dog = dogs.find((d) => d.owner === selected);
-  $('cardWhat').textContent = describe(selected, world, night) + (dog ? ` · with ${dog.name} the dog${dog.chase ? ', who is chasing the hens' : ''}` : '');
+  $('cardWhat').textContent = describe(selected, world, night) + (selected.spouse ? ` \u00b7 married to ${selected.spouse}` : '') + (dog ? ` · with ${dog.name} the dog${dog.chase ? ', who is chasing the hens' : ''}` : '');
 }
 $('cardRide').onclick = () => { if (selected && !selected.dead) { const c = selected; unfollow(); inspect(null); possess(c); } };
 $('cardFollow').onclick = () => { if (follow) { unfollow(); return; } if (selected && !selected.dead) { follow = selected; $('cardFollow').textContent = 'Following'; if (camGoal.dist > 40) camGoal.dist = 30; } };
@@ -3448,7 +3469,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); birdhouseTick(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); swanTick(dt * state.speed); henTick(dt * state.speed); dogTick(dt * state.speed); catTick(dt * state.speed); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); birdhouseTick(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); weddings(dt * state.speed); swanTick(dt * state.speed); henTick(dt * state.speed); dogTick(dt * state.speed); catTick(dt * state.speed); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
@@ -3752,4 +3773,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { swans, cygnets, swanTick, hens, dogs, chicks, cats, inspectDog, sproutShrooms, shroomMeshes, sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, syncSigns, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { weddings, swans, cygnets, swanTick, hens, dogs, chicks, cats, inspectDog, sproutShrooms, shroomMeshes, sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, syncSigns, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
