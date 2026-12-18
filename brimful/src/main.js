@@ -2202,6 +2202,15 @@ function weddings(dt) {
   chronicle(`${a.name} and ${b.name} of ${v.name} were wed`);
   state.weddings = (state.weddings || 0) + 1;
 }
+let owlT = 8;
+function owlHoots(dt) {   // on dark nights an owl near the camera calls: hoo... hoo-hoo
+  if ((owlT -= dt) > 0 || night < 0.65 || world.raining || !booted) return;
+  owlT = 9 + Math.random() * 16;
+  const cx = cam.tx + W / 2, cz = cam.tz + D / 2, owl = critters.list.find((c) => c.kind === 'owl' && !c.dead && Math.hypot(c.x - cx, c.z - cz) < 35);
+  if (!owl) return;
+  const vol = 0.04 * (1 - Math.hypot(owl.x - cx, owl.z - cz) / 35), f = 330 + Math.random() * 40;
+  [[0, 0.5], [700, 0.25], [1000, 0.45]].forEach(([at, len]) => setTimeout(() => sound.hoot(f, len, vol), at));
+}
 function henTick(dt) {
   if ((henCd -= dt) <= 0) {
     henCd = 3;   // match the flock to the village
@@ -3615,7 +3624,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); birdhouseTick(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); weddings(dt * state.speed); swanTick(dt * state.speed); henTick(dt * state.speed); dogTick(dt * state.speed); catTick(dt * state.speed); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); birdhouseTick(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); weddings(dt * state.speed); owlHoots(dt); swanTick(dt * state.speed); henTick(dt * state.speed); dogTick(dt * state.speed); catTick(dt * state.speed); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);

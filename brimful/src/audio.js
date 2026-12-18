@@ -47,6 +47,14 @@ export class Sound {
     o.connect(g).connect(this.master); o.start(); o.stop(ctx.currentTime + dur + 0.02);
   }
 
+  hoot(f = 340, len = 0.4, vol = 0.04) {   // a soft, breathy owl note that falls a little
+    const ctx = this.ctx; if (!ctx) return;
+    const t = ctx.currentTime + 0.01, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(f * 1.04, t); o.frequency.linearRampToValueAtTime(f * 0.9, t + len);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.06); g.gain.linearRampToValueAtTime(0, t + len);
+    o.connect(g); g.connect(this.master); g.connect(this.delay); o.start(t); o.stop(t + len + 0.02);
+  }
+
   meow(vol = 0.04) {   // a soft rising-then-falling mew
     const ctx = this.ctx; if (!ctx) return;
     const t = ctx.currentTime + 0.02, o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
