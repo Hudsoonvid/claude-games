@@ -745,7 +745,7 @@ const perf = {
 function populate(villages) {
   if (state.preset === 'bare') return;
   const area = (W * D) / 4096 * (TABLET ? 0.6 : 1), n = (k) => Math.max(1, Math.round(k * area));   // tablets get fewer creatures to animate
-  const left = { minnow: n(8), koi: n(2), duck: n(2), turtle: n(1), heron: n(1), frog: n(3), crab: n(3), mossback: n(4), rabbit: n(4), deer: n(2), fox: n(1), beaver: n(1), bear: area >= 1.5 ? n(0.5) : 0, wolf: area >= 1.5 ? n(1.5) : 0, bee: n(4), butterfly: n(5), songbird: n(3), owl: n(1), glimmer: n(6) };
+  const left = { minnow: n(8), koi: n(2), duck: n(2), turtle: n(1), heron: n(1), frog: n(3), crab: n(3), mossback: n(4), rabbit: n(4), deer: n(2), fox: n(1), beaver: n(state.preset === 'beaverponds' ? 5 : 1), bear: area >= 1.5 ? n(0.5) : 0, wolf: area >= 1.5 ? n(1.5) : 0, bee: n(4), butterfly: n(5), songbird: n(3), owl: n(1), glimmer: n(6) };
   let tries = 6000 * area;
   while (tries-- > 0 && Object.values(left).some((v) => v > 0)) {
     const x = 3 + rnd() * (W - 6), z = 3 + rnd() * (D - 6), gy = world.groundY(x, z), top = world.get(x | 0, gy - 1, z | 0);
@@ -765,7 +765,7 @@ function populate(villages) {
     }
   }
   // the newer animals live where their land is: camels on desert sand, goats on high rock, penguins on cold shores, flamingos in warm shallows
-  const want = { camel: n(1.5), goat: n(1.5), penguin: n(3), flamingo: n(state.preset === 'flamingoflats' ? 7 : 1.5), squirrel: n(2), hedgehog: n(1), seal: n(1.5), boar: n(1), moose: n(0.8), panda: n(1.5), crocodile: n(1), parrot: n(2.5) };
+  const want = { camel: n(1.5), goat: n(1.5), penguin: n(3), flamingo: n(state.preset === 'flamingoflats' ? 7 : 1.5), squirrel: n(2), hedgehog: n(1), seal: n(state.preset === 'birdcliffs' ? 4 : 1.5), boar: n(1), moose: n(0.8), panda: n(1.5), crocodile: n(1), parrot: n(2.5) };
   for (let t = 0; t < 3000 * area && Object.values(want).some((v) => v > 0); t++) {
     const x = 3 + rnd() * (W - 6), z = 3 + rnd() * (D - 6), gy = world.groundY(x, z), top = world.get(x | 0, gy - 1, z | 0), bio = BIO[world.biome[(x | 0) + (z | 0) * W]];
     const s = world.surfAt(x, z), dep = world.depthAt(x, z), warm = !bio.snowy && [4, 11, 13, 18, 37, 38, 44, 35].includes(world.biome[(x | 0) + (z | 0) * W]);
