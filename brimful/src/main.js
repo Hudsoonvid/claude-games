@@ -2323,6 +2323,11 @@ function drawMap(dt) {
   }
   g.putImageData(img, 0, 0);
   for (const v of critters.villages) { g.fillStyle = v.ruin ? '#777' : hex(v.colour); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.arc(v.x / sc, v.z / sc, 4, 0, 6.283); g.fill(); g.stroke(); }
+  g.font = '600 9px system-ui, sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round';
+  for (const v of critters.villages) {   // names, turned to read upright however the map is rotated
+    g.save(); g.translate(v.x / sc, v.z / sc); g.rotate(-mapAngle);
+    g.strokeStyle = 'rgba(40,28,20,.75)'; g.lineWidth = 3; g.strokeText(v.name, 0, -7); g.fillStyle = '#fff8ec'; g.fillText(v.name, 0, -7); g.restore();
+  }
   const vx = (camGoal.tx + W / 2) / sc, vz = (camGoal.tz + D / 2) / sc;   // where the camera is looking
   g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2; g.strokeRect(vx - 8, vz - 8, 16, 16);
 }
