@@ -472,7 +472,7 @@ const MILESTONES = [
   ['cat', 'A cat about the village', () => cats.length > 0],
   ['swans', 'A pair of swans', () => swans.length > 0],
   ['wedding', 'A village wedding', () => (state.weddings || 0) > 0],
-  ['castle', 'Sandcastles on the beach', () => (state.castles || []).some((h) => h[3] !== 'leaves')],
+  ['castle', 'Sandcastles on the beach', () => (state.castles || []).some((h) => !h[3])],
   ['leafpile', 'Jumping in the leaf piles', () => critters.list.some((c) => c.playing === 'leaves')],
   ['cygnets', 'Cygnets on the water', () => cygnets.length > 0],
   ['chase', 'The dog chases the hens', () => hens.some((h) => h.flap > 0)],
@@ -1736,9 +1736,9 @@ const hayMat = new THREE.MeshLambertMaterial({ color: 0xd9b04a, flatShading: tru
 const shroomMeshes = new Map(), shroomStem = new THREE.MeshLambertMaterial({ color: 0xf2e8d6 }), shroomCaps = [0xc8382e, 0xb5552a, 0x9a6a44, 0xd8743a].map((c) => new THREE.MeshLambertMaterial({ color: c })), shroomSpot = new THREE.MeshLambertMaterial({ color: 0xfff8ee });
 const shroomStemGeo = new THREE.CylinderGeometry(0.05, 0.065, 0.22, 6), shroomCapGeo = new THREE.SphereGeometry(0.15, 8, 5, 0, 6.283, 0, 1.4), shroomSpotGeo = new THREE.SphereGeometry(0.03, 4, 3);
 // sandcastles: built on the beaches near villages in summer, washed away by autumn
-const castleMeshes = new Map(), castleSand = new THREE.MeshLambertMaterial({ color: 0xe6cf92 }), castleFlag = new THREE.MeshBasicMaterial({ color: 0xe0504a, side: THREE.DoubleSide });
-function makeCastle() {
-  const g = new THREE.Group(), base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.18, 8), castleSand); base.position.y = 0.09; g.add(base);
+const castleMeshes = new Map(), castleSnow = new THREE.MeshLambertMaterial({ color: 0xc8dcf0 }), castleSandMat = new THREE.MeshLambertMaterial({ color: 0xe6cf92 }), castleFlag = new THREE.MeshBasicMaterial({ color: 0xe0504a, side: THREE.DoubleSide });
+function makeCastle(snow) {
+  const castleSand = snow ? castleSnow : castleSandMat, g = new THREE.Group(), base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.18, 8), castleSand); base.position.y = 0.09; g.add(base);
   for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.4, t = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.32, 6), castleSand); t.position.set(Math.cos(a) * 0.28, 0.34, Math.sin(a) * 0.28); g.add(t); const c = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.12, 6), castleSand); c.position.set(Math.cos(a) * 0.28, 0.56, Math.sin(a) * 0.28); g.add(c); }
   const keep = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.42, 0.22), castleSand); keep.position.y = 0.39; g.add(keep);
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.22, 3), crowMats.pole); pole.position.y = 0.71; g.add(pole);
@@ -1755,7 +1755,20 @@ function makeLeafPile() {   // a heap of autumn leaves
 function syncCastles() {
   const list = state.castles || [], want = new Set(list.map((h) => h.join(',')));
   for (const [k, g] of castleMeshes) if (!want.has(k)) { grid.remove(g); castleMeshes.delete(k); }
-  for (const h of list) { const k = h.join(','); if (castleMeshes.has(k)) continue; const g = h[3] === 'leaves' ? makeLeafPile() : makeCastle(); g.position.set(h[0] + 0.5, h[1], h[2] + 0.5); g.rotation.y = (h[0] * 3 + h[2]) % 6; grid.add(g); castleMeshes.set(k, g); }
+  for (const h of list) { const k = h.join(','); if (castleMeshes.has(k)) continue; const g = h[3] === 'leaves' ? makeLeafPile() : makeCastle(h[3] === 'snow'); g.position.set(h[0] + 0.5, h[1], h[2] + 0.5); g.rotation.y = (h[0] * 3 + h[2]) % 6; grid.add(g); castleMeshes.set(k, g); }
+}
+function buildSnowForts() {   // winter: the children pile up a snow fort near each village
+  state.castles = [];
+  for (const v of critters.villages) {
+    if (v.ruin || state.castles.length >= 4) continue;
+    for (let k = 0; k < 80; k++) {
+      const x = Math.round(v.x + (Math.random() - 0.5) * 14), z = Math.round(v.z + (Math.random() - 0.5) * 14); if (x < 2 || z < 2 || x > W - 3 || z > D - 3 || Math.hypot(x - v.x, z - v.z) < 3) continue;
+      const y = world.groundY(x, z), m = world.get(x, y, z); const below = world.get(x, y - 1, z); if (!OPAQUE[below] || below === LEAF || below === WOOD || below === 16 || below === 15 || world.wet(x, y, z) || (m !== 0 && m !== TUFT && m !== SNOW)) continue;
+      state.castles.push([x, y, z, 'snow']); break;
+    }
+  }
+  syncCastles();
+  if (state.castles.length && booted) chronicle('The children built snow forts');
 }
 function rakeLeaves() {   // autumn: a leaf pile on open grass near each village
   state.castles = [];
@@ -2596,7 +2609,7 @@ function seasonTurned(prev) {   // what happens as one season gives way to the n
   if (prev === 3) state.yearN++;
   if (now === 0 && state.hay?.length) { state.hay = []; syncHay(); }
   if (now === 2) sproutShrooms(); else if (state.shrooms?.length) { state.shrooms = []; syncShrooms(); }
-  if (now === 1) buildCastles(); else if (now === 2) rakeLeaves(); else if (state.castles?.length) { state.castles = []; syncCastles(); }
+  if (now === 1) buildCastles(); else if (now === 2) rakeLeaves(); else if (now === 3) buildSnowForts(); else if (state.castles?.length) { state.castles = []; syncCastles(); }
   chronicle(`${SEASONS[now]} came`); if (critters.villages.length) state.festival = 'due'; migrate(now); tickClock();
 }
 const festBunting = new Map();
@@ -3905,4 +3918,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { buildCastles, rakeLeaves, weddings, swans, cygnets, swanTick, hens, dogs, chicks, cats, inspectDog, sproutShrooms, shroomMeshes, sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, syncSigns, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { buildSnowForts, buildCastles, rakeLeaves, weddings, swans, cygnets, swanTick, hens, dogs, chicks, cats, inspectDog, sproutShrooms, shroomMeshes, sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, syncSigns, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
