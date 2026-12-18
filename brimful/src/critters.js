@@ -298,7 +298,7 @@ export function describe(c, world, night) {
     if (c.circle && c.storyteller) return 'Telling a story by the fire';
     if (c.circle) return c.vid != null && describe.ctx?.bonfires?.[describe.ctx.villages?.[c.vid]?.name] ? 'Round the bonfire' : 'Gathered round the fire';
     if (c.atMarket) return 'At the market';
-    if (c.playing) return c.playing === 'fly' ? 'Chasing a butterfly' : c.playing === 'sand' ? (c.sand?.snow ? 'Building a snow fort' : 'Building a sandcastle') : c.playing === 'leaves' ? 'Jumping in the leaves' : c.playing === 'puddle' ? 'Splashing in the puddles' : 'Playing tag';
+    if (c.playing) return c.playing === 'fly' ? 'Chasing a butterfly' : c.playing === 'sand' ? (c.sand?.snow ? 'Building a snow fort' : 'Building a sandcastle') : c.playing === 'leaves' ? 'Jumping in the leaves' : c.playing === 'puddle' ? 'Splashing in the puddles' : c.playing === 'angel' ? 'Making a snow angel' : 'Playing tag';
     if (c.stargazing) return 'Lying out under the stars';
     if (c.sitting) return c.bench?.key.startsWith('picnic') ? 'Having a picnic' : c.bench?.key.startsWith('swing') ? 'On the swing' : c.bench?.key.startsWith('fountain') ? 'Sitting by the fountain' : c.bench?.key.startsWith('garden') ? 'Tending the vegetables' : 'Resting on a bench';
     if (night > 0.7) return 'Home for the night';
@@ -428,7 +428,7 @@ export class Critters {
     const m = c.mesh, u = m.userData, sp = Math.hypot(c.vx, c.vz);
     if (c.sitting && c.swingPos && c.bench?.key.startsWith('swing')) m.position.set(c.swingPos[0], c.swingPos[1], c.swingPos[2]);   // riding the swing seat
     else m.position.set(c.x, c.y - (c.sitting ? (c.bench?.key.startsWith('picnic') ? 0.45 : c.bench?.key.startsWith('swing') ? -0.1 : 0.22) : 0), c.z);   // sitting down on a bench
-    if (c.stargazing) m.position.y = c.y + 0.14;   // flat on their back, looking up
+    if (c.stargazing || c.angel) m.position.y = c.y + 0.14;   // flat on their back, looking up
     if (c.kind === 'villager') { // afloat: a boat appears under them
       const sf = this.world.surfAt(c.x, c.z), afloat = sf > 0 && c.y < sf + 0.15 && c.y > sf - 0.5 && this.world.depthAt(c.x, c.z) > 0.45;
       if (afloat && !u.boat && MODELS.boat) { u.boat = MODELS.boat.clone(true); u.boat.traverse((o) => { if (o.isMesh) { o.material = boatMat; o.castShadow = false; } }); u.boat.position.y = -0.1; u.boat.scale.setScalar(1.3); m.add(u.boat); }
@@ -448,7 +448,7 @@ export class Critters {
       if (u.halo) u.halo.material.opacity = (0.12 + night * 0.88) * (0.65 + 0.35 * Math.sin(c.t * 2.3));
     } else {
       const air = c.ground ? 0 : Math.max(-0.5, Math.min(0.5, c.vy * 0.06));
-      m.rotation.set(c.kind === 'villager' ? (c.stargazing ? -1.45 : 0) : -air, c.yaw + (c.kind === 'crab' ? 1.5708 : 0), Math.sin(c.t * 9) * 0.05 * Math.min(1, sp), 'YXZ');
+      m.rotation.set(c.kind === 'villager' ? (c.stargazing || c.angel ? -1.45 : 0) : -air, c.yaw + (c.kind === 'crab' ? 1.5708 : 0), Math.sin(c.t * 9) * 0.05 * Math.min(1, sp), 'YXZ');
       if (u.limbs) { const s = Math.sin(c.t * 10) * Math.min(1, sp) * 0.7; u.limbs[0].rotation.x = s; u.limbs[1].rotation.x = -s; if (u.limbs[3]) { u.limbs[2].rotation.x = -s; u.limbs[3].rotation.x = s; } }
       if (u.ears) { u.ears[0].rotation.x = u.ears[1].rotation.x = -0.12 - air + Math.sin(c.t * 1.3) * 0.05; }
     }
@@ -742,6 +742,12 @@ export class Critters {
       }
     }
     c.sitting = false;
+    if (c.young && this.night < 0.4 && this.winter && (c.angel || c.angelGo || rnd() < 0.15)) {   // winter: flop down in the snow and make an angel
+      if (c.angel && (c.angel.t -= 3) <= 0) { c.angel = null; c.angelGo = null; c.angelCd = c.age + 60; }
+      else if (!c.angelGo && !c.angel && !(c.angelCd > c.age)) { const a = rnd() * 6.28, x = c.x + Math.cos(a) * 3, z = c.z + Math.sin(a) * 3, gx = Math.floor(x), gz = Math.floor(z), y = this.world.groundY(gx, gz); if (!this.world.wet(gx, y, gz)) c.angelGo = { x, z }; }
+      if (c.angelGo && !c.angel) { const d = Math.hypot(c.angelGo.x - c.x, c.angelGo.z - c.z); if (d > 0.35) { c.walk = true; c.retarget = Math.max(0.25, d / 1.7 * 0.9); return Math.atan2(c.angelGo.x - c.x, c.angelGo.z - c.z); } c.angel = { t: 6 + rnd() * 6 }; }
+      if (c.angel) { c.walk = false; c.playing = 'angel'; c.retarget = 1; return c.heading || ang; }
+    } else { c.angel = null; c.angelGo = null; }
     if (c.young && this.night < 0.4 && !this.world.raining && this.puddles?.length && (c.splash || rnd() < 0.4)) {   // after the rain: off to jump in the puddles
       if (c.splash && (c.splash.t -= 3) <= 0) c.splash = null;
       if (!c.splash) { const near = this.puddles.filter((q) => Math.hypot(q[0] - c.x, q[2] - c.z) < 14); if (near.length) { const q = near[ri(near.length)]; c.splash = { x: q[0], z: q[2], t: 10 + rnd() * 10 }; } }

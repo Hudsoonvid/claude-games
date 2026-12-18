@@ -478,6 +478,8 @@ const MILESTONES = [
   ['wedding', 'A village wedding', () => (state.weddings || 0) > 0],
   ['statue', 'A city raises a statue', () => critters.villages.some((v) => v.statue)],
   ['castle', 'Sandcastles on the beach', () => (state.castles || []).some((h) => !h[3])],
+  ['puddle', 'Splashing in the puddles', () => critters.list.some((c) => c.playing === 'puddle')],
+  ['angel', 'A snow angel', () => critters.list.some((c) => c.angel)],
   ['leafpile', 'Jumping in the leaf piles', () => critters.list.some((c) => c.playing === 'leaves')],
   ['snowfort', 'A snow fort in winter', () => (state.castles || []).some((h) => h[3] === 'snow')],
   ['cygnets', 'Cygnets on the water', () => cygnets.length > 0],
