@@ -294,6 +294,7 @@ export function describe(c, world, night) {
   if (k === 'villager') {
     if (wet) return 'Out in the boat' + ((c.meal || 0) < 2 ? ', fishing' : '');
     if (c.chat && !c.chat.o.dead) return c.chat.love ? 'Celebrating their wedding' : 'Chatting with ' + (c.chat.o.name || 'a neighbour');
+    if (c.circle && describe.ctx?.winter) return 'Singing carols by the fire';
     if (c.circle && c.storyteller) return 'Telling a story by the fire';
     if (c.circle) return c.vid != null && describe.ctx?.bonfires?.[describe.ctx.villages?.[c.vid]?.name] ? 'Round the bonfire' : 'Gathered round the fire';
     if (c.atMarket) return 'At the market';

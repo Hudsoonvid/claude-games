@@ -1127,10 +1127,12 @@ function chatBubbles() {   // a little speech bubble over anyone chatting, the t
     if (c.snooze) { const ph = (performance.now() / 2200 + (c.name?.length || c.x)) % 1; c.snooze.position.set(0.15 + ph * 0.2, (c.kind === 'villager' ? headY || 1.2 : 0.9) + 0.3 + ph * 0.5, 0); c.snooze.material.opacity = Math.sin(ph * Math.PI); }
     if (c.kind !== 'villager') continue;
     const wow = wowAt && performance.now() < wowAt.until && !c.dead && Math.hypot(c.x - wowAt.x, c.z - wowAt.z) < (wowAt.r || 28) && Math.floor(performance.now() / 700 + (c.name?.length || 0)) % 3 !== 0;   // oohs and aahs at the fireworks
-    const story = !wow && !c.chat && c.circle && !c.dead && storytellers.has(c) && Math.floor(performance.now() / 1300) % 4 !== 3;   // by the evening fire one of them spins a tale
-    const talking = wow || story || (c.chat && !c.dead && Math.floor((c.chat.until - c.age) / 1.6) % 2 === (c.chat.first ? 1 : 0));   // they take turns
+    const carol = !wow && !c.chat && c.circle && !c.dead && world.winter && Math.floor(performance.now() / 900 + (c.name?.length || 0)) % 3 !== 2;   // winter evenings: carols round the fire
+    const story = !carol && !wow && !c.chat && c.circle && !c.dead && !world.winter && storytellers.has(c) && Math.floor(performance.now() / 1300) % 4 !== 3;   // by the evening fire one of them spins a tale
+    const talking = wow || story || carol || (c.chat && !c.dead && Math.floor((c.chat.until - c.age) / 1.6) % 2 === (c.chat.first ? 1 : 0));   // they take turns
     if (talking && !c.bubble) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: chatTex[0], depthWrite: false })); sp.scale.set(0.85, 0.85, 1); sp.position.y = (headY || 1.2) + 0.6; c.mesh.add(sp); c.bubble = sp; }
-    if (story) c.bubble.material.map = chatTex[[0, 10, 8][Math.floor(performance.now() / 2600) % 3]];
+    if (carol) c.bubble.material.map = chatTex[3];
+    else if (story) c.bubble.material.map = chatTex[[0, 10, 8][Math.floor(performance.now() / 2600) % 3]];
     else if (talking && c.chat?.love && !wow) c.bubble.material.map = chatTex[1];
     else if (talking) c.bubble.material.map = wow ? chatTex[(Math.floor(performance.now() / 900) + (c.name?.length || 0)) % 2 ? 8 : 5] : chatTex[(Math.floor((c.chat.until - c.age) / 3.2) * 7 + (c.name?.length || 0)) % chatTex.length];
     else if (c.bubble) { c.mesh.remove(c.bubble); c.bubble.material.dispose(); c.bubble = null; }
@@ -2307,6 +2309,17 @@ function cicadas(dt) {   // hot summer afternoons in warm lands buzz with cicada
   const summer = state.seasons && Math.floor(state.year * 4) === 1, cx = Math.round(cam.tx + W / 2), cz = Math.round(cam.tz + D / 2);
   if (!summer || night > 0.3 || world.raining || state.tod < 0.4 || state.tod > 0.7 || cx < 0 || cz < 0 || cx >= W || cz >= D || !HOT[world.biome[cx + cz * W]]) return;
   sound.cicada();
+}
+let carolT = 0, carolStep = 0;
+const CAROL = [392, 392, 440, 392, 523, 494, 392, 392, 440, 392, 587, 523];   // a simple, old-sounding tune
+function carols(dt) {   // when a winter circle is near the camera, a soft tune drifts over
+  if ((carolT -= dt) > 0 || !booted || !world.winter) return;
+  carolT = 0.55;
+  const cx = cam.tx + W / 2, cz = cam.tz + D / 2, singer = critters.list.find((c) => c.circle && !c.dead && Math.hypot(c.x - cx, c.z - cz) < 28);
+  if (!singer) { carolStep = 0; return; }
+  const f = CAROL[carolStep % CAROL.length]; carolStep++;
+  if (carolStep % CAROL.length === 0) carolT = 3;   // a breath between verses
+  sound.blip(f, 0.45, 'triangle', 0.018); sound.blip(f * 1.5, 0.4, 'sine', 0.006);
 }
 let owlT = 8;
 function owlHoots(dt) {   // on dark nights an owl near the camera calls: hoo... hoo-hoo
@@ -3776,7 +3789,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); birdhouseTick(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); weddings(dt * state.speed); owlHoots(dt); cicadas(dt); woodpecker(dt); swanTick(dt * state.speed); henTick(dt * state.speed); dogTick(dt * state.speed); catTick(dt * state.speed); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); birdhouseTick(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); weddings(dt * state.speed); owlHoots(dt); carols(dt); cicadas(dt); woodpecker(dt); swanTick(dt * state.speed); henTick(dt * state.speed); dogTick(dt * state.speed); catTick(dt * state.speed); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
