@@ -3349,6 +3349,7 @@ function updateSky() {
   night = 1 - day;
   const gathering = !world.raining && !world.snowing && state.seasons && ['rain', 'storm', 'snow'].includes(state.nextWx) && state.weatherT < 25 ? (state.nextWx === 'storm' ? 0.4 : 0.25) * (1 - state.weatherT / 25) : 0;   // clouds gather before forecast weather
   overcast += ((world.raining ? (state.storm ? 1 : 0.6) : world.snowing ? 0.7 : gathering) - overcast) * 0.02;
+  if (gathering && state.nextWx === 'storm' && state.weatherT < 14 && !state.paused && Math.random() < 0.004) sound.boom(0.05 + Math.random() * 0.04, 2.4, 55 + Math.random() * 25);   // far-off thunder before the storm
   cTop.copy(SKY.night[0]).lerp(SKY.day[0], day).lerp(SKY.dusk[0], dusk).lerp(cTmp.set(0x55606e).multiplyScalar(0.25 + 0.75 * day), overcast * 0.85);
   cBot.copy(SKY.night[1]).lerp(SKY.day[1], day).lerp(SKY.dusk[1], dusk).lerp(cTmp.set(0x9aa4ae).multiplyScalar(0.25 + 0.75 * day), overcast * 0.85);
   if (state.dustV > 0.01) { cTop.lerp(cTmp.set(0xb88a58).multiplyScalar(0.3 + 0.7 * day), state.dustV * 0.6); cBot.lerp(cTmp.set(0xd8b078).multiplyScalar(0.3 + 0.7 * day), state.dustV * 0.75); }
