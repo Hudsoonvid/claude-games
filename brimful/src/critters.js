@@ -299,7 +299,7 @@ export function describe(c, world, night) {
     if (c.circle) return c.vid != null && describe.ctx?.bonfires?.[describe.ctx.villages?.[c.vid]?.name] ? 'Round the bonfire' : 'Gathered round the fire';
     if (c.angle?.on && !c.walk && Math.hypot(c.x - c.angle.x, c.z - c.angle.z) < 0.8) return c.angle.got ? 'Fishing from the bank (caught ' + c.angle.got + ')' : 'Fishing from the bank';
     if (c.atMarket) return 'At the market';
-    if (c.playing) return c.playing === 'fly' ? 'Chasing a butterfly' : c.playing === 'sand' ? (c.sand?.snow ? 'Building a snow fort' : 'Building a sandcastle') : c.playing === 'leaves' ? 'Jumping in the leaves' : c.playing === 'puddle' ? 'Splashing in the puddles' : c.playing === 'angel' ? 'Making a snow angel' : c.playing === 'ducks' ? 'Feeding the ducks' : c.playing === 'skim' ? 'Skipping stones' : c.playing === 'paper' ? 'Sailing paper boats' : c.playing === 'sled' ? (c.sledding ? 'Sledging downhill' : 'Pulling the sled uphill') : 'Playing tag';
+    if (c.playing) return c.playing === 'fly' ? 'Chasing a butterfly' : c.playing === 'sand' ? (c.sand?.snow ? 'Building a snow fort' : 'Building a sandcastle') : c.playing === 'leaves' ? 'Jumping in the leaves' : c.playing === 'puddle' ? 'Splashing in the puddles' : c.playing === 'angel' ? 'Making a snow angel' : c.playing === 'ducks' ? 'Feeding the ducks' : c.playing === 'skim' ? 'Skipping stones' : c.playing === 'paper' ? 'Sailing paper boats' : c.playing === 'hop' ? 'Playing hopscotch' : c.playing === 'sled' ? (c.sledding ? 'Sledging downhill' : 'Pulling the sled uphill') : 'Playing tag';
     if (c.stargazing) return 'Lying out under the stars';
     if (c.lounge) return 'Dozing in the hammock';
     if (c.sitting) return c.bench?.key.startsWith('picnic') ? 'Having a picnic' : c.bench?.key.startsWith('swing') ? 'On the swing' : c.bench?.key.startsWith('fountain') ? 'Sitting by the fountain' : c.bench?.key.startsWith('garden') ? 'Tending the vegetables' : c.bench?.key.startsWith('shrine') ? 'Paying respects at the shrine' : 'Resting on a bench';
@@ -791,6 +791,16 @@ export class Critters {
         return Math.atan2(c.feed.wx - c.x, c.feed.wz - c.z);
       }
     } else c.feed = null;
+    if (c.young && this.night < 0.4 && !this.world.raining && !this.winter && this.hopscotch?.length && (c.hop || rnd() < 0.12)) {   /* hopscotch on the chalked squares */
+      if (c.hop && (c.age > c.hop.end || !this.hopscotch.includes(c.hop.h))) { c.hop = null; c.hopCd2 = c.age + 70; }
+      if (!c.hop && !(c.hopCd2 > c.age)) { const h = this.hopscotch.find((h) => Math.hypot(h.x0 - c.x, h.z0 - c.z) < 26 && !this.list.some((o) => o !== c && o.hop && o.hop.h === h)); if (h) c.hop = { h, i: 0, dir: 1, end: c.age + 45 + rnd() * 20 }; }
+      if (c.hop) {
+        const h = c.hop.h, k = c.hop.i * 0.95, tx = h.x0 - h.dx * 0.4 + h.dx * k, tz = h.z0 - h.dz * 0.4 + h.dz * k, d = Math.hypot(tx - c.x, tz - c.z); c.playing = 'hop';
+        if (d < 0.3) { c.hop.i += c.hop.dir; if (c.hop.i >= 3 || c.hop.i <= 0) c.hop.dir *= -1; }
+        c.walk = true; c.retarget = 0.3; if (c.hop.started && c.ground) c.vy = 4.2; if (d < 0.6) c.hop.started = true;
+        return Math.atan2(tx - c.x, tz - c.z);
+      }
+    } else c.hop = null;
     if (c.young && this.night < 0.4 && !this.world.raining && !this.winter && (c.skim || rnd() < 0.1)) {   /* skipping stones across the water */
       if (c.skim && (c.skim.t -= 3) <= 0) { c.skim = null; c.skimCd = c.age + 80; }
       if (!c.skim && !(c.skimCd > c.age)) for (let k = 0; k < 50; k++) {

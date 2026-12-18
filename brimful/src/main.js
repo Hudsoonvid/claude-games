@@ -1432,6 +1432,32 @@ function skimTick() {
     });
   }
 }
+// ---- hopscotch: a chalked grid on flat ground near each hearth, where the children hop up and back
+const hopTex = (() => { const cv = document.createElement('canvas'); cv.width = 64; cv.height = 192; const x = cv.getContext('2d'); x.strokeStyle = 'rgba(255,255,250,0.92)'; x.lineWidth = 3; x.fillStyle = 'rgba(255,255,250,0.92)'; x.font = 'bold 15px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  const rows = [[1], [2], [3, 4], [5], [6, 7], [8]]; rows.forEach((r, i) => { const y0 = 192 - (i + 1) * 30 - 6; r.forEach((n, k) => { const w = 44 / r.length, x0 = 10 + k * w; x.strokeRect(x0, y0, w, 30); x.fillText(n, x0 + w / 2, y0 + 16); }); });
+  x.beginPath(); x.arc(32, 14, 11, Math.PI, 0); x.stroke(); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+const hopMat = new THREE.MeshBasicMaterial({ map: hopTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), hopGeo = new THREE.PlaneGeometry(1, 3);
+const hopGroup = new THREE.Group(); grid.add(hopGroup); let hopKey = '', hopCd = 0;
+function syncHopscotch(dt) {
+  if ((hopCd -= dt) > 0) return; hopCd = 5;
+  const key = world.winter ? 'w' : critters.villages.filter((v) => !v.ruin).map((v) => (v.x | 0) + ',' + (v.z | 0)).join('|');
+  if (key === hopKey) return; hopKey = key;
+  while (hopGroup.children.length) hopGroup.remove(hopGroup.children[0]);
+  critters.hopscotch = [];
+  if (world.winter) return;
+  for (const v of critters.villages) {
+    if (v.ruin) continue; let found = null;
+    for (let k = 0; k < 120 && !found; k++) {
+      const a = (k * 2.4) % 6.283, r = 3 + (k % 5), x = Math.floor(v.x + Math.cos(a) * r), z = Math.floor(v.z + Math.sin(a) * r), [dx, dz] = k % 2 ? [1, 0] : [0, 1];
+      let ok = x > 1 && z > 1 && x + dx * 2 < W - 1 && z + dz * 2 < D - 1; const y = ok ? world.groundY(x, z) : 0;
+      for (let i = 0; i < 3 && ok; i++) { const cx = x + dx * i, cz = z + dz * i, m = world.get(cx, y, cz), g = world.get(cx, y - 1, cz); ok = world.groundY(cx, cz) === y && (m === 0 || m === 10) && (g === 3 || g === 26 || g === 2 || g === 4) && world.depthAt(cx + 0.5, cz + 0.5) < 0.02; }
+      if (ok) found = { x0: x + 0.5, z0: z + 0.5, dx, dz, y };
+    }
+    if (!found) continue;
+    critters.hopscotch.push(found);
+    const m = new THREE.Mesh(hopGeo, hopMat); m.rotation.x = -Math.PI / 2; m.rotation.z = found.dx ? Math.PI / 2 : 0; m.position.set(found.x0 + found.dx, found.y + 0.02, found.z0 + found.dz); hopGroup.add(m);
+  }
+}
 // ---- paper boats: after rain, children set folded paper boats afloat; they drift and bob, then sink
 const paperGeo = (() => { const g = new THREE.BufferGeometry(), v = [-0.16, 0, -0.07, 0.16, 0, -0.07, 0, 0.13, 0, -0.16, 0, 0.07, 0.16, 0, 0.07, 0, 0.13, 0, -0.1, 0, -0.07, 0.1, 0, -0.07, 0.1, 0, 0.07, -0.1, 0, -0.07, 0.1, 0, 0.07, -0.1, 0, 0.07, -0.16, 0, -0.07, -0.1, 0, -0.07, -0.1, 0, 0.07]; g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); return g; })();
 const paperMats = [0xfaf6ec, 0xf4d8a0, 0xd8e8f8].map((c) => new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide }));
@@ -4134,7 +4160,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); birdhouseTick(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); syncHammocks(); swayHammocks(now / 1000); skimTick(); paperBoatTick(dt); anglerTick(dt * state.speed); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); weddings(dt * state.speed); wishes(dt * state.speed); owlHoots(dt); nestPeeps(dt); carols(dt); cicadas(dt); woodpecker(dt); swanTick(dt * state.speed); henTick(dt * state.speed); dogTick(dt * state.speed); catTick(dt * state.speed); litterTick(dt * state.speed); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt); puddles(dt * state.speed);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); birdhouseTick(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); syncHammocks(); swayHammocks(now / 1000); skimTick(); paperBoatTick(dt); syncHopscotch(dt); anglerTick(dt * state.speed); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); weddings(dt * state.speed); wishes(dt * state.speed); owlHoots(dt); nestPeeps(dt); carols(dt); cicadas(dt); woodpecker(dt); swanTick(dt * state.speed); henTick(dt * state.speed); dogTick(dt * state.speed); catTick(dt * state.speed); litterTick(dt * state.speed); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt); puddles(dt * state.speed);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
