@@ -254,6 +254,10 @@ export const PRESETS = [
   P('juniper', 'Juniper hills', 'Rugged', 'Dark junipers dotting dry, rocky hills', [85, 85, 27, 4], (c, x, z) => { const rg = c.ridge(x, z, 12); return 12 + c.n(x, z) * 6 + rg * rg * 12; }, { stoneAbove: 24, trees: 1, villages: 0.8 }),
   P('chalkcliffs', 'Clifftop downs', 'Water', 'Grassy downs ending in steep sea cliffs', [86, 86, 0, 32], (c, x, z) => z / D > 0.72 ? 5 + c.n(x, z) * 2 : 17 + c.n(x, z) * 5 - (z / D) * 4, { stoneAbove: 30, villages: 1.1 }),
   P('monsoon', 'Monsoon forest', 'Wild', 'Dripping green canopy over swollen streams', [87, 87, 7, 20], (c, x, z) => 7.5 + sstep(1.5, 5, Math.abs(z - meander(c, x, 0.25))) * 5.5 + c.n(x, z) * 6, { trees: 1.4, villages: 0.6 }),
+  P('rhodo', 'Rhododendron slopes', 'Wild', 'Magenta blooms smothering steep, misty slopes', [88, 88, 88, 1], (c, x, z) => { const rg = c.ridge(x, z, 13); return 12 + c.n(x, z) * 5 + rg * rg * 16; }, { trees: 2.2, villages: 0.6 }),
+  P('wheat', 'Wheatlands', 'Gentle', 'Golden wheat, poppies and cornflowers under a wide sky', [89, 89, 0, 19], (c, x, z) => 12.5 + c.n(x, z) * 4 + c.hp(c, x, z), { hp: hillsAndPonds(3, 6), pondN: 1, pondR: [3, 5], trees: 0.3, villages: 1.4 }),
+  P('plums', 'Plum orchards', 'Gentle', 'Purple-leaved plum trees in pale blossom', [90, 90, 21, 0], (c, x, z) => 12.5 + c.n(x, z) * 6 + c.hp(c, x, z), { hp: hillsAndPonds(4, 9), trees: 1.3, villages: 1.2 }),
+  P('thriftisle', 'Thrift isle', 'Water', 'A green island fringed with pink sea-thrift', [91, 91, 91, 0], (c, x, z) => { const r = Math.hypot(x - W / 2, z - D / 2) / c.S; return 5 + c.n(x, z) * 3 + Math.max(0, 14 - r * 0.42); }, { sand: (c, x, z, h) => h < c.WL + 1.5, villages: 1 }),
   // ---------------------------------------------------------------- special
   P('random', 'Surprise me', 'Special', 'Any of the above, with mixed-up biomes', [0], null),
   P('flat', 'Flat sandbox', 'Special', 'Level ground, nothing else', [0], () => 12, { wl: 0, trees: 0, tufts: 0.2, villages: 0 }),

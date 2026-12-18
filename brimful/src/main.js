@@ -1885,7 +1885,7 @@ function makeBirdhouse() {   // a little house on a pole, with a round door
   const perch = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.1, 4), crowMats.pole); perch.rotation.x = Math.PI / 2; perch.position.set(0, 1.5, 0.2);
   for (const m of [pole, box, top]) m.castShadow = true;
   const bird = new THREE.Group(), bb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), new THREE.MeshLambertMaterial({ color: [0x4a7ad0, 0xe06a3a, 0xf0c03a][(Math.random() * 3) | 0] })), bk = new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.04, 4), new THREE.MeshLambertMaterial({ color: 0xf0b030 }));
-  bb.scale.set(1, 0.9, 1.3); bk.rotation.x = Math.PI / 2; bk.position.z = 0.08; bird.add(bb, bk); bird.visible = false; g.add(bird);
+  bb.scale.set(1, 0.9, 1.3); bk.rotation.x = Math.PI / 2; bk.position.z = 0.08; bird.add(bb, bk); bird.scale.setScalar(1.8); bird.visible = false; g.add(bird);
   g.add(pole, box, top, door, perch); g.userData.bird = bird; g.userData.phase = Math.random() * 20; return g;
 }
 function birdhouseTick(t) {   // a little bird comes and goes; bunting flutters in the breeze
