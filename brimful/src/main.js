@@ -2118,6 +2118,8 @@ function syncXmas() {
 const EAVE_MAX = 700, eaveMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.085, 5, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }), EAVE_MAX), eaveCols = [0xff5a5a, 0xffd84a, 0x5ab0ff, 0x6aff8a, 0xffffff].map((c) => new THREE.Color(c).multiplyScalar(1.6));
 eaveMesh.count = 0; eaveMesh.frustumCulled = false; grid.add(eaveMesh);
 for (let i = 0; i < EAVE_MAX; i++) eaveMesh.setColorAt(i, eaveCols[i % eaveCols.length]);
+const icicleGeo = new THREE.ConeGeometry(0.065, 1, 5); icicleGeo.rotateX(Math.PI); icicleGeo.translate(0, -0.5, 0);   /* winter: icicles hang along the eaves */
+const icicles = new THREE.InstancedMesh(icicleGeo, new THREE.MeshLambertMaterial({ color: 0xdcf0ff, transparent: true, opacity: 0.85, emissive: 0x4a6a7a }), EAVE_MAX * 2); icicles.count = 0; icicles.frustumCulled = false; grid.add(icicles);
 let eaveKey = '', eaveSpots = [];
 function syncEaves() {
   const on = !!world.winter && critters.villages.length > 0, key = on ? critters.villages.map((v) => v.x + ',' + v.z).join('|') + '|' + (critters.roofs || 0) : '';
@@ -2131,6 +2133,12 @@ function syncEaves() {
   }
   const m = new THREE.Matrix4(); eaveSpots.forEach((p, i) => { m.makeTranslation(p[0], p[1], p[2]); eaveMesh.setMatrixAt(i, m); });
   eaveMesh.count = eaveSpots.length; eaveMesh.instanceMatrix.needsUpdate = true;
+  let ic = 0; const q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3();
+  for (const p of eaveSpots) for (const off of [-0.28, 0.12]) {
+    const h = 0.3 + ((Math.sin(p[0] * 12.9 + p[2] * 78.2 + off * 40) * 43758.5) % 1 + 1) % 1 * 0.5, horiz = Math.abs(p[0] % 1 - 0.5) < 0.1;   /* along the roof edge */
+    ps.set(p[0] + (horiz ? 0 : off), p[1] - 0.05, p[2] + (horiz ? off : 0)); sc.set(1, h, 1); m.compose(ps, q, sc); icicles.setMatrixAt(ic++, m);
+  }
+  icicles.count = ic; icicles.instanceMatrix.needsUpdate = true;
 }
 function twinkleEaves(t) {
   if (!eaveMesh.count) return;
