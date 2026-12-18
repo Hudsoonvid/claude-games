@@ -2047,6 +2047,7 @@ const decorFlags = [];
 function birdhouseTick(t) {   // a little bird comes and goes; bunting flutters in the breeze
   for (let k = decorFlags.length - 1; k >= 0; k--) if (!decorFlags[k].parent) decorFlags.splice(k, 1);
   for (const g of [...decorMeshes.values(), ...decorFlags]) {
+    if (g.userData.crops) { const season = state.seasons ? Math.floor(state.year * 4) : 1; g.userData.crops.visible = season !== 3; g.userData.crops.scale.setScalar(season === 0 ? 0.6 : 1); }   // bare in winter, small in spring
     if (g.userData.flags) g.userData.flags.forEach((f, i) => { f.rotation.x = Math.sin(t * 3 + i * 0.9) * 0.35; });
     const b = g.userData.bird; if (!b) continue;
     const c = (t + g.userData.phase) % 20, day = night < 0.6 && !world.raining;
@@ -2060,11 +2061,11 @@ function birdhouseTick(t) {   // a little bird comes and goes; bunting flutters 
 }
 const vegMats = { soil: new THREE.MeshLambertMaterial({ color: 0x5a3e2a }), cab: new THREE.MeshLambertMaterial({ color: 0x8ac46a, flatShading: true }), leaf: new THREE.MeshLambertMaterial({ color: 0x4a9a3a }), carrot: new THREE.MeshLambertMaterial({ color: 0xf08a2a }), frame: new THREE.MeshLambertMaterial({ color: 0x8a6a44 }) };
 function makeGarden() {   // a raised bed: two rows of cabbages and a row of carrot tops
-  const g = new THREE.Group(), bed = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.16, 1.2), vegMats.soil); bed.position.y = 0.08; bed.receiveShadow = true; g.add(bed);
+  const crops = new THREE.Group(), g = new THREE.Group(), bed = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.16, 1.2), vegMats.soil); bed.position.y = 0.08; bed.receiveShadow = true; g.add(bed);
   for (const [x, z, w, d] of [[0, 0.62, 1.9, 0.08], [0, -0.62, 1.9, 0.08], [0.93, 0, 0.08, 1.2], [-0.93, 0, 0.08, 1.2]]) { const f = new THREE.Mesh(new THREE.BoxGeometry(w, 0.22, d), vegMats.frame); f.position.set(x, 0.11, z); g.add(f); }
-  for (let i = 0; i < 5; i++) for (const z of [-0.35, 0]) { const c = new THREE.Mesh(new THREE.IcosahedronGeometry(0.14, 0), vegMats.cab); c.position.set(-0.68 + i * 0.34, 0.24, z); c.scale.y = 0.8; c.castShadow = true; g.add(c); }
-  for (let i = 0; i < 7; i++) { const t = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.2, 4), vegMats.leaf); t.position.set(-0.72 + i * 0.24, 0.26, 0.35); g.add(t); const r = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.01, 0.06, 4), vegMats.carrot); r.position.set(-0.72 + i * 0.24, 0.17, 0.35); g.add(r); }
-  return g;
+  for (let i = 0; i < 5; i++) for (const z of [-0.35, 0]) { const c = new THREE.Mesh(new THREE.IcosahedronGeometry(0.14, 0), vegMats.cab); c.position.set(-0.68 + i * 0.34, 0.24, z); c.scale.y = 0.8; c.castShadow = true; crops.add(c); }
+  for (let i = 0; i < 7; i++) { const t = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.2, 4), vegMats.leaf); t.position.set(-0.72 + i * 0.24, 0.26, 0.35); crops.add(t); const r = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.01, 0.06, 4), vegMats.carrot); r.position.set(-0.72 + i * 0.24, 0.17, 0.35); crops.add(r); }
+  g.add(crops); g.userData.crops = crops; return g;
 }
 const decorMeshes = new Map(), DECOR = { garden: () => makeGarden(), bunting: () => makeBunting(), birdhouse: () => makeBirdhouse(), fountain: () => makeFountain(), swing: () => makeSwing(), picnic: () => makePicnic(), crow: () => makeCrowMesh(), hive: () => makeHiveMesh(), lamp: () => makeLampMesh(), stall: (i) => makeStall(i), bench: () => makeBench(), tub: (i) => makeTub(i) };
 function syncDecor() {
