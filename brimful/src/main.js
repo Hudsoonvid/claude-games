@@ -1463,6 +1463,7 @@ function syncHopscotch(dt) {
 // ---- water lanterns: little glowing paper lanterns that drift on the water for a minute or so, then gutter out
 const floatBase = new THREE.BoxGeometry(0.26, 0.05, 0.26), floatPaper = new THREE.BoxGeometry(0.2, 0.2, 0.2), floatGlow = [new THREE.Color(2.4, 1.3, 0.45), new THREE.Color(2.4, 0.9, 0.5), new THREE.Color(2.2, 1.6, 0.7)].map((c) => new THREE.MeshBasicMaterial({ color: c, transparent: true }));
 const floatWood = new THREE.MeshLambertMaterial({ color: 0x6a4a2a });
+let lastFloat = null;
 function floatLantern(x, z) {
   if (live.size > 420 || world.surfAt(x, z) < 0) return;
   const g = new THREE.Group(), mat = floatGlow[Math.floor(Math.random() * 3)].clone(), base = mat.color.clone(), p = new THREE.Mesh(floatPaper, mat), b = new THREE.Mesh(floatBase, floatWood); p.position.y = 0.14; g.add(b, p); grid.add(g); live.add(g);
@@ -2630,6 +2631,7 @@ function chickTick(dt, t) {
 const WISHES = [
   { id: 'rain', text: 'wishes for rain on their fields', ok: (v) => !world.raining && !world.winter, done: () => world.raining && !world.snowing, thanks: 'danced in the rain' },
   { id: 'bench', text: 'would love a bench to sit on', ok: () => true, done: (v) => (state.decor || []).some((d) => d[0] === 'bench' && Math.hypot(d[1] - v.x, d[3] - v.z) < 14), thanks: 'sat on their new bench' },
+  { id: 'floaters', text: 'dreams of lanterns drifting on the water', ok: (v) => !world.winter && !!deepCell(v.x + 0.5, v.z + 0.5, 2, 18, 0.3), done: (v) => lastFloat && performance.now() - lastFloat.t < 60000 && Math.hypot(lastFloat.x - v.x, lastFloat.z - v.z) < 30, thanks: 'watched the lanterns drift away on the water' },
   { id: 'fireworks', text: 'hopes for fireworks tonight', ok: () => true, done: (v) => wowAt && performance.now() < wowAt.until && Math.hypot(wowAt.x - v.x, wowAt.z - v.z) < (wowAt.r || 28), thanks: 'cheered at the fireworks' },
   { id: 'rainbow', text: 'longs to see a rainbow', ok: () => night < 0.4, done: () => (state.rainbow || 0) > 0.6, thanks: 'gazed at the rainbow' },
   { id: 'swing', text: 'wishes the children had a swing', ok: () => true, done: (v) => (state.decor || []).some((d) => d[0] === 'swing' && Math.hypot(d[1] - v.x, d[3] - v.z) < 14), thanks: 'watched the children on their new swing' },
@@ -3670,7 +3672,7 @@ function useTool(first) {
       const { x, z } = hit.p; let n = 0;
       for (let k = 0; k < 40 && n < 14; k++) { const lx = x + 0.5 + (rnd() - 0.5) * 7, lz = z + 0.5 + (rnd() - 0.5) * 7; if (world.surfAt(lx, lz) > 0 && world.depthAt(lx, lz) > 0.2) { setTimeout(() => floatLantern(lx, lz), n * 220); n++; } }
       if (!n) { toast('Water lanterns need a pond, lake or the sea'); break; }
-      wowAt = { x: x + 0.5, z: z + 0.5, until: performance.now() + 6000 }; chronicle('Lanterns were set afloat on the water'); [523, 659, 784].forEach((f, k) => setTimeout(() => sound.blip(f, 0.6, 'sine', 0.025), k * 240));
+      lastFloat = { x: x + 0.5, z: z + 0.5, t: performance.now() }; wowAt = { x: x + 0.5, z: z + 0.5, until: performance.now() + 6000 }; chronicle('Lanterns were set afloat on the water'); [523, 659, 784].forEach((f, k) => setTimeout(() => sound.blip(f, 0.6, 'sine', 0.025), k * 240));
       break;
     }
     case 'fireworks': {   // a show: a volley of rockets from where you click, best after dark
