@@ -262,6 +262,10 @@ export const PRESETS = [
   P('lupins', 'Lupin valley', 'Gentle', 'Spires of lupins down to a glacier-blue river', [93, 93, 0, 10], (c, x, z) => 8 + sstep(2, 9, Math.abs(z - meander(c, x, 0.16))) * 7 + c.n(x, z) * 4, { trees: 0.6, villages: 1.1 }),
   P('marram', 'Marram dunes', 'Water', 'Grassy sand dunes rolling down to the sea', [94, 94, 94, 0], (c, x, z) => 6 + (z / D) * 10 + c.nn(x, z, 6, 11) * 4 + c.n(x, z) * 2, { sand: (c, x, z, h) => h < c.WL + 2, villages: 0.8 }),
   P('arcticbloom', 'Arctic bloom', 'Wild', 'Bright tundra flowers in the short northern summer', [95, 95, 5, 48], (c, x, z) => 12 + c.n(x, z) * 4 + c.hp(c, x, z), { hp: hillsAndPonds(3, 6), pondN: 3, pondR: [2, 4], trees: 0.3, villages: 0.6 }),
+  P('lilylakes', 'Lily lakes', 'Water', 'A meadow of little lakes, lily pads and willows', [96, 96, 69, 0], (c, x, z) => 12 + c.n(x, z) * 3 + c.hp(c, x, z), { hp: hillsAndPonds(3, 5), pondN: 8, pondR: [3, 6], trees: 0.8, villages: 1 }),
+  P('bramble', 'Bramble thicket', 'Wild', 'Dense blackberry tangles and hidden clearings', [97, 97, 1, 0], (c, x, z) => 12.5 + c.n(x, z) * 6 + c.hp(c, x, z), { hp: hillsAndPonds(4, 8), trees: 1.6, villages: 0.6 }),
+  P('lochs', 'Highland lochs', 'Rugged', 'Long dark lochs between heathered ridges', [79, 25, 79, 10], (c, x, z) => { const rg = c.ridge(x, z, 10); return 7 + c.n(x, z) * 4 + rg * rg * 22; }, { trees: 0.4, villages: 0.7 }),
+  P('blossomterraces', 'Blossom terraces', 'Gentle', 'Cherry trees in bloom on stepped green hills', [36, 36, 0, 3], (c, x, z) => Math.round((12 + c.n(x, z) * 9 + c.hp(c, x, z)) / 1.5) * 1.5, { hp: hillsAndPonds(5, 10), trees: 1.4, villages: 1.2 }),
   // ---------------------------------------------------------------- special
   P('random', 'Surprise me', 'Special', 'Any of the above, with mixed-up biomes', [0], null),
   P('flat', 'Flat sandbox', 'Special', 'Level ground, nothing else', [0], () => 12, { wl: 0, trees: 0, tufts: 0.2, villages: 0 }),
