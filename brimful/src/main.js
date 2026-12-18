@@ -754,7 +754,7 @@ function populate(villages) {
     }
   }
   // the newer animals live where their land is: camels on desert sand, goats on high rock, penguins on cold shores, flamingos in warm shallows
-  const want = { camel: n(1.5), goat: n(1.5), penguin: n(3), flamingo: n(1.5), squirrel: n(2), hedgehog: n(1), seal: n(1.5), boar: n(1), moose: n(0.8), panda: n(1.5), crocodile: n(1), parrot: n(2.5) };
+  const want = { camel: n(1.5), goat: n(1.5), penguin: n(3), flamingo: n(state.preset === 'flamingoflats' ? 7 : 1.5), squirrel: n(2), hedgehog: n(1), seal: n(1.5), boar: n(1), moose: n(0.8), panda: n(1.5), crocodile: n(1), parrot: n(2.5) };
   for (let t = 0; t < 3000 * area && Object.values(want).some((v) => v > 0); t++) {
     const x = 3 + rnd() * (W - 6), z = 3 + rnd() * (D - 6), gy = world.groundY(x, z), top = world.get(x | 0, gy - 1, z | 0), bio = BIO[world.biome[(x | 0) + (z | 0) * W]];
     const s = world.surfAt(x, z), dep = world.depthAt(x, z), warm = !bio.snowy && [4, 11, 13, 18, 37, 38, 44, 35].includes(world.biome[(x | 0) + (z | 0) * W]);
