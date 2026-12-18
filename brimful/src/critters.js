@@ -428,6 +428,7 @@ export class Critters {
     const m = c.mesh, u = m.userData, sp = Math.hypot(c.vx, c.vz);
     if (c.sitting && c.swingPos && c.bench?.key.startsWith('swing')) m.position.set(c.swingPos[0], c.swingPos[1], c.swingPos[2]);   // riding the swing seat
     else m.position.set(c.x, c.y - (c.sitting ? (c.bench?.key.startsWith('picnic') ? 0.45 : c.bench?.key.startsWith('swing') ? -0.1 : 0.22) : 0), c.z);   // sitting down on a bench
+    if (c.stargazing) m.position.y = c.y + 0.14;   // flat on their back, looking up
     if (c.kind === 'villager') { // afloat: a boat appears under them
       const sf = this.world.surfAt(c.x, c.z), afloat = sf > 0 && c.y < sf + 0.15 && c.y > sf - 0.5 && this.world.depthAt(c.x, c.z) > 0.45;
       if (afloat && !u.boat && MODELS.boat) { u.boat = MODELS.boat.clone(true); u.boat.traverse((o) => { if (o.isMesh) { o.material = boatMat; o.castShadow = false; } }); u.boat.position.y = -0.1; u.boat.scale.setScalar(1.3); m.add(u.boat); }
@@ -447,7 +448,7 @@ export class Critters {
       if (u.halo) u.halo.material.opacity = (0.12 + night * 0.88) * (0.65 + 0.35 * Math.sin(c.t * 2.3));
     } else {
       const air = c.ground ? 0 : Math.max(-0.5, Math.min(0.5, c.vy * 0.06));
-      m.rotation.set(c.kind === 'villager' ? 0 : -air, c.yaw + (c.kind === 'crab' ? 1.5708 : 0), Math.sin(c.t * 9) * 0.05 * Math.min(1, sp), 'YXZ');
+      m.rotation.set(c.kind === 'villager' ? (c.stargazing ? -1.45 : 0) : -air, c.yaw + (c.kind === 'crab' ? 1.5708 : 0), Math.sin(c.t * 9) * 0.05 * Math.min(1, sp), 'YXZ');
       if (u.limbs) { const s = Math.sin(c.t * 10) * Math.min(1, sp) * 0.7; u.limbs[0].rotation.x = s; u.limbs[1].rotation.x = -s; if (u.limbs[3]) { u.limbs[2].rotation.x = -s; u.limbs[3].rotation.x = s; } }
       if (u.ears) { u.ears[0].rotation.x = u.ears[1].rotation.x = -0.12 - air + Math.sin(c.t * 1.3) * 0.05; }
     }
