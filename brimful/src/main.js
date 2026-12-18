@@ -1516,24 +1516,24 @@ const drops = []; let dropAcc = 0; const rgM = new THREE.Matrix4(), rgC = new TH
 const PUDDLES = 90, puddleMat = new THREE.MeshLambertMaterial({ color: 0x8ab4d8, transparent: true, opacity: 0.55, emissive: 0x2a4a6a, emissiveIntensity: 0.25, depthWrite: false });
 const puddleMesh = new THREE.InstancedMesh(new THREE.CircleGeometry(0.42, 10).rotateX(-Math.PI / 2), puddleMat, PUDDLES);
 puddleMesh.count = 0; puddleMesh.frustumCulled = false; puddleMesh.renderOrder = 1; grid.add(puddleMesh);
-let puddleWet = false, puddleT = 0;
+let puddleWet = false, puddleT = 0; const puddleSpots = [];
 function puddles(dt) {
   const wet = world.raining && !world.snowing;
   if (puddleWet && !wet) {   // the rain has stopped: lay down puddles where it fell, near the camera
     const cx = cam.tx + W / 2, cz = cam.tz + D / 2, r = Math.min(30, Math.max(12, cam.dist * 0.35)), m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
-    let n = 0;
+    let n = 0; puddleSpots.length = 0;
     for (let k = 0; k < 500 && n < PUDDLES; k++) {
       const x = Math.floor(cx + (Math.random() * 2 - 1) * r), z = Math.floor(cz + (Math.random() * 2 - 1) * r); if (x < 1 || z < 1 || x > W - 2 || z > D - 2) continue;
       const y = world.groundY(x, z), below = world.get(x, y - 1, z), here = world.get(x, y, z);
       if (![3, 26, 2].includes(below) || (here !== 0 && here !== TUFT) || world.wet(x, y, z) || (below === 3 && Math.random() < 0.6)) continue;   // mostly on paths and bare soil
       const s = 0.6 + Math.random() * 0.9; sc.set(s * (0.8 + Math.random() * 0.5), 1, s); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 3);
-      m.compose(new THREE.Vector3(x + 0.2 + Math.random() * 0.6, y + 0.03, z + 0.2 + Math.random() * 0.6), q, sc); puddleMesh.setMatrixAt(n++, m);
+      const px = x + 0.2 + Math.random() * 0.6, pz = z + 0.2 + Math.random() * 0.6; m.compose(new THREE.Vector3(px, y + 0.03, pz), q, sc); puddleMesh.setMatrixAt(n++, m); puddleSpots.push([px, y, pz]);
     }
     puddleMesh.count = n; puddleMesh.instanceMatrix.needsUpdate = true; puddleT = 1;
   }
   puddleWet = wet;
-  if (wet) { puddleMesh.count = 0; puddleT = 0; return; }
-  if (puddleT > 0) { puddleT = Math.max(0, puddleT - dt / 80); puddleMat.opacity = 0.55 * Math.min(1, puddleT * 3); if (puddleT === 0) puddleMesh.count = 0; }
+  if (wet) { puddleMesh.count = 0; puddleT = 0; puddleSpots.length = 0; return; }
+  if (puddleT > 0) { puddleT = Math.max(0, puddleT - dt / 80); puddleMat.opacity = 0.55 * Math.min(1, puddleT * 3); if (puddleT === 0) { puddleMesh.count = 0; puddleSpots.length = 0; } }
 }
 function rainRings(dt) {
   if (world.raining && !state.paused) {
@@ -3885,7 +3885,7 @@ function frame(now) {
 
   readInput(); keyCamera(dt); cine.update(dt);
   if (state.auroraT > 0) state.auroraT -= dt;
-  critters.tod = state.tod; critters.castles = state.castles || []; critters.benches = (state.decor || []).filter((d) => d[0] === 'bench' || d[0] === 'picnic' || d[0] === 'swing' || d[0] === 'fountain' || d[0] === 'garden').concat((state.picnics || []).map((p) => ['picnic', p[0], p[1], p[2], p[3]])); critters.festive = typeof state.festival === 'number'; critters.winter = world.winter = state.seasons && Math.floor(state.year * 4) === 3; if (!state.paused) critters.update(dt * Math.min(3, state.speed), input, night);
+  critters.tod = state.tod; critters.castles = state.castles || []; critters.puddles = puddleT > 0.25 ? puddleSpots : null; critters.benches = (state.decor || []).filter((d) => d[0] === 'bench' || d[0] === 'picnic' || d[0] === 'swing' || d[0] === 'fountain' || d[0] === 'garden').concat((state.picnics || []).map((p) => ['picnic', p[0], p[1], p[2], p[3]])); critters.festive = typeof state.festival === 'number'; critters.winter = world.winter = state.seasons && Math.floor(state.year * 4) === 3; if (!state.paused) critters.update(dt * Math.min(3, state.speed), input, night);
   fx.update(dt); skyFx.update(dt);
   remesh(gfx.level === 0 ? 3 : 6);
   water.update(world);

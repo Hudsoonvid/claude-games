@@ -298,7 +298,7 @@ export function describe(c, world, night) {
     if (c.circle && c.storyteller) return 'Telling a story by the fire';
     if (c.circle) return c.vid != null && describe.ctx?.bonfires?.[describe.ctx.villages?.[c.vid]?.name] ? 'Round the bonfire' : 'Gathered round the fire';
     if (c.atMarket) return 'At the market';
-    if (c.playing) return c.playing === 'fly' ? 'Chasing a butterfly' : c.playing === 'sand' ? (c.sand?.snow ? 'Building a snow fort' : 'Building a sandcastle') : c.playing === 'leaves' ? 'Jumping in the leaves' : 'Playing tag';
+    if (c.playing) return c.playing === 'fly' ? 'Chasing a butterfly' : c.playing === 'sand' ? (c.sand?.snow ? 'Building a snow fort' : 'Building a sandcastle') : c.playing === 'leaves' ? 'Jumping in the leaves' : c.playing === 'puddle' ? 'Splashing in the puddles' : 'Playing tag';
     if (c.stargazing) return 'Lying out under the stars';
     if (c.sitting) return c.bench?.key.startsWith('picnic') ? 'Having a picnic' : c.bench?.key.startsWith('swing') ? 'On the swing' : c.bench?.key.startsWith('fountain') ? 'Sitting by the fountain' : c.bench?.key.startsWith('garden') ? 'Tending the vegetables' : 'Resting on a bench';
     if (night > 0.7) return 'Home for the night';
@@ -742,6 +742,11 @@ export class Critters {
       }
     }
     c.sitting = false;
+    if (c.young && this.night < 0.4 && !this.world.raining && this.puddles?.length && (c.splash || rnd() < 0.4)) {   // after the rain: off to jump in the puddles
+      if (c.splash && (c.splash.t -= 3) <= 0) c.splash = null;
+      if (!c.splash) { const near = this.puddles.filter((q) => Math.hypot(q[0] - c.x, q[2] - c.z) < 14); if (near.length) { const q = near[ri(near.length)]; c.splash = { x: q[0], z: q[2], t: 10 + rnd() * 10 }; } }
+      if (c.splash) { const d = Math.hypot(c.splash.x - c.x, c.splash.z - c.z); c.playing = 'puddle'; if (d > 0.3) { c.walk = true; c.retarget = Math.max(0.25, d / 1.7 * 0.9); return Math.atan2(c.splash.x - c.x, c.splash.z - c.z); } c.walk = false; c.retarget = 0.5; if (c.ground && rnd() < 0.7) { c.vy = 5 + rnd() * 1.5; this.fx.burst(c.x, c.y + 0.1, c.z, 6, 0xbfe0ff, 1.8); } return ang; }
+    } else c.splash = null;
     if (c.young && this.night < 0.4 && !this.world.raining && this.castles?.length && (c.sand || rnd() < 0.25)) {   // summer: off to the beach to work on a sandcastle
       if (c.sand && (c.sand.t -= 3) <= 0) c.sand = null;
       if (!c.sand) { const h = this.castles.find((h) => Math.hypot(h[0] + 0.5 - c.x, h[2] + 0.5 - c.z) < 22); if (h) { const a = rnd() * 6.283; c.sand = h[3] === 'leaves' ? { x: h[0] + 0.5 + Math.sin(a) * 0.3, z: h[2] + 0.5 + Math.cos(a) * 0.3, face: a, t: 12 + rnd() * 12, leaves: true } : { x: h[0] + 0.5 + Math.sin(a) * 0.9, z: h[2] + 0.5 + Math.cos(a) * 0.9, face: a + Math.PI, t: 15 + rnd() * 15, snow: h[3] === 'snow' }; } }
