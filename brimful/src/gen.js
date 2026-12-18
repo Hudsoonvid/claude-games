@@ -274,6 +274,10 @@ export const PRESETS = [
   P('copperbeech', 'Copper beech woods', 'Wild', 'Deep red-leaved beeches over a mossy floor', [99, 99, 1, 0], (c, x, z) => 12.5 + c.n(x, z) * 6 + c.hp(c, x, z), { hp: hillsAndPonds(4, 9), trees: 1.4, villages: 0.8 }),
   P('mintdowns', 'Mint downs', 'Gentle', 'Soft pale-green downs under a wide sky', [100, 100, 0, 32], (c, x, z) => 12.5 + c.n(x, z) * 8 + c.hp(c, x, z), { hp: hillsAndPonds(5, 10), trees: 0.4, villages: 1.2 }),
   P('seastacks', 'Sea stacks', 'Rugged', 'Tall rock stacks rising from a green-edged sea', [91, 91, 25], (c, x, z) => (z / D < 0.4 ? 13 + c.n(x, z) * 3 : 6 + c.n(x, z) * 2 + sum(c.pillars, (p) => (1 - sstep(p[2] * 0.6, p[2], Math.hypot(x - p[0], z - p[1]))) * p[3] * 1.2)), { stoneAbove: 14, villages: 0.8 }),
+  P('persimmon', 'Persimmon orchard', 'Gentle', 'Orange fruit glowing on terraced orchard slopes', [101, 101, 21, 0], (c, x, z) => Math.round((12 + c.n(x, z) * 8 + c.hp(c, x, z)) / 1.5) * 1.5, { hp: hillsAndPonds(5, 10), trees: 1.4, villages: 1.2 }),
+  P('strawberries', 'Strawberry meadow', 'Gentle', 'Wild strawberries red among the grass', [102, 102, 0, 32], (c, x, z) => 12.5 + c.n(x, z) * 5 + c.hp(c, x, z), { hp: hillsAndPonds(3, 7), pondN: 1, pondR: [3, 5], trees: 0.3, villages: 1.2 }),
+  P('gentian', 'Gentian alps', 'Rugged', 'Blue gentians on high meadows below the peaks', [103, 103, 17, 10], (c, x, z) => { const rg = c.ridge(x, z, 13); return quant(13 + c.n(x, z) * 4 + rg * rg * 18, 1.5); }, { snowline: 29, trees: 0.6, villages: 0.8 }),
+  P('pineisles', 'Pine isles', 'Water', 'Dark pines crowding little rocky islands', [10, 10, 1], (c, x, z) => Math.min(4.5 + c.n(x, z) * 3.5 + sum(c.isles, (p) => gauss(x, z, p[0], p[1], p[2]) * (8 + p[2] * 0.5)), 17 + c.n(x, z) * 2), { sand: (c, x, z, h) => h < c.WL + 1, trees: 1.5, villages: 0.8 }),
   // ---------------------------------------------------------------- special
   P('random', 'Surprise me', 'Special', 'Any of the above, with mixed-up biomes', [0], null),
   P('flat', 'Flat sandbox', 'Special', 'Level ground, nothing else', [0], () => 12, { wl: 0, trees: 0, tufts: 0.2, villages: 0 }),
