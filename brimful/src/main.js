@@ -3184,7 +3184,7 @@ function syncCard() {
   const nm = $('cardName'); nm.contentEditable = 'plaintext-only'; nm.title = selected.kind === 'villager' ? 'Click to rename' : 'Click to give it a name';
   if (document.activeElement !== nm) nm.textContent = selected.kind === 'villager' && selected.name ? `${selected.name} of ${vil ? vil.name : 'nowhere yet'}${craft ? ', ' + craft : ''}` : selected.name ? `${selected.name} the ${k}` : an + k;
   const dog = dogs.find((d) => d.owner === selected);
-  $('cardWhat').textContent = describe(selected, world, night) + (selected.spouse ? ` \u00b7 married to ${selected.spouse}` : '') + (dog ? ` · with ${dog.name} the dog${dog.chase ? ', who is chasing the hens' : ''}` : '');
+  $('cardWhat').textContent = describe(selected, world, night) + (selected.spouse ? ` \u00b7 married to ${selected.spouse}` : '') + (selected.parents && selected.kind === 'villager' ? ` \u00b7 child of ${selected.parents}` : '') + (dog ? ` · with ${dog.name} the dog${dog.chase ? ', who is chasing the hens' : ''}` : '');
 }
 $('cardRide').onclick = () => { if (selected && !selected.dead) { const c = selected; unfollow(); inspect(null); possess(c); } };
 $('cardFollow').onclick = () => { if (follow) { unfollow(); return; } if (selected && !selected.dead) { follow = selected; $('cardFollow').textContent = 'Following'; if (camGoal.dist > 40) camGoal.dist = 30; } };
