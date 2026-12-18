@@ -1795,7 +1795,31 @@ function syncXmas() {
     g.position.set(v.xmas[0] + 0.5, v.xmas[1], v.xmas[2] + 0.5); grid.add(g); xmasTrees.set(key, g);
   }
 }
-function twinkle(t) { for (const g of xmasTrees.values()) { g.userData.bulbs.forEach((b, i) => { b.visible = Math.sin(t * 2.2 + i * 1.7) > -0.6; }); g.userData.star.rotation.y = t; } }
+// fairy lights along the eaves of every thatched roof in winter
+const EAVE_MAX = 700, eaveMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.085, 5, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }), EAVE_MAX), eaveCols = [0xff5a5a, 0xffd84a, 0x5ab0ff, 0x6aff8a, 0xffffff].map((c) => new THREE.Color(c).multiplyScalar(1.6));
+eaveMesh.count = 0; eaveMesh.frustumCulled = false; grid.add(eaveMesh);
+for (let i = 0; i < EAVE_MAX; i++) eaveMesh.setColorAt(i, eaveCols[i % eaveCols.length]);
+let eaveKey = '', eaveSpots = [];
+function syncEaves() {
+  const on = !!world.winter && critters.villages.length > 0, key = on ? critters.villages.map((v) => v.x + ',' + v.z).join('|') + '|' + (critters.roofs || 0) : '';
+  if (key === eaveKey) return; eaveKey = key; eaveSpots = [];
+  if (on) for (const v of critters.villages) {
+    if (v.ruin) continue;
+    for (let x = Math.max(1, Math.floor(v.x - 12)); x < Math.min(W - 1, v.x + 12); x++) for (let z = Math.max(1, Math.floor(v.z - 12)); z < Math.min(D - 1, v.z + 12); z++) {
+      const y = world.groundY(x, z) - 1; if (world.get(x, y, z) !== 16) continue;   // the top of a thatch roof
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (world.get(x + dx, y, z + dz) === 0 && world.get(x + dx, y - 1, z + dz) === 0 && eaveSpots.length < EAVE_MAX) eaveSpots.push([x + 0.5 + dx * 0.52, y + 0.05, z + 0.5 + dz * 0.52]);
+    }
+  }
+  const m = new THREE.Matrix4(); eaveSpots.forEach((p, i) => { m.makeTranslation(p[0], p[1], p[2]); eaveMesh.setMatrixAt(i, m); });
+  eaveMesh.count = eaveSpots.length; eaveMesh.instanceMatrix.needsUpdate = true;
+}
+function twinkleEaves(t) {
+  if (!eaveMesh.count) return;
+  const c = new THREE.Color();
+  for (let i = 0; i < eaveMesh.count; i++) { c.copy(eaveCols[i % eaveCols.length]).multiplyScalar(0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 2.6 + i * 2.1))); eaveMesh.setColorAt(i, c); }
+  eaveMesh.instanceColor.needsUpdate = true;
+}
+function twinkle(t) { twinkleEaves(t); for (const g of xmasTrees.values()) { g.userData.bulbs.forEach((b, i) => { b.visible = Math.sin(t * 2.2 + i * 1.7) > -0.6; }); g.userData.star.rotation.y = t; } }
 // ---- maypoles: a tall white pole with a flower crown and ribbons fanning out to the grass, turning gently
 const ribbonCols = [0xe84a6a, 0xf0c030, 0x4aa0e8, 0x6ac86a, 0xb070e0, 0xff8a3a].map((c) => new THREE.LineBasicMaterial({ color: c })), poleWhite = new THREE.MeshLambertMaterial({ color: 0xf2ece0, flatShading: true }), crownMat = new THREE.MeshLambertMaterial({ color: 0xff9ac0, flatShading: true });
 const maypoles = new Map();
@@ -3663,7 +3687,7 @@ function frame(now) {
 
   statT += dt;
   if (statT > 0.5) {
-    statT = 0; if (selected || selectedVillage >= 0 || selectedDog) syncCard(); banners.sync(); syncClocks(); syncStalls(); syncStreetLamps(); syncScarecrows(); syncXmas(); syncMaypoles(); syncHives(); syncLaundry(); syncSigns(); lightPumpkins(); lightStreetLamps();
+    statT = 0; if (selected || selectedVillage >= 0 || selectedDog) syncCard(); banners.sync(); syncClocks(); syncStalls(); syncStreetLamps(); syncScarecrows(); syncXmas(); syncEaves(); syncMaypoles(); syncHives(); syncLaundry(); syncSigns(); lightPumpkins(); lightStreetLamps();
     critters.villages.forEach((v, i) => { // hamlets grow into villages and villages into towns
       const pop = critters.population(i), tier = pop >= 20 && v.hall ? 3 : pop >= 15 ? 2 : pop >= 6 ? 1 : 0;
       if (v.tier === undefined) v.tier = tier;
