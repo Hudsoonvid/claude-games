@@ -2741,7 +2741,7 @@ function litterTick(dt) {
   if (season === 0 && Math.random() < dt * 0.05) for (const m of [...dogs, ...cats]) {
     if (m.litter === state.yearN || litter.some((y) => y.mom === m)) continue;
     m.litter = state.yearN; const isDog = dogs.includes(m), n = 2 + (Math.random() * 2 | 0);
-    for (let k = 0; k < n; k++) { const g = isDog ? makeDog(Math.floor(Math.random() * 4)) : makeCat(Math.floor(Math.random() * 4)); g.scale.setScalar(isDog ? 0.75 : 0.75); grid.add(g); litter.push({ g, mom: m, x: m.x, z: m.z, y: m.y, a: (k - (n - 1) / 2) * 0.8, r: 0.8 + k * 0.35 }); }
+    for (let k = 0; k < n; k++) { const g = isDog ? makeDog(Math.floor(Math.random() * 4)) : makeCat(Math.floor(Math.random() * 4)); g.scale.setScalar(isDog ? 0.75 : 0.75); grid.add(g); litter.push({ g, mom: m, pup: isDog ? 'puppy' : 'kitten', x: m.x, z: m.z, y: m.y, a: (k - (n - 1) / 2) * 0.8, r: 0.8 + k * 0.35 }); }
     if (booted) chronicle(`${m.name} had ${isDog ? 'puppies' : 'kittens'} in ${m.v.name}`);
     break;
   }
@@ -3652,6 +3652,12 @@ $('censusPets').addEventListener('pointerdown', (e) => {
 function syncCard() {
   if (!selected && selectedVillage >= 0) { villageCard(selectedVillage); return; }
   if (!selected && selectedDog) {
+    if (selectedDog.pup) {
+      const y = selectedDog; if (!litter.includes(y)) { selectedDog = null; inspect(null); return; }
+      const nm = $('cardName'); nm.contentEditable = 'false'; nm.title = '';
+      nm.textContent = `A ${y.pup} of ${y.mom.name}'s`.replace(/'s$/, '\u2019s'); $('cardWhat').textContent = `Tumbling along after ${y.mom.name} \u00b7 ${y.mom.v.name}`;
+      return;
+    }
     if (selectedDog.swan) {
       if (!swans.includes(selectedDog)) { selectedDog = null; inspect(null); return; }
       const nm = $('cardName'); nm.contentEditable = 'false'; nm.title = '';
@@ -3696,10 +3702,10 @@ const endPointer = (e) => {
     const r = gridRay(), c = critters.pick(r.o, r.d);
     const wishHit = wishSprite?.visible ? raycaster.intersectObject(wishSprite)[0] : null;   // the wish bubble opens its village's card
     let wishOpen = false; if (wishHit) { const i = critters.villages.findIndex((q) => q.name === state.wish?.v); if (i >= 0) { inspectVillage(i); wishOpen = true; } }
-    const pets = [...dogs, ...cats, ...hens, ...swans], dogHit = pets.length ? raycaster.intersectObjects(pets.map((d) => d.g), true)[0] : null;   // a dog or hen under the cursor beats a villager close by
+    const pets = [...litter, ...dogs, ...cats, ...hens, ...swans], dogHit = pets.length ? raycaster.intersectObjects(pets.map((d) => d.g), true)[0] : null;   // a dog or hen under the cursor beats a villager close by
     if (wishOpen) { /* its village's card is open */ }
     else if (c && !dogHit) inspect(c);
-    else if (dogHit) { let g = dogHit.object; while (g && !pets.some((d) => d.g === g)) g = g.parent; const d = pets.find((q) => q.g === g); if (d?.swan) { selected = null; selectedVillage = -1; selectedDog = d; inspect(null); sound.blip(440, 0.25, 'triangle', 0.025); }
+    else if (dogHit) { let g = dogHit.object; while (g && !pets.some((d) => d.g === g)) g = g.parent; const d = pets.find((q) => q.g === g); if (d?.swan || d?.pup) { selected = null; selectedVillage = -1; selectedDog = d; inspect(null); if (d.pup === 'kitten') sound.meow(0.03); else sound.blip(d.pup ? 700 : 440, d.pup ? 0.08 : 0.25, 'triangle', 0.025); }
     else if (d?.hen || d?.prey !== undefined) { selected = null; selectedVillage = -1; selectedDog = d; inspect(null); if (d.hen) sound.blip(900, 0.08, 'square', 0.02); else { sound.meow(); fx.burst(d.x, d.y + 0.6, d.z, 6, 0xff8aa8, 0.9); if (d.mode === 'nap' && night < 0.6) d.t = 0; } } else if (d) inspectDog(d); }
     else {   // no creature under the click: perhaps a village banner
       const hit = raycaster.intersectObjects(banners.group.children, true)[0];   // gridRay left the shared raycaster aimed in world space
