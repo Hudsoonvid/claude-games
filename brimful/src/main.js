@@ -1525,13 +1525,14 @@ function swayHammocks(t) { for (const [, g] of decorMeshes) if (g.userData.ham) 
 // ---- bank anglers: a villager sits at the water's edge with a rod; the float bobs, dips, and now and then a fish comes flipping out
 const anglers = new Map(), floatMat = new THREE.MeshLambertMaterial({ color: 0xe8402a }), floatGeo = new THREE.SphereGeometry(0.07, 6, 5), rodGeo = new THREE.CylinderGeometry(0.012, 0.022, 1.6, 4), catchGeo = new THREE.ConeGeometry(0.07, 0.3, 5), catchMat = new THREE.MeshLambertMaterial({ color: 0xa8b8c0, flatShading: true });
 const _rodTip = new THREE.Vector3(), atBank = (c) => c.angle?.on && !c.walk && Math.hypot(c.x - c.angle.x, c.z - c.angle.z) < 0.8;
+let anglerScan = 0;
 function anglerTick(dt) {
   for (const [c, o] of anglers) if (c.dead || !atBank(c) || !critters.list.includes(c)) { grid.remove(o.rod, o.bob, o.line); o.line.geometry.dispose(); anglers.delete(c); }
-  for (const c of critters.list) {
+  if ((anglerScan -= dt) <= 0) { anglerScan = 0.5; for (const c of critters.list) {
     if (c.kind !== 'villager' || !atBank(c) || anglers.has(c)) continue;
     const rod = new THREE.Mesh(rodGeo, toolWood), bob = new THREE.Mesh(floatGeo, floatMat), line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), kiteLine);
     grid.add(rod, bob, line); anglers.set(c, { rod, bob, line, bite: 4 + Math.random() * 10, dip: 0, t: Math.random() * 9 });
-  }
+  } }
   for (const [c, o] of anglers) {
     const a = c.angle.a, sx = Math.sin(a), sz = Math.cos(a), bx = c.x + sx * 3, bz = c.z + sz * 3, surf = world.surfAt(bx, bz);
     if (surf < 0) { c.angle.t = 0; continue; }
