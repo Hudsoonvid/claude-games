@@ -679,6 +679,9 @@ function cineSubject() {
   }
   return null;
 }
+let callsOn = true; try { callsOn = localStorage.getItem('brimful-calls') !== '0'; } catch { /* unavailable */ }
+$('gCalls').checked = callsOn;
+$('gCalls').onchange = (e) => { callsOn = e.target.checked; try { localStorage.setItem('brimful-calls', callsOn ? '1' : '0'); } catch { /* unavailable */ } };
 let photoStyle = 'natural'; try { photoStyle = localStorage.getItem('brimful-photo') || 'natural'; } catch { /* unavailable */ }
 $('gPhoto').value = photoStyle;
 $('gPhoto').onchange = (e) => { photoStyle = e.target.value; try { localStorage.setItem('brimful-photo', photoStyle); } catch { /* unavailable */ } toast('Photos will be ' + e.target.selectedOptions[0].textContent.toLowerCase()); };
@@ -2234,7 +2237,7 @@ function tickClocks() {
     const cx = cam.tx + W / 2, cz = cam.tz + D / 2;
     for (const v of critters.villages) if (v.clock) { const d = Math.hypot(v.clock[0] - cx, v.clock[2] - cz); if (d < 50) { const vol = 0.05 * (1 - d / 50); for (let k = 0; k < 3; k++) setTimeout(() => { sound.blip(392, 2.2, 'sine', vol); sound.blip(784, 1.4, 'sine', vol * 0.4); }, k * 900); break; } }
   }
-  if (bellTod < 0.24 && state.tod >= 0.24 && state.tod - bellTod < 0.1 && !world.raining && !(state.seasons && Math.floor(state.year * 4) === 3)) {   // a cockerel crows the morning in, somewhere near
+  if (callsOn && bellTod < 0.24 && state.tod >= 0.24 && state.tod - bellTod < 0.1 && !world.raining && !(state.seasons && Math.floor(state.year * 4) === 3)) {   // a cockerel crows the morning in, somewhere near
     const cx = cam.tx + W / 2, cz = cam.tz + D / 2;
     const v = critters.villages.filter((v) => v.huts > 0 || critters.population(critters.villages.indexOf(v)) > 0).sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz))[0];
     if (v) { const d = Math.hypot(v.x - cx, v.z - cz); if (d < 60) { sound.crow(0.055 * (1 - d / 60)); if (d < 40) setTimeout(() => sound.crow(0.03 * (1 - d / 60)), 2600); } }
@@ -2304,7 +2307,7 @@ function weddings(dt) {
 }
 let peckT = 12;
 function woodpecker(dt) {   // in daytime woods a woodpecker drums on a trunk now and then
-  if ((peckT -= dt) > 0 || !booted) return;
+  if ((peckT -= dt) > 0 || !booted || !callsOn) return;
   peckT = 14 + Math.random() * 22;
   const cx = Math.round(cam.tx + W / 2), cz = Math.round(cam.tz + D / 2);
   if (night > 0.35 || world.raining || cx < 0 || cz < 0 || cx >= W || cz >= D) return;
@@ -2314,7 +2317,7 @@ function woodpecker(dt) {   // in daytime woods a woodpecker drums on a trunk no
 }
 let cicadaT = 6;
 function cicadas(dt) {   // hot summer afternoons in warm lands buzz with cicadas
-  if ((cicadaT -= dt) > 0 || !booted) return;
+  if ((cicadaT -= dt) > 0 || !booted || !callsOn) return;
   cicadaT = 6 + Math.random() * 10;
   const summer = state.seasons && Math.floor(state.year * 4) === 1, cx = Math.round(cam.tx + W / 2), cz = Math.round(cam.tz + D / 2);
   if (!summer || night > 0.3 || world.raining || state.tod < 0.4 || state.tod > 0.7 || cx < 0 || cz < 0 || cx >= W || cz >= D || !HOT[world.biome[cx + cz * W]]) return;
@@ -2323,7 +2326,7 @@ function cicadas(dt) {   // hot summer afternoons in warm lands buzz with cicada
 let carolT = 0, carolStep = 0;
 const CAROL = [392, 392, 440, 392, 523, 494, 392, 392, 440, 392, 587, 523];   // a simple, old-sounding tune
 function carols(dt) {   // when a winter circle is near the camera, a soft tune drifts over
-  if ((carolT -= dt) > 0 || !booted || !world.winter) return;
+  if ((carolT -= dt) > 0 || !booted || !world.winter || !callsOn) return;
   carolT = 0.55;
   const cx = cam.tx + W / 2, cz = cam.tz + D / 2, singer = critters.list.find((c) => c.circle && !c.dead && Math.hypot(c.x - cx, c.z - cz) < 28);
   if (!singer) { carolStep = 0; return; }
@@ -2333,7 +2336,7 @@ function carols(dt) {   // when a winter circle is near the camera, a soft tune 
 }
 let owlT = 8;
 function owlHoots(dt) {   // on dark nights an owl near the camera calls: hoo... hoo-hoo
-  if ((owlT -= dt) > 0 || night < 0.65 || world.raining || !booted) return;
+  if ((owlT -= dt) > 0 || night < 0.65 || world.raining || !booted || !callsOn) return;
   owlT = 9 + Math.random() * 16;
   const cx = cam.tx + W / 2, cz = cam.tz + D / 2, owl = critters.list.find((c) => c.kind === 'owl' && !c.dead && Math.hypot(c.x - cx, c.z - cz) < 35);
   if (!owl) return;
@@ -2364,7 +2367,7 @@ function henTick(dt) {
   }
   chickTick(dt, performance.now() / 1000);
   const t = performance.now() / 1000;
-  if (hens.length && night < 0.6 && booted && Math.random() < dt * 0.25) {   // now and then a cluck from the nearest flock
+  if (hens.length && night < 0.6 && booted && callsOn && Math.random() < dt * 0.25) {   // now and then a cluck from the nearest flock
     const cx = cam.tx + W / 2, cz = cam.tz + D / 2, h = hens[(Math.random() * hens.length) | 0], dist = Math.hypot(h.x - cx, h.z - cz);
     if (dist < 30) { const vol = 0.035 * (1 - dist / 30), f = 520 + Math.random() * 140; for (let k = 0; k < 2 + (Math.random() * 3 | 0); k++) setTimeout(() => sound.blip(f * (1 + k * 0.04), 0.06, 'square', vol), k * 110); }
   }
@@ -2413,7 +2416,7 @@ function makeDog(i) {
   g.scale.setScalar(1.45); return g;
 }
 function bark(d) {   // a soft woof or two, if the camera is near enough to hear
-  const dist = Math.hypot(d.x - (cam.tx + W / 2), d.z - (cam.tz + D / 2)); if (dist > 35 || !booted) return;
+  const dist = Math.hypot(d.x - (cam.tx + W / 2), d.z - (cam.tz + D / 2)); if (dist > 35 || !booted || !callsOn) return;
   const vol = 0.06 * (1 - dist / 35);
   for (let k = 0; k < 1 + (Math.random() < 0.5); k++) setTimeout(() => { sound.blip(260, 0.09, 'square', vol * 0.5); sound.blip(170, 0.12, 'triangle', vol); }, k * 260);
 }
