@@ -164,4 +164,8 @@ export const BIO = [
   B('Iceberg bay', 0xe4eef2, 0xc4d2d8, 0xeef4f6, 0xf6fafc, [0x2e4a3a, 0x385644, 0x264030], 'conifer', { trees: 0.3, tufts: 0.3, trunk: [3, 2], evergreen: true, snowy: true, flowers: [0xffffff] }),
   B('Apricot terraces', 0x96b05a, 0x7c9648, 0x9eb862, 0xc8d890, [0xf0a040, 0x6a9a44, 0xf8b858], 'round', { trees: 1.3, tufts: 1.6, trunk: [2, 2], flowers: [0xffffff, 0xffd8c0] }),
   B('Dandelion fields', 0x76b24e, 0x5e9a3e, 0x7eba56, 0xacd480, [0x4a9a44, 0x56a850, 0x3e8a3a], 'round', { trees: 0.3, tufts: 3.6, trunk: [3, 2], flowers: [0xffd020, 0xffffff, 0xffd820, 0xf4f4f0] }),
+  B('Old ruins', 0x7a9a5a, 0x627e48, 0x82a262, 0xa8b88c, [0x3e6a34, 0x4a763e, 0x345e2c], 'round', { trees: 0.8, tufts: 2.6, trunk: [4, 3], shroom: 1, flowers: [0xffffff, 0xc8a0e0, 0xf0e070] }),
+  B('Flower islets', 0x6eb456, 0x589a44, 0x76bc5e, 0xf0e4b8, [0x3e8a3e, 0x4a9a48, 0x347a34], 'round', { trees: 0.5, tufts: 3.8, trunk: [3, 2], sandy: true, flowers: [0xff5a8a, 0xffd040, 0x8a6ad0, 0xff8a3a, 0xffffff] }),
+  B('Lagoon isle', 0x7aaa52, 0x629042, 0x82b25a, 0xd8744a, [0x3e8a3e, 0x4a9a48, 0x347a34], 'palm', { trees: 0.9, tufts: 1.6, trunk: [4, 2], sandy: true, flowers: [0xffd040, 0xff5a5a, 0xffffff] }),
+  B('River fan', 0x7aa856, 0x628e44, 0x82b05e, 0xd0c8a0, [0x4a8a44, 0x56984e, 0x3e7a38], 'willow', { trees: 0.7, tufts: 2.6, trunk: [3, 2], flowers: [0xffffff, 0xf0e070, 0xb07ad8] }),
 ];
