@@ -299,7 +299,7 @@ export function describe(c, world, night) {
     if (c.circle) return c.vid != null && describe.ctx?.bonfires?.[describe.ctx.villages?.[c.vid]?.name] ? 'Round the bonfire' : 'Gathered round the fire';
     if (c.angle?.on && !c.walk && Math.hypot(c.x - c.angle.x, c.z - c.angle.z) < 0.8) return c.angle.got ? 'Fishing from the bank (caught ' + c.angle.got + ')' : 'Fishing from the bank';
     if (c.atMarket) return 'At the market';
-    if (c.playing) return c.playing === 'fly' ? 'Chasing a butterfly' : c.playing === 'sand' ? (c.sand?.snow ? 'Building a snow fort' : 'Building a sandcastle') : c.playing === 'leaves' ? 'Jumping in the leaves' : c.playing === 'puddle' ? 'Splashing in the puddles' : c.playing === 'angel' ? 'Making a snow angel' : c.playing === 'ducks' ? 'Feeding the ducks' : c.playing === 'skim' ? 'Skipping stones' : c.playing === 'sled' ? (c.sledding ? 'Sledging downhill' : 'Pulling the sled uphill') : 'Playing tag';
+    if (c.playing) return c.playing === 'fly' ? 'Chasing a butterfly' : c.playing === 'sand' ? (c.sand?.snow ? 'Building a snow fort' : 'Building a sandcastle') : c.playing === 'leaves' ? 'Jumping in the leaves' : c.playing === 'puddle' ? 'Splashing in the puddles' : c.playing === 'angel' ? 'Making a snow angel' : c.playing === 'ducks' ? 'Feeding the ducks' : c.playing === 'skim' ? 'Skipping stones' : c.playing === 'paper' ? 'Sailing paper boats' : c.playing === 'sled' ? (c.sledding ? 'Sledging downhill' : 'Pulling the sled uphill') : 'Playing tag';
     if (c.stargazing) return 'Lying out under the stars';
     if (c.lounge) return 'Dozing in the hammock';
     if (c.sitting) return c.bench?.key.startsWith('picnic') ? 'Having a picnic' : c.bench?.key.startsWith('swing') ? 'On the swing' : c.bench?.key.startsWith('fountain') ? 'Sitting by the fountain' : c.bench?.key.startsWith('garden') ? 'Tending the vegetables' : c.bench?.key.startsWith('shrine') ? 'Paying respects at the shrine' : 'Resting on a bench';
@@ -802,7 +802,7 @@ export class Critters {
       if (c.skim) {
         const d = Math.hypot(c.skim.x - c.x, c.skim.z - c.z); c.playing = 'skim';
         if (d > 0.35) { c.walk = true; c.retarget = Math.max(0.25, d / 1.7 * 0.9); return Math.atan2(c.skim.x - c.x, c.skim.z - c.z); }
-        c.walk = false; c.retarget = 1.2 + rnd(); if (rnd() < 0.55) (this.skims ||= []).push({ x: c.x, y: c.y + 0.8, z: c.z, a: c.skim.a + (rnd() - 0.5) * 0.5 });
+        c.walk = false; c.retarget = 1.2 + rnd(); if (this.puddles) { c.playing = 'paper'; if (rnd() < 0.25) (this.paperBoats ||= []).push({ x: c.x + Math.sin(c.skim.a) * 1.4, z: c.z + Math.cos(c.skim.a) * 1.4, a: c.skim.a }); } else if (rnd() < 0.55) (this.skims ||= []).push({ x: c.x, y: c.y + 0.8, z: c.z, a: c.skim.a + (rnd() - 0.5) * 0.5 });
         return c.skim.a;
       }
     } else c.skim = null;

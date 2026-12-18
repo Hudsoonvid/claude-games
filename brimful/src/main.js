@@ -993,7 +993,7 @@ const history = {
     if (s.w !== W || s.d !== D) return false;
     release(); inspect(null);
     for (const o of live) { grid.remove(o); o.geometry?.dispose(); }
-    live.clear(); transients.length = 0; critters.skims = [];
+    live.clear(); transients.length = 0; critters.skims = []; critters.paperBoats = [];
     world.mat.set(s.mat); world.aux.set(s.aux); world.biome.set(s.biome); world.wd.set(s.wd);
     for (const f of [world.fl, world.fr, world.ft, world.fb]) f.fill(0);
     world.colDirty.fill(1); world.dirty.fill(1); world.awake.fill(40); world.updateBeds(); world.wakeAllWater(); world.aggregate();
@@ -1421,6 +1421,26 @@ function skimTick() {
       fx.burst(x, surf + 0.05, z, 5, 0xe0f2ff, 1.4); world.ripple(x, z, 0.12); sound.blip(1100 + hop * 140, 0.04, 'sine', 0.01);
       if (++hop >= hops) { fx.burst(x, surf + 0.05, z, 8, 0xe0f2ff, 1.8); grid.remove(g); live.delete(g); return true; }
       y0 = surf + 0.04; len *= 0.72; t = 0; return false;
+    });
+  }
+}
+// ---- paper boats: after rain, children set folded paper boats afloat; they drift and bob, then sink
+const paperGeo = (() => { const g = new THREE.BufferGeometry(), v = [-0.16, 0, -0.07, 0.16, 0, -0.07, 0, 0.13, 0, -0.16, 0, 0.07, 0.16, 0, 0.07, 0, 0.13, 0, -0.1, 0, -0.07, 0.1, 0, -0.07, 0.1, 0, 0.07, -0.1, 0, -0.07, 0.1, 0, 0.07, -0.1, 0, 0.07, -0.16, 0, -0.07, -0.1, 0, -0.07, -0.1, 0, 0.07]; g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); return g; })();
+const paperMats = [0xfaf6ec, 0xf4d8a0, 0xd8e8f8].map((c) => new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide }));
+function paperBoatTick(dt) {
+  const q = critters.paperBoats; if (!q || !q.length) return;
+  while (q.length) {
+    const b = q.shift(); if (live.size > 400 || world.surfAt(b.x, b.z) < 0) continue;
+    const g = new THREE.Mesh(paperGeo, paperMats[Math.floor(Math.random() * 3)]); g.scale.setScalar(1.6); grid.add(g); live.add(g);
+    let x = b.x, z = b.z, a = b.a + (Math.random() - 0.5) * 0.8, t = 0, life = 16 + Math.random() * 10; const spin = (Math.random() - 0.5) * 0.4;
+    sound.blip(900, 0.05, 'sine', 0.008);
+    transients.push((d) => {
+      t += d; a += spin * d; const nx = x + Math.sin(a) * 0.35 * d, nz = z + Math.cos(a) * 0.35 * d, s2 = world.surfAt(nx, nz);
+      if (s2 > 0) { x = nx; z = nz; } else a += Math.PI * (0.5 + Math.random());
+      const surf = world.surfAt(x, z), sink = Math.max(0, t - life) * 0.12;
+      if (surf < 0 || sink > 0.4) { grid.remove(g); live.delete(g); return true; }
+      g.position.set(x, surf - 0.01 - sink + Math.sin(t * 2.4) * 0.015, z); g.rotation.set(Math.sin(t * 1.9) * 0.08 + sink, a, Math.sin(t * 2.3) * 0.1);
+      return false;
     });
   }
 }
@@ -2969,7 +2989,7 @@ function updateMist(dt) {
 function resetScene() {
   history.clear();
   for (const o of live) { grid.remove(o); o.geometry?.dispose(); }
-  live.clear(); transients.length = 0; critters.skims = [];
+  live.clear(); transients.length = 0; critters.skims = []; critters.paperBoats = [];
   fx.clear(); skyFx.clear(); world.events.length = 0;
   state.shake = 0; state.flash = 0; state.painting = false; state.weatherT = 90; state.year = 0.1;
   pourLevel = 0; sound.pour(0); sound.babble(0);
@@ -4106,7 +4126,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); birdhouseTick(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); syncHammocks(); swayHammocks(now / 1000); skimTick(); anglerTick(dt * state.speed); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); weddings(dt * state.speed); wishes(dt * state.speed); owlHoots(dt); nestPeeps(dt); carols(dt); cicadas(dt); woodpecker(dt); swanTick(dt * state.speed); henTick(dt * state.speed); dogTick(dt * state.speed); catTick(dt * state.speed); litterTick(dt * state.speed); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt); puddles(dt * state.speed);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); birdhouseTick(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); syncHammocks(); swayHammocks(now / 1000); skimTick(); paperBoatTick(dt); anglerTick(dt * state.speed); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); weddings(dt * state.speed); wishes(dt * state.speed); owlHoots(dt); nestPeeps(dt); carols(dt); cicadas(dt); woodpecker(dt); swanTick(dt * state.speed); henTick(dt * state.speed); dogTick(dt * state.speed); catTick(dt * state.speed); litterTick(dt * state.speed); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt); puddles(dt * state.speed);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
