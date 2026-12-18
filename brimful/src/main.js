@@ -984,7 +984,7 @@ const history = {
     if (s.w !== W || s.d !== D) return false;
     release(); inspect(null);
     for (const o of live) { grid.remove(o); o.geometry?.dispose(); }
-    live.clear(); transients.length = 0;
+    live.clear(); transients.length = 0; critters.skims = [];
     world.mat.set(s.mat); world.aux.set(s.aux); world.biome.set(s.biome); world.wd.set(s.wd);
     for (const f of [world.fl, world.fr, world.ft, world.fb]) f.fill(0);
     world.colDirty.fill(1); world.dirty.fill(1); world.awake.fill(40); world.updateBeds(); world.wakeAllWater(); world.aggregate();
@@ -1373,6 +1373,31 @@ function whaleTick(dt) {
     if (k < 1) return false;
     grid.remove(g); live.delete(g); return true;
   });
+}
+// ---- skipping stones: children at the water's edge send flat stones hopping across the pond
+const stoneGeo = new THREE.CylinderGeometry(0.11, 0.13, 0.05, 7), stoneMat = new THREE.MeshLambertMaterial({ color: 0x8a8a84, flatShading: true });
+function skimTick() {
+  const q = critters.skims; if (!q || !q.length) return;
+  while (q.length) {
+    const s = q.shift(); if (live.size > 400) continue;
+    const g = new THREE.Mesh(stoneGeo, stoneMat); grid.add(g); live.add(g);
+    const dx = Math.sin(s.a), dz = Math.cos(s.a), hops = 3 + Math.floor(Math.random() * 5);
+    let x = s.x, z = s.z, y = s.y, hop = 0, len = 1.6 + Math.random() * 0.8, t = 0, y0 = s.y, gone = false;
+    sound.blip(600, 0.05, 'triangle', 0.012);
+    transients.push((dt) => {
+      t += dt * 2.6 / Math.sqrt(len);
+      const k = Math.min(1, t), surf = world.surfAt(x + dx * len, z + dz * len);
+      const land = surf > 0 ? surf + 0.04 : y0 - 1;
+      g.position.set(x + dx * len * k, y0 + (land - y0) * k + Math.sin(k * Math.PI) * len * 0.22, z + dz * len * k);
+      g.rotation.y += dt * 25;
+      if (k < 1) return false;
+      x += dx * len; z += dz * len;
+      if (surf < 0 || gone) { grid.remove(g); live.delete(g); return true; }
+      fx.burst(x, surf + 0.05, z, 5, 0xe0f2ff, 1.4); world.ripple(x, z, 0.12); sound.blip(1100 + hop * 140, 0.04, 'sine', 0.01);
+      if (++hop >= hops) { fx.burst(x, surf + 0.05, z, 8, 0xe0f2ff, 1.8); grid.remove(g); live.delete(g); return true; }
+      y0 = surf + 0.04; len *= 0.72; t = 0; return false;
+    });
+  }
 }
 // ---- fishing boats: a lakeside village keeps a rowboat; by day a fisher rows out, casts a line, and rows home at dusk
 const boats = [];
@@ -2857,7 +2882,7 @@ function updateMist(dt) {
 function resetScene() {
   history.clear();
   for (const o of live) { grid.remove(o); o.geometry?.dispose(); }
-  live.clear(); transients.length = 0;
+  live.clear(); transients.length = 0; critters.skims = [];
   fx.clear(); skyFx.clear(); world.events.length = 0;
   state.shake = 0; state.flash = 0; state.painting = false; state.weatherT = 90; state.year = 0.1;
   pourLevel = 0; sound.pour(0); sound.babble(0);
@@ -3994,7 +4019,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); birdhouseTick(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); weddings(dt * state.speed); wishes(dt * state.speed); owlHoots(dt); nestPeeps(dt); carols(dt); cicadas(dt); woodpecker(dt); swanTick(dt * state.speed); henTick(dt * state.speed); dogTick(dt * state.speed); catTick(dt * state.speed); litterTick(dt * state.speed); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt); puddles(dt * state.speed);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); birdhouseTick(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); skimTick(); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); weddings(dt * state.speed); wishes(dt * state.speed); owlHoots(dt); nestPeeps(dt); carols(dt); cicadas(dt); woodpecker(dt); swanTick(dt * state.speed); henTick(dt * state.speed); dogTick(dt * state.speed); catTick(dt * state.speed); litterTick(dt * state.speed); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt); puddles(dt * state.speed);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);

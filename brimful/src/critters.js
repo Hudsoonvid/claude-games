@@ -298,7 +298,7 @@ export function describe(c, world, night) {
     if (c.circle && c.storyteller) return 'Telling a story by the fire';
     if (c.circle) return c.vid != null && describe.ctx?.bonfires?.[describe.ctx.villages?.[c.vid]?.name] ? 'Round the bonfire' : 'Gathered round the fire';
     if (c.atMarket) return 'At the market';
-    if (c.playing) return c.playing === 'fly' ? 'Chasing a butterfly' : c.playing === 'sand' ? (c.sand?.snow ? 'Building a snow fort' : 'Building a sandcastle') : c.playing === 'leaves' ? 'Jumping in the leaves' : c.playing === 'puddle' ? 'Splashing in the puddles' : c.playing === 'angel' ? 'Making a snow angel' : c.playing === 'ducks' ? 'Feeding the ducks' : 'Playing tag';
+    if (c.playing) return c.playing === 'fly' ? 'Chasing a butterfly' : c.playing === 'sand' ? (c.sand?.snow ? 'Building a snow fort' : 'Building a sandcastle') : c.playing === 'leaves' ? 'Jumping in the leaves' : c.playing === 'puddle' ? 'Splashing in the puddles' : c.playing === 'angel' ? 'Making a snow angel' : c.playing === 'ducks' ? 'Feeding the ducks' : c.playing === 'skim' ? 'Skipping stones' : 'Playing tag';
     if (c.stargazing) return 'Lying out under the stars';
     if (c.sitting) return c.bench?.key.startsWith('picnic') ? 'Having a picnic' : c.bench?.key.startsWith('swing') ? 'On the swing' : c.bench?.key.startsWith('fountain') ? 'Sitting by the fountain' : c.bench?.key.startsWith('garden') ? 'Tending the vegetables' : c.bench?.key.startsWith('shrine') ? 'Paying respects at the shrine' : 'Resting on a bench';
     if (night > 0.7) return 'Home for the night';
@@ -763,6 +763,21 @@ export class Critters {
         return Math.atan2(c.feed.wx - c.x, c.feed.wz - c.z);
       }
     } else c.feed = null;
+    if (c.young && this.night < 0.4 && !this.world.raining && !this.winter && (c.skim || rnd() < 0.1)) {   /* skipping stones across the water */
+      if (c.skim && (c.skim.t -= 3) <= 0) { c.skim = null; c.skimCd = c.age + 80; }
+      if (!c.skim && !(c.skimCd > c.age)) for (let k = 0; k < 50; k++) {
+        const x = c.x + (rnd() - 0.5) * 26, z = c.z + (rnd() - 0.5) * 26, gx = Math.floor(x), gz = Math.floor(z), y = this.world.groundY(gx, gz);
+        if (this.world.wet(gx, y, gz) || this.world.depthAt(x, z) > 0.05) continue;
+        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dz]) => this.world.depthAt(x + dx * 1.5, z + dz * 1.5) > 0.3 && this.world.depthAt(x + dx * 3.5, z + dz * 3.5) > 0.25);
+        if (dirs.length) { const [dx, dz] = dirs[ri(dirs.length)]; c.skim = { x, z, a: Math.atan2(dx, dz), t: 12 + rnd() * 10 }; break; }
+      }
+      if (c.skim) {
+        const d = Math.hypot(c.skim.x - c.x, c.skim.z - c.z); c.playing = 'skim';
+        if (d > 0.35) { c.walk = true; c.retarget = Math.max(0.25, d / 1.7 * 0.9); return Math.atan2(c.skim.x - c.x, c.skim.z - c.z); }
+        c.walk = false; c.retarget = 1.2 + rnd(); if (rnd() < 0.55) (this.skims ||= []).push({ x: c.x, y: c.y + 0.8, z: c.z, a: c.skim.a + (rnd() - 0.5) * 0.5 });
+        return c.skim.a;
+      }
+    } else c.skim = null;
     if (c.young && this.night < 0.4 && this.winter && (c.angel || c.angelGo || rnd() < 0.15)) {   // winter: flop down in the snow and make an angel
       if (c.angel && (c.angel.t -= 3) <= 0) { c.angel = null; c.angelGo = null; c.angelCd = c.age + 60; }
       else if (!c.angelGo && !c.angel && !(c.angelCd > c.age)) { const a = rnd() * 6.28, x = c.x + Math.cos(a) * 3, z = c.z + Math.sin(a) * 3, gx = Math.floor(x), gz = Math.floor(z), y = this.world.groundY(gx, gz); if (!this.world.wet(gx, y, gz)) c.angelGo = { x, z }; }
