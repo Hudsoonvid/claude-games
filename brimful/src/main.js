@@ -490,6 +490,7 @@ function renderMilestones() {
   $('msCount').textContent = `${done.length} of ${MILESTONES.length}`;
   $('censusMs').innerHTML = MILESTONES.map(([id, label]) => `<span class="${done.includes(id) ? 'done' : ''}">${label}</span>`).join('');
 }
+let chronAll = false;   // the census chronicle shows the last 8 entries, or the whole history kept (80)
 function renderCensus() {
   if (!$('census').classList.contains('open')) return;
   const c = critters.counts, row = (k, v, z) => `<div class="row${z ? ' zero' : ''}"><label>${k}</label><span>${v}</span></div>`;
@@ -504,9 +505,11 @@ function renderCensus() {
   const vilHtml = critters.villages.length ? critters.villages.map((v, i) => `<div class="row vil" data-i="${i}" style="cursor:pointer" title="Go there"><label><i class="swatch" style="background:${hex(v.colour)}"></i>${v.name} <small style="opacity:.55">${TIERS[v.tier ?? 0]}</small></label><span>${critters.population(i)}</span></div>`).join('') : '<div class="row zero"><label>No villages yet</label></div>';
   if ($('censusVillages').innerHTML !== vilHtml) $('censusVillages').innerHTML = vilHtml;
   $('censusDate').textContent = dateLabel(); drawGraph(); renderMilestones();
-  $('censusChron').innerHTML = state.chron.length ? state.chron.slice(-8).reverse().map((e) => `<li><small>${e.d}</small>${e.t}${e.n > 1 ? ` <b>×${e.n}</b>` : ''}</li>`).join('') : '<li class="zero">Nothing has happened yet.</li>';
+  $('chronAll').textContent = chronAll ? 'Show fewer' : `Show all (${state.chron.length})`; $('chronAll').hidden = state.chron.length <= 8;
+  $('censusChron').innerHTML = state.chron.length ? state.chron.slice(chronAll ? 0 : -8).reverse().map((e) => `<li><small>${e.d}</small>${e.t}${e.n > 1 ? ` <b>×${e.n}</b>` : ''}</li>`).join('') : '<li class="zero">Nothing has happened yet.</li>';
   $('censusWorld').innerHTML = (state.seasons ? row('Season', SEASONS[Math.floor(state.year * 4)]) : '') + row('Type', (WORLD_TYPES.find((t) => t[0] === state.preset) || [0, state.preset])[1]) + row('Weather', forecast()) + row('Seed', state.seed || '—') + row('Size', `${W} × ${D}`) + row('Water', Math.round(world.totalWater())) + row('Trees', Math.round(world.count(WOOD) / 5)) + row('Huts', Math.round(world.count(19))) + (hens.length || dogs.length || cats.length ? row('Farmyard', [hens.length && `${hens.length} hen${hens.length > 1 ? 's' : ''}`, dogs.length && `${dogs.length} dog${dogs.length > 1 ? 's' : ''}`, cats.length && `${cats.length} cat${cats.length > 1 ? 's' : ''}`].filter(Boolean).join(' · ')) : '') + (state.shrooms?.length ? row('Fairy rings', state.shrooms.length) : '');
 }
+$('chronAll').onclick = (e) => { e.stopPropagation(); chronAll = !chronAll; renderCensus(); };
 $('bWorld').onclick = (e) => { e.stopPropagation(); openSheet('worlds'); };
 $('bSet').onclick = (e) => { e.stopPropagation(); openSheet('settings'); };
 document.addEventListener('pointerdown', (e) => { if (!sheets.some((s) => $(s).contains(e.target)) && !$('ctl').contains(e.target) && !$('brand').contains(e.target)) { for (const s of sheets) $(s).classList.remove('open'); $('brand').classList.remove('on'); } });
