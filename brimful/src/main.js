@@ -474,6 +474,7 @@ const MILESTONES = [
   ['swans', 'A pair of swans', () => swans.length > 0],
   ['photo', 'Take a photograph', () => (state.photos || 0) > 0],
   ['wedding', 'A village wedding', () => (state.weddings || 0) > 0],
+  ['statue', 'A city raises a statue', () => critters.villages.some((v) => v.statue)],
   ['castle', 'Sandcastles on the beach', () => (state.castles || []).some((h) => !h[3])],
   ['leafpile', 'Jumping in the leaf piles', () => critters.list.some((c) => c.playing === 'leaves')],
   ['snowfort', 'A snow fort in winter', () => (state.castles || []).some((h) => h[3] === 'snow')],
@@ -2675,6 +2676,32 @@ function seasonTurned(prev) {   // what happens as one season gives way to the n
   chronicle(`${SEASONS[now]} came`); if (critters.villages.length) state.festival = 'due'; migrate(now); tickClock();
 }
 const festBunting = new Map();
+// ---- statues: a city honours one of its people with a stone statue near the fire
+const statues = new Map(), statueStone = new THREE.MeshLambertMaterial({ color: 0xc8c2b8, flatShading: true }), plinthStone = new THREE.MeshLambertMaterial({ color: 0x9a948c, flatShading: true });
+function raiseStatue(v, vi) {
+  const folk = critters.list.filter((c) => c.kind === 'villager' && !c.dead && !c.young && c.vid === vi && c.name); if (!folk.length) return;
+  const who = folk.reduce((a, b) => ((b.skills || 0) > (a.skills || 0) ? b : a));   // the most skilled of them
+  for (let k = 0; k < 40; k++) {
+    const a = Math.random() * 6.283, r = 2.5 + Math.random() * 2.5, x = Math.round(v.x + Math.cos(a) * r), z = Math.round(v.z + Math.sin(a) * r), y = world.groundY(x, z), m = world.get(x, y, z);
+    if (world.wet(x, y, z) || (m !== 0 && m !== TUFT) || world.get(x, y + 1, z) !== 0 || world.get(x, y + 2, z) !== 0) continue;
+    v.statue = [x, y, z, who.name]; chronicle(`${v.name} raised a statue of ${who.name}`); syncStatues(); return;
+  }
+}
+function syncStatues() {
+  const want = new Set(critters.villages.filter((v) => v.statue && !v.ruin).map((v) => v.statue.join(',')));
+  for (const [k, g] of statues) if (!want.has(k)) { grid.remove(g); statues.delete(k); }
+  for (const v of critters.villages) {
+    if (!v.statue || v.ruin) continue; const k = v.statue.join(','); if (statues.has(k)) continue;
+    const g = new THREE.Group(), pl = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 0.8), plinthStone); pl.position.y = 0.25; g.add(pl);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.08, 0.9), plinthStone); cap.position.y = 0.54; g.add(cap);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.7, 7), statueStone); body.position.y = 0.93; g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 7, 6), statueStone); head.position.y = 1.4; g.add(head);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.5, 5), statueStone); arm.position.set(0.22, 1.3, 0); arm.rotation.z = -0.5; g.add(arm);   // one hand raised in greeting
+    const arm2 = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.45, 5), statueStone); arm2.position.set(-0.2, 0.95, 0); arm2.rotation.z = 0.15; g.add(arm2);
+    for (const m of g.children) m.castShadow = true;
+    g.position.set(v.statue[0] + 0.5, v.statue[1], v.statue[2] + 0.5); g.rotation.y = Math.atan2(v.x - v.statue[0], v.z - v.statue[2]); grid.add(g); statues.set(k, g);
+  }
+}
 function syncFestBunting() {   // from the turn of the season until the festival night is over, bunting hangs by each village fire
   const on = state.festival === 'due' || typeof state.festival === 'number';
   const want = new Set(on ? critters.villages.filter((v) => !v.ruin).map((v) => v.name) : []);
@@ -3307,7 +3334,7 @@ function inspectVillage(i) { selected = null; selectedDog = null; selectedVillag
 function inspectDog(d) { selected = null; selectedVillage = -1; selectedDog = d; inspect(null); d.happy = 1.4; fx.burst(d.x, d.y + 0.9, d.z, 8, 0xff8aa8, 1.2); bark(d); }   // a pat: it jumps up, delighted
 function villageCard(i) {
   const v = critters.villages[i]; if (!v) { selectedVillage = -1; inspect(null); return; }
-  const pop = critters.population(i), built = [v.hall && 'a town hall', v.clock && 'a clock tower', v.market && 'a market', v.lamps && 'streetlamps', v.mill && 'a windmill', lights.some((l) => Math.hypot(l.at[0] - v.x, l.at[2] - v.z) < 22) && 'a lighthouse', v.hive && 'a beehive', v.scarecrow && 'a scarecrow', v.laundry && 'a washing line', (() => { const n = hens.filter((h) => h.v === v).length; return n ? (n > 1 ? n + ' hens' : 'a hen') : ''; })(), (() => { const d = dogs.find((d) => d.v === v); return d ? 'a dog called ' + d.name : ''; })(), (() => { const c = cats.find((c) => c.v === v); return c ? 'a cat called ' + c.name : ''; })()].filter(Boolean);
+  const pop = critters.population(i), built = [v.hall && 'a town hall', v.clock && 'a clock tower', v.market && 'a market', v.lamps && 'streetlamps', v.mill && 'a windmill', lights.some((l) => Math.hypot(l.at[0] - v.x, l.at[2] - v.z) < 22) && 'a lighthouse', v.hive && 'a beehive', v.scarecrow && 'a scarecrow', v.laundry && 'a washing line', v.statue && `a statue of ${v.statue[3]}`, (() => { const n = hens.filter((h) => h.v === v).length; return n ? (n > 1 ? n + ' hens' : 'a hen') : ''; })(), (() => { const d = dogs.find((d) => d.v === v); return d ? 'a dog called ' + d.name : ''; })(), (() => { const c = cats.find((c) => c.v === v); return c ? 'a cat called ' + c.name : ''; })()].filter(Boolean);
   const links = critters.villages.map((o, j) => (j !== i && (v.roadTo === j || o.roadTo === i) ? o.name : null)).filter(Boolean);
   const nm = $('cardName'); nm.contentEditable = 'plaintext-only'; nm.title = 'Click to rename this village';
   if (document.activeElement !== nm) nm.textContent = v.ruin ? `${v.name}, abandoned` : `${v.name}, a ${TIERS[v.tier ?? 0]}`;
@@ -3863,11 +3890,12 @@ function frame(now) {
 
   statT += dt;
   if (statT > 0.5) {
-    statT = 0; if (selected || selectedVillage >= 0 || selectedDog) syncCard(); banners.sync(); syncClocks(); syncStalls(); syncStreetLamps(); syncScarecrows(); syncXmas(); syncEaves(); syncFestBunting(); syncMaypoles(); syncHives(); syncLaundry(); syncSigns(); lightPumpkins(); lightStreetLamps();
+    statT = 0; if (selected || selectedVillage >= 0 || selectedDog) syncCard(); banners.sync(); syncClocks(); syncStalls(); syncStreetLamps(); syncScarecrows(); syncXmas(); syncEaves(); syncFestBunting(); syncStatues(); syncMaypoles(); syncHives(); syncLaundry(); syncSigns(); lightPumpkins(); lightStreetLamps();
     critters.villages.forEach((v, i) => { // hamlets grow into villages and villages into towns
       const pop = critters.population(i), tier = pop >= 20 && v.hall ? 3 : pop >= 15 ? 2 : pop >= 6 ? 1 : 0;
       if (v.tier === undefined) v.tier = tier;
       else if (tier > v.tier) { v.tier = tier; chronicle(`${v.name} grew into a ${TIERS[tier]}`); toast(`${v.name} is now a ${TIERS[tier]}`); }
+      if (v.tier === 3 && !v.statue && !v.ruin) raiseStatue(v, i);
       // a village with nobody left is abandoned after a while and slowly falls to ruin; newcomers can resettle it
       if (pop === 0) {
         v.empty = (v.empty || 0) + 0.5;
@@ -3999,4 +4027,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { cineSubject, buildSnowForts, buildCastles, rakeLeaves, weddings, swans, cygnets, swanTick, hens, dogs, chicks, cats, inspectDog, sproutShrooms, shroomMeshes, sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, syncSigns, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { raiseStatue, cineSubject, buildSnowForts, buildCastles, rakeLeaves, weddings, swans, cygnets, swanTick, hens, dogs, chicks, cats, inspectDog, sproutShrooms, shroomMeshes, sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, syncSigns, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
