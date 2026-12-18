@@ -526,7 +526,7 @@ $('chronAll').onclick = (e) => { e.stopPropagation(); chronAll = !chronAll; rend
 $('bWorld').onclick = (e) => { e.stopPropagation(); labelDaily(); openSheet('worlds'); };
 $('bSet').onclick = (e) => { e.stopPropagation(); openSheet('settings'); };
 document.addEventListener('pointerdown', (e) => { if (!sheets.some((s) => $(s).contains(e.target)) && !$('ctl').contains(e.target) && !$('brand').contains(e.target)) { for (const s of sheets) $(s).classList.remove('open'); $('brand').classList.remove('on'); } });
-const showHelp = (v) => $('help').classList.toggle('open', v);
+const showHelp = (v) => { $('help').classList.toggle('open', v); if (v) { const pn = $('help').querySelector('.panel'); if (pn) pn.scrollTop = 0; } };   // always open at the top
 $('bHelp').onclick = () => showHelp(true);
 // ---- music: a calm theme made with ElevenLabs, looped quietly under the soundscape; starts on the first click
 // played through Web Audio so the loop is seamless; a plain <audio> element is the fallback
