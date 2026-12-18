@@ -323,7 +323,7 @@ export const PRESETS = [
   P('tundrapools', 'Tundra pools', 'Wild', 'Countless little pools across a wide, flat tundra', [146, 146, 48, 25], (c, x, z) => 8.6 + c.n(x, z) * 3 + c.nn(x, z, 3.5, 13) * 1.8, { sand: (c, x, z, h) => h < c.WL - 1, tufts: 2, trees: 0.2, villages: 0.7 }),
   P('gorse', 'Gorse hills', 'Gentle', 'Rounded hills blazing yellow with gorse', [147, 147, 8, 0], (c, x, z) => 12.5 + c.n(x, z) * 9 + c.hp(c, x, z), { hp: hillsAndPonds(5, 10), trees: 1.2, villages: 1 }),
   P('beaverponds', 'Beaver ponds', 'Water', 'A wooded valley stepped with beaver dams and still ponds', [148, 148, 1, 0], (c, x, z) => quant(6 + (x / W) * 10, 2.5) + sstep(2, 6, Math.abs(z - meander(c, x, 0.12))) * 5 + c.n(x, z) * 1.5, { trees: 1.3, villages: 0.8 }),
-  P('hoodoos', 'Hoodoos', 'Rugged', 'A forest of orange rock spires in a dry amphitheatre', [149, 149, 12, 51], (c, x, z) => 12 + c.n(x, z) * 3 + sum(c.pillars, (p) => (1 - sstep(p[2] * 0.25, p[2] * 0.4, Math.hypot(x - p[0], z - p[1]))) * p[3] * 0.9), { trees: 0.3, villages: 0.7 }),
+  P('hoodoos', 'Hoodoos', 'Rugged', 'A forest of orange rock spires in a dry amphitheatre', [149, 149, 12, 51], (c, x, z) => 12 + c.n(x, z) * 3 + sum(c.pillars, (p) => (1 - sstep(p[2] * 0.35, p[2] * 0.55, Math.hypot(x - p[0], z - p[1]))) * p[3] * 0.8), { pillarN: 3, trees: 0.3, villages: 0.7 }),
   P('birdcliffs', 'Bird cliffs', 'Rugged', 'Sheer sea cliffs loud with seabirds, seals on the rocks below', [150, 150, 91, 0], (c, x, z) => (z / D < 0.36 ? 4.5 + c.n(x, z) * 2 + (c.n(x * 2, z * 2) > 0.75 ? 4 : 0) : 20 + c.n(x, z) * 4 + c.hp(c, x, z) * 0.5), { hp: hillsAndPonds(3, 6), trees: 0.2, villages: 0.8 }),
   P('mistyglen', 'Misty glen', 'Wild', 'A narrow, mossy glen with a stream tumbling down it', [151, 151, 54, 41], (c, x, z) => { const d = Math.abs(z - meander(c, x, 0.1)); return quant(9 + (1 - x / W) * 9, 1.5) + sstep(1.5, 12, d) * 12 + c.n(x, z) * 2.5; }, { springs: 2, trees: 1.2, villages: 0.7 }),
   // ---------------------------------------------------------------- special
@@ -372,7 +372,7 @@ export function generate(world, presetId, seedText) {
   c.hills = spots(nFeat, 9, 14);
   c.isles = spots(7 * area * (pre.isleN || 1), 5, 10);
   c.cones = pre.cones === 2 ? [[W * 0.32, D * 0.36], [W * 0.68, D * 0.64]] : pre.cones === 'center' ? [[W / 2, D / 2]] : [[c.vx, c.vz]];
-  c.pillars = Array.from({ length: Math.max(3, Math.round(12 * area)) }, () => [W * (0.1 + rnd() * 0.8), D * (0.1 + rnd() * 0.8), 1.3 + rnd() * 1.6, 8 + rnd() * 12]);
+  c.pillars = Array.from({ length: Math.max(3, Math.round(12 * area * (pre.pillarN || 1))) }, () => [W * (0.1 + rnd() * 0.8), D * (0.1 + rnd() * 0.8), 1.3 + rnd() * 1.6, 8 + rnd() * 12]);
 
   // ---------------------------------------------------------------- heights
   const hm = new Int32Array(W * D);
