@@ -2384,6 +2384,10 @@ const WISHES = [
   { id: 'bench', text: 'would love a bench to sit on', ok: () => true, done: (v) => (state.decor || []).some((d) => d[0] === 'bench' && Math.hypot(d[1] - v.x, d[3] - v.z) < 14), thanks: 'sat on their new bench' },
   { id: 'fireworks', text: 'hopes for fireworks tonight', ok: () => true, done: (v) => wowAt && performance.now() < wowAt.until && Math.hypot(wowAt.x - v.x, wowAt.z - v.z) < (wowAt.r || 28), thanks: 'cheered at the fireworks' },
   { id: 'rainbow', text: 'longs to see a rainbow', ok: () => night < 0.4, done: () => (state.rainbow || 0) > 0.6, thanks: 'gazed at the rainbow' },
+  { id: 'swing', text: 'wishes the children had a swing', ok: () => true, done: (v) => (state.decor || []).some((d) => d[0] === 'swing' && Math.hypot(d[1] - v.x, d[3] - v.z) < 14), thanks: 'watched the children on their new swing' },
+  { id: 'fountain', text: 'dreams of a fountain in the square', ok: () => true, done: (v) => (state.decor || []).some((d) => d[0] === 'fountain' && Math.hypot(d[1] - v.x, d[3] - v.z) < 14), thanks: 'gathered round their new fountain' },
+  { id: 'snow', text: 'hopes for snow for the children', ok: () => world.winter && !world.snowing, done: () => world.snowing, thanks: 'played in the falling snow' },
+  { id: 'petals', text: 'would love to see blossom on the wind', ok: () => night < 0.5, done: () => (state.petalT || 0) > 20, thanks: 'danced among the falling petals' },
   { id: 'garden', text: 'would like a vegetable patch', ok: () => !world.winter, done: (v) => (state.decor || []).some((d) => d[0] === 'garden' && Math.hypot(d[1] - v.x, d[3] - v.z) < 14), thanks: 'planted their new veg patch' },
 ];
 let wishT = 90;
@@ -2394,6 +2398,7 @@ function wishes(dt) {
     if (!v || !def || v.ruin) { state.wish = null; return; }
     if (def.done(v)) {
       state.wish = null; state.granted = (state.granted || 0) + 1; wishT = 150 + Math.random() * 150;
+      const vi = critters.villages.indexOf(v); for (const c of critters.list) if (c.kind === 'villager' && c.vid === vi && !c.dead) c.meal = (c.meal || 0) + 2;   // a happy village eats well and grows
       chronicle(`${v.name} ${def.thanks} and thanked the sky`); toast(`Wish granted: ${v.name} ${def.thanks}`);
       const y = world.groundY(Math.round(v.x), Math.round(v.z)); for (let k = 0; k < 3; k++) setTimeout(() => fx.burst(v.x, y + 2, v.z, 14, 0xff8aa8, 2), k * 300);
       [659, 784, 988, 1319].forEach((f, k) => setTimeout(() => sound.blip(f, 0.4, 'triangle', 0.035), k * 140));
