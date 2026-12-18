@@ -3107,9 +3107,11 @@ function villageCard(i) {
   const nm = $('cardName'); nm.contentEditable = 'plaintext-only'; nm.title = 'Click to rename this village';
   if (document.activeElement !== nm) nm.textContent = v.ruin ? `${v.name}, abandoned` : `${v.name}, a ${TIERS[v.tier ?? 0]}`;
   const crafts = {}; for (const c of critters.list) if (c.kind === 'villager' && !c.dead && c.vid === i) { const k = critters.craftOf(c); if (k) crafts[k] = (crafts[k] || 0) + 1; }
+  let couples = 0, kids = 0; for (const c of critters.list) if (c.kind === 'villager' && !c.dead && c.vid === i) { if (c.spouse) couples++; if (c.young) kids++; }
+  couples = Math.floor(couples / 2);   // each spouse counted once per pair
   const craftText = Object.entries(crafts).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${k}${n > 1 ? 's' : ''}`).join(', ');
   $('cardWhat').textContent = `${pop} ${pop === 1 ? 'person' : 'people'}` + (craftText ? ` (${craftText})` : '') + (built.length ? ` · has ${built.length > 1 ? built.slice(0, -1).join(', ') + ' and ' + built.at(-1) : built[0]}` : '') + (links.length ? ` · road to ${links.join(' and ')}` : '')
-    + (boats.some((b) => b.v === v) ? ` · a rowboat${b0(v)}` : '') + (v.fish ? ` · ${v.fish} fish landed` : '');
+    + (boats.some((b) => b.v === v) ? ` · a rowboat${b0(v)}` : '') + (v.fish ? ` · ${v.fish} fish landed` : '') + (couples || kids ? ` · ${[couples && `${couples} couple${couples > 1 ? 's' : ''}`, kids && `${kids} child${kids > 1 ? 'ren' : ''}`].filter(Boolean).join(', ')}` : '');
 }
 function b0(v) { const b = boats.find((o) => o.v === v); return b.mode === 'fish' ? ' out fishing' : b.mode === 'moored' ? ' moored' : ' on the water'; }
 // renaming a village: click its name on the card, type, press Enter
