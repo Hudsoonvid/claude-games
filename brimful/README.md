@@ -63,7 +63,7 @@ Then open the printed local URL. `npm run build` produces a single self-containe
   piers, keep rowboats that fish by day, lay roads with walkable bridges to their neighbours, send traders along them, gather round the village fire at dusk to sing, hold fireworks festivals each
   season, carry lanterns after dark, build snowmen in winter and grow pumpkins in autumn. A village left empty is
   abandoned and falls to ruin until someone resettles it. Click a village's flag with the Look tool to see its card.
-- **Build**: huts, wells, lookout towers, windmills, lighthouses, piers, rowboats, scarecrows, beehives, streetlamps, benches, picnic blankets, swings, fountains, bunting, birdhouses, vegetable patches, flower tubs, market stalls, town halls, footpaths that stay, crop fields, planks, thatch, fence posts and lanterns,
+- **Build**: huts, wells, lookout towers, windmills, lighthouses, piers, rowboats, scarecrows, beehives, streetlamps, benches, picnic blankets, swings, hammocks, fountains, bunting, birdhouses, vegetable patches, flower tubs, market stalls, town halls, footpaths that stay, crop fields, planks, thatch, fence posts and lanterns,
   so you can lay out villages yourself.
 - **Powers**: spark, lightning, meteor, meteor shower, quake, tornado, surge, mountain, volcano, sinkhole, forest, wither, downpour, dry up, freeze, thaw, bloom, next season, rainbow, fireworks, petal shower, comet, starfall and aurora (paint a rainbow by day; call a comet, shooting stars or the northern lights into the night),
   hut, settlers (a band who found a new village) and harvest gift.
@@ -78,7 +78,7 @@ Then open the printed local URL. `npm run build` produces a single self-containe
   picture of the world with a postcard caption of its name and the day, in a natural, warm, vintage or black-and-white style, or as a framed instant photo (Settings).
 - **Season length**: Settings can make seasons short (about 2½ minutes), normal (7½) or long (19).
 - **Clock**: under the world's name, the day, season and weather at a glance.
-- **Census**: villages sometimes make a wish (rain, snow, a bench, a swing, a fountain, a veg patch, fireworks, a rainbow, falling petals); grant it and they thank the sky and eat well for a while; after three granted wishes a village raises a glowing shrine to the sky. the menu under the title lists the villages (click one to fly there) and every kind of creature (click a kind to follow one, again for the next), and also has a population graph and 62 milestones to tick off.
+- **Census**: villages sometimes make a wish (rain, snow, a bench, a swing, a hammock, a fountain, a veg patch, fireworks, a rainbow, falling petals); grant it and they thank the sky and eat well for a while; after three granted wishes a village raises a glowing shrine to the sky. the menu under the title lists the villages (click one to fly there) and every kind of creature (click a kind to follow one, again for the next), and also has a population graph and 62 milestones to tick off.
 - **Containers**: keep the clay planter, or switch to a glass tank that shows the ground and water in cross-section,
   a wooden crate, or nothing at all (Settings).
 - **Sound and music**: a calm theme made with ElevenLabs Music loops under the soundscape (Music switch and volume in Settings); every other sound is synthesised. A soundscape follows the camera: wind over high ground and in storms, waves by

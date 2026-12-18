@@ -301,6 +301,7 @@ export function describe(c, world, night) {
     if (c.atMarket) return 'At the market';
     if (c.playing) return c.playing === 'fly' ? 'Chasing a butterfly' : c.playing === 'sand' ? (c.sand?.snow ? 'Building a snow fort' : 'Building a sandcastle') : c.playing === 'leaves' ? 'Jumping in the leaves' : c.playing === 'puddle' ? 'Splashing in the puddles' : c.playing === 'angel' ? 'Making a snow angel' : c.playing === 'ducks' ? 'Feeding the ducks' : c.playing === 'skim' ? 'Skipping stones' : c.playing === 'sled' ? (c.sledding ? 'Sledging downhill' : 'Pulling the sled uphill') : 'Playing tag';
     if (c.stargazing) return 'Lying out under the stars';
+    if (c.lounge) return 'Dozing in the hammock';
     if (c.sitting) return c.bench?.key.startsWith('picnic') ? 'Having a picnic' : c.bench?.key.startsWith('swing') ? 'On the swing' : c.bench?.key.startsWith('fountain') ? 'Sitting by the fountain' : c.bench?.key.startsWith('garden') ? 'Tending the vegetables' : c.bench?.key.startsWith('shrine') ? 'Paying respects at the shrine' : 'Resting on a bench';
     if (night > 0.7) return 'Home for the night';
     if (c.job) return 'Off to fell a tree';
@@ -430,6 +431,7 @@ export class Critters {
     if (c.sitting && c.swingPos && c.bench?.key.startsWith('swing')) m.position.set(c.swingPos[0], c.swingPos[1], c.swingPos[2]);   // riding the swing seat
     else m.position.set(c.x, c.y - (c.sitting ? (c.bench?.key.startsWith('picnic') ? 0.45 : c.bench?.key.startsWith('swing') ? -0.1 : 0.22) : 0), c.z);   // sitting down on a bench
     if (c.stargazing || c.angel) m.position.y = c.y + 0.14;   // flat on their back, looking up
+    if (c.lounge) m.position.y = c.lounge + Math.sin(c.t * 1.3) * 0.03;
     if (c.kind === 'villager') { // afloat: a boat appears under them
       const sf = this.world.surfAt(c.x, c.z), afloat = sf > 0 && c.y < sf + 0.15 && c.y > sf - 0.5 && this.world.depthAt(c.x, c.z) > 0.45;
       if (afloat && !u.boat && MODELS.boat) { u.boat = MODELS.boat.clone(true); u.boat.traverse((o) => { if (o.isMesh) { o.material = boatMat; o.castShadow = false; } }); u.boat.position.y = -0.1; u.boat.scale.setScalar(1.3); m.add(u.boat); }
@@ -449,7 +451,7 @@ export class Critters {
       if (u.halo) u.halo.material.opacity = (0.12 + night * 0.88) * (0.65 + 0.35 * Math.sin(c.t * 2.3));
     } else {
       const air = c.ground ? 0 : Math.max(-0.5, Math.min(0.5, c.vy * 0.06));
-      m.rotation.set(c.kind === 'villager' ? (c.stargazing || c.angel ? -1.45 : 0) : -air, c.yaw + (c.kind === 'crab' ? 1.5708 : 0), Math.sin(c.t * 9) * 0.05 * Math.min(1, sp), 'YXZ');
+      m.rotation.set(c.kind === 'villager' ? (c.stargazing || c.angel || c.lounge ? -1.45 : 0) : -air, c.yaw + (c.kind === 'crab' ? 1.5708 : 0), Math.sin(c.t * 9) * 0.05 * Math.min(1, sp), 'YXZ');
       if (u.limbs) { const s = Math.sin(c.t * 10) * Math.min(1, sp) * 0.7; u.limbs[0].rotation.x = s; u.limbs[1].rotation.x = -s; if (u.limbs[3]) { u.limbs[2].rotation.x = -s; u.limbs[3].rotation.x = s; } }
       if (u.ears) { u.ears[0].rotation.x = u.ears[1].rotation.x = -0.12 - air + Math.sin(c.t * 1.3) * 0.05; }
     }
@@ -718,6 +720,7 @@ export class Critters {
   // villagers: gather wood, build huts near home, replant, and raise families beside a roof
   villagerPlan(c, ang) {
     const w = this.world, home = Math.hypot(c.hx - c.x, c.hz - c.z), vil = this.villages[c.vid];
+    c.lounge = 0;
     // trade: now and then someone walks the road to a neighbouring village and comes back fed
     if (c.trip !== undefined && c.trip !== null) {
       const o = this.villages[c.trip];
@@ -749,6 +752,15 @@ export class Critters {
       }
     }
     c.sitting = false; c.sledding = false;
+    if (!c.young && this.night < 0.4 && !this.world.raining && !this.winter && this.hammocks?.length && (c.hmk || rnd() < 0.04)) {   /* a lazy afternoon in the hammock */
+      if (c.hmk && (c.age > c.hmk.end || !this.hammocks.includes(c.hmk.h))) { c.hmk = null; c.hmkCd = c.age + 150; }
+      if (!c.hmk && !(c.hmkCd > c.age)) { const h = this.hammocks.find((h) => Math.hypot(h.x - c.x, h.z - c.z) < 18 && !this.list.some((o) => o !== c && o.hmk && o.hmk.h === h)); if (h) c.hmk = { h, end: c.age + 40 + rnd() * 40 }; }
+      if (c.hmk) {
+        const h = c.hmk.h, d = Math.hypot(h.x - c.x, h.z - c.z);
+        if (d > 0.35) { c.walk = true; c.retarget = Math.max(0.25, d / 1.7 * 0.9); return Math.atan2(h.x - c.x, h.z - c.z); }
+        c.walk = false; c.lounge = h.y; c.retarget = 2; return h.a;
+      }
+    } else c.hmk = null;
     if (!c.young && this.night < 0.35 && !this.world.raining && !this.winter && (c.angle || rnd() < 0.06)) {   /* a quiet hour fishing from the bank */
       if (c.angle && (c.angle.t -= 3) <= 0) { c.angle = null; c.angleCd = c.age + 200; }
       if (!c.angle && !(c.angleCd > c.age)) for (let k = 0; k < 40; k++) {

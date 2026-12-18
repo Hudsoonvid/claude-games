@@ -316,6 +316,7 @@ const TOOLS = [
   { id: 'bench', tab: 'build', label: 'Bench', type: 'decor', decor: 'bench', color: '#a0784a', glyph: '⎍', gc: '#fff' },
   { id: 'fountain', tab: 'build', label: 'Fountain', type: 'decor', decor: 'fountain', color: '#8ac4e4', glyph: '⛲', gc: '#fff' },
   { id: 'swing', tab: 'build', label: 'Swing', type: 'decor', decor: 'swing', color: '#8a6a44', glyph: 'π', gc: '#fff' },
+  { id: 'hammock', tab: 'build', label: 'Hammock', type: 'decor', decor: 'hammock', color: '#e8604a', glyph: '◡', gc: '#fff' },
   { id: 'bunting', tab: 'build', label: 'Bunting', type: 'decor', decor: 'bunting', color: '#f6c0c8', glyph: '▾', gc: '#d04a5a' },
   { id: 'garden', tab: 'build', label: 'Veg patch', type: 'decor', decor: 'garden', color: '#6a4a30', glyph: '❦', gc: '#8ad06a' },
   { id: 'birdhouse', tab: 'build', label: 'Birdhouse', type: 'decor', decor: 'birdhouse', color: '#c89a62', glyph: '⌂', gc: '#fff' },
@@ -330,7 +331,7 @@ const toolById = Object.fromEntries(TOOLS.map((t) => [t.id, t]));
 const TABS = [['earth', 'Earth'], ['life', 'Life'], ['build', 'Build'], ['powers', 'Powers']];
 
 const TIPS = {
-  fountain: 'Set down a stone fountain with a splashing jet', swing: 'Put up a swing for the village children', picnic: 'Spread a picnic blanket that villagers like to sit on', bench: 'Set down a wooden bench', tub: 'Set down a tub of flowers',
+  fountain: 'Set down a stone fountain with a splashing jet', swing: 'Put up a swing for the village children', hammock: 'String up a hammock for a lazy afternoon doze', picnic: 'Spread a picnic blanket that villagers like to sit on', bench: 'Set down a wooden bench', tub: 'Set down a tub of flowers',
   scarecrow: 'Put up a scarecrow', beehive: 'Set down a straw beehive with its bees', streetlamp: 'Put up a streetlamp that lights at dusk', stall: 'Set up a striped market stall',
   season: 'Skip ahead to the start of the next season',
   rainbow: 'Paint a rainbow across the daytime sky (clears any rain)',
@@ -1416,6 +1417,26 @@ function skimTick() {
     });
   }
 }
+// ---- hammocks: a striped hammock slung between two posts; on fair days a grown-up dozes in it, gently swaying
+const hammockMats = [0xe8604a, 0xf4e8d0, 0x4a8ac8].map((c) => new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide }));
+function makeHammock(i) {
+  const g = new THREE.Group(), L = 3, sag = 0.75, span = L * 0.74, N = 8, col = hammockMats[(i || 0) % 2 ? 2 : 0];
+  for (const x of [-L / 2, L / 2]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.9, 0.12), crowMats.pole); post.position.set(x, 0.95, 0); post.castShadow = true; g.add(post); }
+  const ham = new THREE.Group(); ham.position.y = 1.7; g.add(ham);
+  for (let k = 0; k < N; k++) {
+    const x0 = -span / 2 + (k + 0.5) * span / N, y0 = -sag * (1 - (2 * x0 / L) ** 2), slope = sag * 8 * x0 / (L * L);
+    const seg = new THREE.Mesh(new THREE.BoxGeometry(span / N * 1.06, 0.035, 0.7), k % 2 ? hammockMats[1] : col); seg.position.set(x0, y0, 0); seg.rotation.z = Math.atan(slope); ham.add(seg);
+  }
+  for (const sg of [-1, 1]) { const ex = sg * span / 2, ey = -sag * (1 - (2 * ex / L) ** 2), rx = sg * L / 2 - sg * 0.06; for (const sz of [-0.3, 0.3]) { const len = Math.hypot(ex - rx, ey, sz), r = new THREE.Mesh(new THREE.BoxGeometry(0.015, len, 0.015), crowMats.sack); r.position.set((ex + rx) / 2, ey / 2, sz / 2); r.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(ex - rx, ey, sz).normalize()); ham.add(r); } }
+  g.userData.ham = ham; return g;
+}
+let hammockKey = '';
+function syncHammocks() {
+  const list = (state.decor || []).filter((d) => d[0] === 'hammock'), key = list.map((d) => d.join(',')).join('|');
+  if (key === hammockKey && critters.hammocks) return; hammockKey = key;
+  critters.hammocks = list.map((d) => ({ x: d[1] + 0.5, z: d[3] + 0.5, y: d[2] + 0.98, a: Math.atan2(Math.cos(d[4]), -Math.sin(d[4])) }));
+}
+function swayHammocks(t) { for (const [, g] of decorMeshes) if (g.userData.ham) { const busy = critters.list.some((c) => c.lounge && c.hmk && Math.abs(c.hmk.h.x - g.position.x) < 0.1 && Math.abs(c.hmk.h.z - g.position.z) < 0.1); g.userData.ham.rotation.x = Math.sin(t * 1.3 + g.position.x) * (busy ? 0.1 : 0.04); } }
 // ---- bank anglers: a villager sits at the water's edge with a rod; the float bobs, dips, and now and then a fish comes flipping out
 const anglers = new Map(), floatMat = new THREE.MeshLambertMaterial({ color: 0xe8402a }), floatGeo = new THREE.SphereGeometry(0.07, 6, 5), rodGeo = new THREE.CylinderGeometry(0.012, 0.022, 1.6, 4), catchGeo = new THREE.ConeGeometry(0.07, 0.3, 5), catchMat = new THREE.MeshLambertMaterial({ color: 0xa8b8c0, flatShading: true });
 const _rodTip = new THREE.Vector3(), atBank = (c) => c.angle?.on && !c.walk && Math.hypot(c.x - c.angle.x, c.z - c.angle.z) < 0.8;
@@ -2313,7 +2334,7 @@ function makeGarden() {   // a raised bed: two rows of cabbages and a row of car
   for (let i = 0; i < 7; i++) { const t = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.2, 4), vegMats.leaf); t.position.set(-0.72 + i * 0.24, 0.26, 0.35); crops.add(t); const r = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.01, 0.06, 4), vegMats.carrot); r.position.set(-0.72 + i * 0.24, 0.17, 0.35); crops.add(r); }
   g.add(crops); g.userData.crops = crops; return g;
 }
-const decorMeshes = new Map(), DECOR = { garden: () => makeGarden(), bunting: () => makeBunting(), birdhouse: () => makeBirdhouse(), fountain: () => makeFountain(), swing: () => makeSwing(), picnic: () => makePicnic(), crow: () => makeCrowMesh(), hive: () => makeHiveMesh(), lamp: () => makeLampMesh(), stall: (i) => makeStall(i), bench: () => makeBench(), tub: (i) => makeTub(i) };
+const decorMeshes = new Map(), DECOR = { garden: () => makeGarden(), bunting: () => makeBunting(), birdhouse: () => makeBirdhouse(), fountain: () => makeFountain(), swing: () => makeSwing(), hammock: (i) => makeHammock(i), picnic: () => makePicnic(), crow: () => makeCrowMesh(), hive: () => makeHiveMesh(), lamp: () => makeLampMesh(), stall: (i) => makeStall(i), bench: () => makeBench(), tub: (i) => makeTub(i) };
 function syncDecor() {
   const list = state.decor || [], want = new Set(list.map((d) => d.join(',')));
   for (const [k, g] of decorMeshes) if (!want.has(k)) { grid.remove(g); decorMeshes.delete(k); }
@@ -2471,6 +2492,7 @@ const WISHES = [
   { id: 'fireworks', text: 'hopes for fireworks tonight', ok: () => true, done: (v) => wowAt && performance.now() < wowAt.until && Math.hypot(wowAt.x - v.x, wowAt.z - v.z) < (wowAt.r || 28), thanks: 'cheered at the fireworks' },
   { id: 'rainbow', text: 'longs to see a rainbow', ok: () => night < 0.4, done: () => (state.rainbow || 0) > 0.6, thanks: 'gazed at the rainbow' },
   { id: 'swing', text: 'wishes the children had a swing', ok: () => true, done: (v) => (state.decor || []).some((d) => d[0] === 'swing' && Math.hypot(d[1] - v.x, d[3] - v.z) < 14), thanks: 'watched the children on their new swing' },
+  { id: 'hammock', text: 'longs for a hammock to doze in', ok: () => !world.winter, done: (v) => (state.decor || []).some((d) => d[0] === 'hammock' && Math.hypot(d[1] - v.x, d[3] - v.z) < 14), thanks: 'dozed the afternoon away in their new hammock' },
   { id: 'fountain', text: 'dreams of a fountain in the square', ok: () => true, done: (v) => (state.decor || []).some((d) => d[0] === 'fountain' && Math.hypot(d[1] - v.x, d[3] - v.z) < 14), thanks: 'gathered round their new fountain' },
   { id: 'snow', text: 'hopes for snow for the children', ok: () => world.winter && !world.snowing, done: () => world.snowing, thanks: 'played in the falling snow' },
   { id: 'petals', text: 'would love to see blossom on the wind', ok: () => night < 0.5, done: () => (state.petalT || 0) > 20, thanks: 'danced among the falling petals' },
@@ -4077,7 +4099,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); birdhouseTick(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); skimTick(); anglerTick(dt * state.speed); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); weddings(dt * state.speed); wishes(dt * state.speed); owlHoots(dt); nestPeeps(dt); carols(dt); cicadas(dt); woodpecker(dt); swanTick(dt * state.speed); henTick(dt * state.speed); dogTick(dt * state.speed); catTick(dt * state.speed); litterTick(dt * state.speed); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt); puddles(dt * state.speed);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); birdhouseTick(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); syncHammocks(); swayHammocks(now / 1000); skimTick(); anglerTick(dt * state.speed); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); weddings(dt * state.speed); wishes(dt * state.speed); owlHoots(dt); nestPeeps(dt); carols(dt); cicadas(dt); woodpecker(dt); swanTick(dt * state.speed); henTick(dt * state.speed); dogTick(dt * state.speed); catTick(dt * state.speed); litterTick(dt * state.speed); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt); puddles(dt * state.speed);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
