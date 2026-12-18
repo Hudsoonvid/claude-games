@@ -250,6 +250,10 @@ export const PRESETS = [
   P('peatbog', 'Peat bog', 'Wild', 'Dark pools, cotton-grass and old dead trees', [81, 81, 6, 25], (c, x, z) => 8.8 + c.n(x, z) * 3.2 + c.nn(x, z, 5, 9) * 1.8, { sand: (c, x, z, h) => h < c.WL - 1, tufts: 3, trees: 0.6, villages: 0.4 }),
   P('eucalyptus', 'Eucalyptus woods', 'Wild', 'Tall pale gums over dry, golden ground', [82, 82, 4, 27], (c, x, z) => 12 + c.n(x, z) * 6 + c.hp(c, x, z), { hp: hillsAndPonds(4, 9), pondN: 1, pondR: [3, 5], trees: 1.2, villages: 0.8 }),
   P('clover', 'Clover hills', 'Gentle', 'Round green hills thick with clover', [83, 83, 0, 32], (c, x, z) => 12.5 + c.n(x, z) * 9 + c.hp(c, x, z), { hp: hillsAndPonds(5, 9), trees: 0.4, villages: 1.2 }),
+  P('cranberry', 'Cranberry bogs', 'Water', 'Crimson flooded fields between low dikes', [84, 84, 6, 0], (c, x, z) => 9.6 + c.n(x, z) * 1.6 + (Math.abs(((x + 2) % 9) - 4.5) < 0.8 || Math.abs(((z + 2) % 9) - 4.5) < 0.8 ? 1.6 : 0), { sand: (c, x, z, h) => h < c.WL - 1, villages: 1 }),
+  P('juniper', 'Juniper hills', 'Rugged', 'Dark junipers dotting dry, rocky hills', [85, 85, 27, 4], (c, x, z) => { const rg = c.ridge(x, z, 12); return 12 + c.n(x, z) * 6 + rg * rg * 12; }, { stoneAbove: 24, trees: 1, villages: 0.8 }),
+  P('chalkcliffs', 'Clifftop downs', 'Water', 'Grassy downs ending in steep sea cliffs', [86, 86, 0, 32], (c, x, z) => z / D > 0.72 ? 5 + c.n(x, z) * 2 : 17 + c.n(x, z) * 5 - (z / D) * 4, { stoneAbove: 30, villages: 1.1 }),
+  P('monsoon', 'Monsoon forest', 'Wild', 'Dripping green canopy over swollen streams', [87, 87, 7, 20], (c, x, z) => 7.5 + sstep(1.5, 5, Math.abs(z - meander(c, x, 0.25))) * 5.5 + c.n(x, z) * 6, { trees: 1.4, villages: 0.6 }),
   // ---------------------------------------------------------------- special
   P('random', 'Surprise me', 'Special', 'Any of the above, with mixed-up biomes', [0], null),
   P('flat', 'Flat sandbox', 'Special', 'Level ground, nothing else', [0], () => 12, { wl: 0, trees: 0, tufts: 0.2, villages: 0 }),

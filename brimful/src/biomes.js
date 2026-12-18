@@ -92,4 +92,8 @@ export const BIO = [
   B('Peat bog', 0x6a6a3e, 0x54542e, 0x727244, 0x9a9a68, [0x5a6a3a, 0x667644, 0x4e5e32], 'dead', { trees: 0.4, tufts: 3.2, trunk: [3, 2], shroom: 1, flowers: [0xffffff, 0xd8c050] }),
   B('Eucalyptus', 0xb4a46a, 0x9a8a56, 0xbcac72, 0xdcd09c, [0x8aa8a0, 0x9ab8b0, 0x7a9890], 'slender', { trees: 1.3, tufts: 1.2, trunk: [6, 2], evergreen: true, flowers: [0xffe070, 0xff8a5a] }),
   B('Clover hills', 0x5eb04a, 0x48983c, 0x66ba52, 0x98e078, [0x4a9a44, 0x56a850, 0x3e8a3a], 'round', { trees: 0.25, tufts: 3.4, trunk: [3, 3], flowers: [0xffffff, 0xf0a0c8, 0xffffff, 0xd070a8] }),
+  B('Cranberry bog', 0x8a3a3e, 0x6e2e32, 0x94444a, 0xc07078, [0x5a7a3e, 0x668848, 0x4e6a36], 'bush', { trees: 0.5, tufts: 2.8, trunk: [1, 1], flowers: [0xd02a3a, 0xe84a5a, 0xa01a2a] }),
+  B('Juniper hills', 0x9a9a6a, 0x7e7e56, 0xa2a272, 0xc8c89a, [0x3e5a4a, 0x4a6a56, 0x324a3e], 'bush', { trees: 1.1, tufts: 0.8, trunk: [1, 2], evergreen: true, flowers: [0x6a7ac0, 0xffe070] }),
+  B('Chalk downs', 0x9ec068, 0x84a656, 0xa6c870, 0xd0e49c, [0x5a8a44, 0x66984e, 0x4e7a3c], 'bush', { trees: 0.25, tufts: 2.4, trunk: [1, 1], flowers: [0xffffff, 0xb070e0, 0xffd040] }),
+  B('Monsoon forest', 0x3a7a3e, 0x2a6230, 0x428644, 0x6ab070, [0x2a7a3a, 0x369046, 0x1e6a30], 'tall', { trees: 2.2, tufts: 2.6, trunk: [6, 3], evergreen: true, shroom: 1, flowers: [0xff7a3a, 0xffd03a] }),
 ];
