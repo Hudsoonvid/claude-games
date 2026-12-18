@@ -476,6 +476,7 @@ const MILESTONES = [
   ['photo', 'Take a photograph', () => (state.photos || 0) > 0],
   ['story', 'A story by the fire', () => critters.list.some((c) => c.storyteller)],
   ['wish', 'Grant a village its wish', () => (state.granted || 0) > 0],
+  ['shrine', 'A grateful village raises a shrine', () => critters.villages.some((v) => v.shrine)],
   ['wish10', 'Grant ten wishes', () => (state.granted || 0) >= 10],
   ['wedding', 'A village wedding', () => (state.weddings || 0) > 0],
   ['statue', 'A city raises a statue', () => critters.villages.some((v) => v.statue)],
@@ -2407,6 +2408,12 @@ function wishes(dt) {
     if (def.done(v)) {
       state.wish = null; state.granted = (state.granted || 0) + 1; wishT = 150 + Math.random() * 150;
       const vi = critters.villages.indexOf(v); for (const c of critters.list) if (c.kind === 'villager' && c.vid === vi && !c.dead) c.meal = (c.meal || 0) + 2;   // a happy village eats well and grows
+      v.granted = (v.granted || 0) + 1;
+      if (v.granted >= 3 && !v.shrine) for (let k = 0; k < 40; k++) {   // three wishes granted: they raise a little shrine to the kind sky
+        const a = Math.random() * 6.283, r = 3 + Math.random() * 3, x = Math.round(v.x + Math.cos(a) * r), z = Math.round(v.z + Math.sin(a) * r), y = world.groundY(x, z), m = world.get(x, y, z);
+        if (world.wet(x, y, z) || (m !== 0 && m !== TUFT) || world.get(x, y + 1, z) !== 0) continue;
+        v.shrine = [x, y, z]; chronicle(`${v.name} raised a shrine to the kind sky`); syncShrines(); break;
+      }
       chronicle(`${v.name} ${def.thanks} and thanked the sky`); toast(`Wish granted: ${v.name} ${def.thanks}`);
       const y = world.groundY(Math.round(v.x), Math.round(v.z)); for (let k = 0; k < 3; k++) setTimeout(() => fx.burst(v.x, y + 2, v.z, 14, 0xff8aa8, 2), k * 300);
       [659, 784, 988, 1319].forEach((f, k) => setTimeout(() => sound.blip(f, 0.4, 'triangle', 0.035), k * 140));
@@ -2891,6 +2898,20 @@ function seasonTurned(prev) {   // what happens as one season gives way to the n
   chronicle(`${SEASONS[now]} came`); if (critters.villages.length) state.festival = 'due'; migrate(now); tickClock();
 }
 const festBunting = new Map();
+// ---- shrines: a stone lantern a grateful village raises, its light warm after dark
+const shrines = new Map(), shrineStone = new THREE.MeshLambertMaterial({ color: 0xb0aaa0, flatShading: true }), shrineGlow = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.5, 0.6) });
+function syncShrines() {
+  const want = new Set(critters.villages.filter((v) => v.shrine && !v.ruin).map((v) => v.shrine.join(',')));
+  for (const [k, g] of shrines) if (!want.has(k)) { grid.remove(g); shrines.delete(k); }
+  for (const v of critters.villages) {
+    if (!v.shrine || v.ruin) continue; const k = v.shrine.join(','); if (shrines.has(k)) continue;
+    const g = new THREE.Group(), base = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.2, 0.6), shrineStone), post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.7, 6), shrineStone), box = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.32, 0.42), shrineStone), light = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.44), shrineGlow), light2 = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.2, 0.3), shrineGlow), roof = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.3, 4), shrineStone);
+    base.position.y = 0.1; post.position.y = 0.55; box.position.y = 1.05; light.position.y = light2.position.y = 1.05; roof.position.y = 1.36; roof.rotation.y = Math.PI / 4;
+    g.add(base, post, box, light, light2, roof); for (const m of [base, post, box, roof]) m.castShadow = true;
+    g.position.set(v.shrine[0] + 0.5, v.shrine[1], v.shrine[2] + 0.5); g.scale.setScalar(1.3); grid.add(g); shrines.set(k, g); g.userData.lights = [light, light2];
+  }
+  for (const g of shrines.values()) for (const l of g.userData.lights) l.visible = night > 0.4;
+}
 // ---- statues: a city honours one of its people with a stone statue near the fire
 const statues = new Map(), statueStone = new THREE.MeshLambertMaterial({ color: 0xc8c2b8, flatShading: true }), plinthStone = new THREE.MeshLambertMaterial({ color: 0x9a948c, flatShading: true });
 function raiseStatue(v, vi) {
@@ -3553,7 +3574,7 @@ function inspectVillage(i) { selected = null; selectedDog = null; selectedVillag
 function inspectDog(d) { selected = null; selectedVillage = -1; selectedDog = d; inspect(null); d.happy = 1.4; fx.burst(d.x, d.y + 0.9, d.z, 8, 0xff8aa8, 1.2); bark(d); }   // a pat: it jumps up, delighted
 function villageCard(i) {
   const v = critters.villages[i]; if (!v) { selectedVillage = -1; inspect(null); return; }
-  const pop = critters.population(i), built = [v.hall && 'a town hall', v.clock && 'a clock tower', v.market && 'a market', v.lamps && 'streetlamps', v.mill && 'a windmill', lights.some((l) => Math.hypot(l.at[0] - v.x, l.at[2] - v.z) < 22) && 'a lighthouse', v.hive && 'a beehive', v.scarecrow && 'a scarecrow', v.laundry && 'a washing line', v.statue && `a statue of ${v.statue[3]}`, (() => { const n = hens.filter((h) => h.v === v).length; return n ? (n > 1 ? n + ' hens' : 'a hen') : ''; })(), (() => { const d = dogs.find((d) => d.v === v); return d ? 'a dog called ' + d.name : ''; })(), (() => { const c = cats.find((c) => c.v === v); return c ? 'a cat called ' + c.name : ''; })()].filter(Boolean);
+  const pop = critters.population(i), built = [v.hall && 'a town hall', v.clock && 'a clock tower', v.market && 'a market', v.lamps && 'streetlamps', v.mill && 'a windmill', lights.some((l) => Math.hypot(l.at[0] - v.x, l.at[2] - v.z) < 22) && 'a lighthouse', v.hive && 'a beehive', v.scarecrow && 'a scarecrow', v.laundry && 'a washing line', v.statue && `a statue of ${v.statue[3]}`, v.shrine && 'a shrine to the sky', (() => { const n = hens.filter((h) => h.v === v).length; return n ? (n > 1 ? n + ' hens' : 'a hen') : ''; })(), (() => { const d = dogs.find((d) => d.v === v); return d ? 'a dog called ' + d.name : ''; })(), (() => { const c = cats.find((c) => c.v === v); return c ? 'a cat called ' + c.name : ''; })()].filter(Boolean);
   const links = critters.villages.map((o, j) => (j !== i && (v.roadTo === j || o.roadTo === i) ? o.name : null)).filter(Boolean);
   const nm = $('cardName'); nm.contentEditable = 'plaintext-only'; nm.title = 'Click to rename this village';
   if (document.activeElement !== nm) nm.textContent = v.ruin ? `${v.name}, abandoned` : `${v.name}, a ${TIERS[v.tier ?? 0]}`;
@@ -4112,7 +4133,7 @@ function frame(now) {
 
   statT += dt;
   if (statT > 0.5) {
-    statT = 0; if (selected || selectedVillage >= 0 || selectedDog) syncCard(); banners.sync(); syncClocks(); syncStalls(); syncStreetLamps(); syncScarecrows(); syncXmas(); syncEaves(); syncFestBunting(); syncStatues(); syncMaypoles(); syncHives(); syncLaundry(); syncSigns(); lightPumpkins(); lightStreetLamps();
+    statT = 0; if (selected || selectedVillage >= 0 || selectedDog) syncCard(); banners.sync(); syncClocks(); syncStalls(); syncStreetLamps(); syncScarecrows(); syncXmas(); syncEaves(); syncFestBunting(); syncStatues(); syncShrines(); syncMaypoles(); syncHives(); syncLaundry(); syncSigns(); lightPumpkins(); lightStreetLamps();
     critters.villages.forEach((v, i) => { // hamlets grow into villages and villages into towns
       const pop = critters.population(i), tier = pop >= 20 && v.hall ? 3 : pop >= 15 ? 2 : pop >= 6 ? 1 : 0;
       if (v.tier === undefined) v.tier = tier;
