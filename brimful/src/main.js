@@ -3750,7 +3750,7 @@ function frame(now) {
 
   readInput(); keyCamera(dt); cine.update(dt);
   if (state.auroraT > 0) state.auroraT -= dt;
-  critters.tod = state.tod; critters.castles = state.castles || []; critters.benches = (state.decor || []).filter((d) => d[0] === 'bench' || d[0] === 'picnic' || d[0] === 'swing' || d[0] === 'fountain'); critters.festive = typeof state.festival === 'number'; critters.winter = world.winter = state.seasons && Math.floor(state.year * 4) === 3; if (!state.paused) critters.update(dt * Math.min(3, state.speed), input, night);
+  critters.tod = state.tod; critters.castles = state.castles || []; critters.benches = (state.decor || []).filter((d) => d[0] === 'bench' || d[0] === 'picnic' || d[0] === 'swing' || d[0] === 'fountain' || d[0] === 'garden'); critters.festive = typeof state.festival === 'number'; critters.winter = world.winter = state.seasons && Math.floor(state.year * 4) === 3; if (!state.paused) critters.update(dt * Math.min(3, state.speed), input, night);
   fx.update(dt); skyFx.update(dt);
   remesh(gfx.level === 0 ? 3 : 6);
   water.update(world);
