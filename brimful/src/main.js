@@ -463,6 +463,7 @@ const MILESTONES = [
   ['leaves', 'Leaves fall in autumn', () => fallen.some((f) => !f.k && f.rest < 0)],
   ['petals', 'Blossom on the wind', () => fallen.some((f) => f.k)],
   ['kite', 'A kite on the breeze', () => kites.length > 0],
+  ['angler', 'A fish caught from the bank', () => critters.list.some((c) => c.angle?.got > 0)],
   ['skate', 'Skating on the ice', () => critters.list.some((c) => c.kind === 'villager' && c.onIce && !c.dead)],
   ['whale', 'See a whale breach', () => state.chron.some((e) => e.t === 'A whale breached')],
   ['star', 'Wish on a shooting star', () => starWished],
