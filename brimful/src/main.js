@@ -856,18 +856,24 @@ let pickType = 'valley';
 { // the world-type picker: grouped, searchable
   const groups = {};
   for (const [id, label, note, group] of WORLD_TYPES) (groups[group] ||= []).push([id, label, note]);
-  for (const [group, list] of Object.entries(groups)) {
+  const NEWEST = new Set(WORLD_TYPES.filter((t) => t[3] !== 'Special').slice(-12).map((t) => t[0]));
+  const recent = (ls.get('brimful-recent') || []).filter((id) => WORLD_TYPES.some((t) => t[0] === id)).slice(0, 6);
+  if (recent.length) groups.__recent = recent.map((id) => WORLD_TYPES.find((t) => t[0] === id).slice(0, 3));
+  const order = Object.entries(groups).sort((a, b) => (b[0] === '__recent') - (a[0] === '__recent'));
+  for (const [gk, list] of order) {
+    const group = gk === '__recent' ? 'Recent' : gk;
     const h = document.createElement('h5'); h.textContent = group; $('types').append(h);
     const g = document.createElement('div'); g.className = 'grid'; $('types').append(g);
     for (const [id, label, note] of list) {
       const b = document.createElement('button'); b.className = 'pick'; b.dataset.t = id; b.dataset.q = (label + ' ' + note + ' ' + group).toLowerCase();
-      b.innerHTML = `${label}<small>${note}</small>`;
-      b.onclick = () => { pickType = id; for (const q of $('types').querySelectorAll('.pick')) q.classList.toggle('on', q.dataset.t === id); };
+      b.innerHTML = `${label}${NEWEST.has(id) && gk !== '__recent' ? '<i class="newtag">new</i>' : ''}<small>${note}</small>`;
+      b.onclick = () => { pickType = id; for (const q of $('types').querySelectorAll('.pick')) q.classList.toggle('on', q.dataset.t === id && !q.classList.contains('dup')); };
       b.ondblclick = () => $('bCreate').click();
+      if (gk === '__recent') b.classList.add('dup');
       g.append(b);
     }
   }
-  $('types').querySelector('.pick').classList.add('on');
+  $('types').querySelector('.pick:not(.dup)').classList.add('on');
   $('typeFilter').placeholder = `Search ${WORLD_TYPES.length} world types`;   // keeps itself up to date as worlds are added
   $('typeFilter').oninput = (e) => {
     const q = e.target.value.trim().toLowerCase();
@@ -910,6 +916,7 @@ $('bDaily').onclick = () => {
   $('bCreate').click();
 };
 $('bCreate').onclick = () => {
+  if (pickType !== 'random') ls.set('brimful-recent', [pickType, ...(ls.get('brimful-recent') || []).filter((id) => id !== pickType)].slice(0, 6));
   const w = snapSize($('wW').value), d = snapSize($('wD').value);
   $('wW').value = w; $('wD').value = d; sizeNote();
   $('worlds').classList.remove('open');
