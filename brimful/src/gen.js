@@ -266,6 +266,10 @@ export const PRESETS = [
   P('bramble', 'Bramble thicket', 'Wild', 'Dense blackberry tangles and hidden clearings', [97, 97, 1, 0], (c, x, z) => 12.5 + c.n(x, z) * 6 + c.hp(c, x, z), { hp: hillsAndPonds(4, 8), trees: 1.6, villages: 0.6 }),
   P('lochs', 'Highland lochs', 'Rugged', 'Long dark lochs between heathered ridges', [79, 25, 79, 10], (c, x, z) => { const rg = c.ridge(x, z, 10); return 7 + c.n(x, z) * 4 + rg * rg * 22; }, { trees: 0.4, villages: 0.7 }),
   P('blossomterraces', 'Blossom terraces', 'Gentle', 'Cherry trees in bloom on stepped green hills', [36, 36, 0, 3], (c, x, z) => Math.round((12 + c.n(x, z) * 9 + c.hp(c, x, z)) / 1.5) * 1.5, { hp: hillsAndPonds(5, 10), trees: 1.4, villages: 1.2 }),
+  P('ringlake', 'Ring lake', 'Water', 'A round lake circling a wooded island', [9, 0, 32, 9], (c, x, z) => { const r = Math.hypot(x - W / 2, z - D / 2) / (Math.min(W, D) * 0.5); return 13 + c.n(x, z) * 3 - (1 - sstep(0.07, 0.15, Math.abs(r - 0.48))) * 7; }, { villages: 1.1 }),
+  P('stepfalls', 'Stepped falls', 'Rugged', 'Mossy ledges with springs spilling down them', [67, 1, 0], (c, x, z) => quant(7 + (1 - x / W) * 18 + c.n(x, z) * 3, 3), { springs: 4, trees: 1.2, villages: 0.8 }),
+  P('villageisle', 'Village isle', 'Water', 'One snug island, a village and the open sea', [0, 32, 18], (c, x, z) => { const r = Math.hypot(x - W / 2, z - D / 2) / c.S; return 6 + c.n(x, z) * 3 + Math.max(0, 11 - r * 0.45); }, { sand: (c, x, z, h) => h < c.WL + 1.5, villages: 1.5 }),
+  P('canyonlake', 'Canyon lake', 'Rugged', 'Red cliffs around a deep blue lake', [51, 51, 27], (c, x, z) => 21 + c.n(x, z) * 4 - gauss(x, z, W / 2, D / 2, Math.min(W, D) * 0.28) * 16, { stoneAbove: 18, trees: 0.4, villages: 0.6 }),
   // ---------------------------------------------------------------- special
   P('random', 'Surprise me', 'Special', 'Any of the above, with mixed-up biomes', [0], null),
   P('flat', 'Flat sandbox', 'Special', 'Level ground, nothing else', [0], () => 12, { wl: 0, trees: 0, tufts: 0.2, villages: 0 }),
