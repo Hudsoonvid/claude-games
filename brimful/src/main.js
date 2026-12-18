@@ -2070,7 +2070,7 @@ function henTick(dt) {
 const DOG_NAMES = ['Biscuit', 'Pip', 'Bramble', 'Nutmeg', 'Rufus', 'Toffee', 'Scout', 'Juniper', 'Bodhi', 'Moss', 'Pickle', 'Hazel', 'Barley', 'Clover', 'Sprocket', 'Maple', 'Otis', 'Fern', 'Pudding', 'Ziggy'];
 const dogs = [], dogMats = [0xc89a5a, 0x5a504c, 0xe8dcc8, 0x9a6440].map((c) => new THREE.MeshLambertMaterial({ color: c })), dogNose = new THREE.MeshLambertMaterial({ color: 0x1a1414 });
 const dogBodyG = new THREE.BoxGeometry(0.22, 0.2, 0.46), dogHeadG = new THREE.BoxGeometry(0.2, 0.19, 0.2), dogSnoutG = new THREE.BoxGeometry(0.11, 0.09, 0.12), dogEarG = new THREE.BoxGeometry(0.06, 0.1, 0.04), dogLegG = new THREE.BoxGeometry(0.06, 0.2, 0.06), dogTailG = new THREE.BoxGeometry(0.04, 0.04, 0.2);
-let dogCd = 0;
+let dogCd = 0, dogWet = false;
 function makeDog(i) {
   const g = new THREE.Group(), coat = dogMats[i % dogMats.length], b = new THREE.Group(); g.add(b);
   const body = new THREE.Mesh(dogBodyG, coat); body.position.y = 0.3; body.castShadow = true;
@@ -2108,7 +2108,9 @@ function dogTick(dt) {
       dogs.push({ g, v, owner: o, name, x: o.x + 0.8, z: o.z, y: o.y, wag: 0, sit: 0 });
     });
   }
-  const t = performance.now() / 1000;
+  const t = performance.now() / 1000, wet = world.raining && !world.snowing;
+  if (dogWet && !wet) for (const d of dogs) d.shake = 1.2;   // the rain's over: a good shake
+  dogWet = wet;
   for (const d of dogs) {
     let o = d.owner;
     if (!o || o.dead || !critters.list.includes(o) || o.swim) {   // a new owner if the old one is gone (or out in the boat)
@@ -2139,6 +2141,7 @@ function dogTick(dt) {
     u.legs[2].visible = u.legs[3].visible = !asleep && d.sit < 0.8;
     u.tail.rotation.y = d.happy > 0 ? Math.sin(t * 30) * 0.8 : asleep ? 0 : Math.sin(t * (o && Math.hypot(o.x - d.x, o.z - d.z) < 2 ? 18 : 6)) * 0.6;
     u.head.rotation.x = asleep ? 0.35 : 0;
+    if (d.shake > 0) { d.shake -= dt; u.b.rotation.z = Math.sin(d.shake * 40) * 0.35 * Math.min(1, d.shake); if (Math.random() < dt * 20) fx.burst(d.x, d.y + 0.4, d.z, 2, 0xbfe6ff, 1.4); } else u.b.rotation.z = 0;
   }
 }
 // ---- cats: a village of three or more keeps a cat that prowls, naps in the sun and pounces at butterflies
@@ -2172,6 +2175,7 @@ function catTick(dt) {
   }
   const t = performance.now() / 1000;
   for (const c of cats) {
+    c.g.visible = !(world.raining && !world.snowing);   // cats go indoors when it rains
     c.t -= dt;
     if (c.mode === 'pounce' && (!c.prey || c.prey.dead)) c.mode = 'prowl';
     if (c.t <= 0) {   // choose: nap in the sun, prowl about, or stalk a butterfly that's flitting nearby
@@ -3012,7 +3016,7 @@ function syncCard() {
       const c = selectedDog; if (!cats.includes(c)) { selectedDog = null; inspect(null); return; }
       const nm = $('cardName'); nm.contentEditable = 'false'; nm.title = '';
       nm.textContent = `${c.name}, ${c.v.name}\u2019s cat`;
-      $('cardWhat').textContent = c.mode === 'nap' ? (night > 0.6 ? 'Curled up for the night' : 'Napping in the sun') : c.mode === 'pounce' ? 'Stalking a butterfly\u2026' : 'Prowling about';
+      $('cardWhat').textContent = world.raining && !world.snowing ? 'Indoors, out of the rain' : c.mode === 'nap' ? (night > 0.6 ? 'Curled up for the night' : 'Napping in the sun') : c.mode === 'pounce' ? 'Stalking a butterfly\u2026' : 'Prowling about';
       return;
     }
     if (selectedDog.hen) {   // a hen: no name, just what it's up to
