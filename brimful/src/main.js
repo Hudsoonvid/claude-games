@@ -471,6 +471,7 @@ const MILESTONES = [
   ['chicks', 'Chicks hatch in spring', () => chicks.length > 0],
   ['cat', 'A cat about the village', () => cats.length > 0],
   ['swans', 'A pair of swans', () => swans.length > 0],
+  ['photo', 'Take a photograph', () => (state.photos || 0) > 0],
   ['wedding', 'A village wedding', () => (state.weddings || 0) > 0],
   ['castle', 'Sandcastles on the beach', () => (state.castles || []).some((h) => !h[3])],
   ['leafpile', 'Jumping in the leaf piles', () => critters.list.some((c) => c.playing === 'leaves')],
@@ -778,7 +779,7 @@ function newWorld(preset, w = W, d = D, seedText = randomSeed()) {
   try { unfollow(); } catch { /* not set up yet */ }
   state.seed = seedText;
   release(); resetScene();
-  state.preset = preset; state.name = ''; state.day = 1; state.yearN = 1; state.chron = []; state.hist = []; state.festival = null; state.away = {}; state.rainbow = 0; try { prints.length = 0; state.decor = []; syncDecor(); } catch { /* not set up yet */ } state.weddings = 0; weddingT = 60; state.hay = []; try { syncHay(); } catch { /* not set up yet */ } state.shrooms = []; try { syncShrooms(); } catch { /* not set up yet */ } state.castles = []; try { syncCastles(); } catch { /* not set up yet */ } try { for (const a of [...swans, ...cygnets, ...hens, ...chicks, ...dogs, ...cats]) grid.remove(a.g); cygnets.length = 0; swans.length = hens.length = chicks.length = dogs.length = cats.length = 0; swanCd = 2; henCd = dogCd = catCd = 0; selectedDog = null; } catch { /* not set up yet */ } state.auroraT = 0; state.starfallT = 0; state.comet = null; state.ms = []; state.msQuiet = 2; state.dust = false; state.dustV = 0; state.dry = undefined; vents = []; ventT = 0; eruptT = 0; eruptCd = 90 + rnd() * 90; syncMills([]); syncLights([]); if (balloon) { grid.remove(balloon.g); balloon = null; } syncBridges([]); syncSnowmen([]); syncPumpkins([]);
+  state.preset = preset; state.name = ''; state.day = 1; state.yearN = 1; state.chron = []; state.hist = []; state.festival = null; state.away = {}; state.rainbow = 0; try { prints.length = 0; state.decor = []; syncDecor(); } catch { /* not set up yet */ } state.weddings = 0; weddingT = 60; state.petNames = {}; state.photos = 0; state.hay = []; try { syncHay(); } catch { /* not set up yet */ } state.shrooms = []; try { syncShrooms(); } catch { /* not set up yet */ } state.castles = []; try { syncCastles(); } catch { /* not set up yet */ } try { for (const a of [...swans, ...cygnets, ...hens, ...chicks, ...dogs, ...cats]) grid.remove(a.g); cygnets.length = 0; swans.length = hens.length = chicks.length = dogs.length = cats.length = 0; swanCd = 2; henCd = dogCd = catCd = 0; selectedDog = null; } catch { /* not set up yet */ } state.auroraT = 0; state.starfallT = 0; state.comet = null; state.ms = []; state.msQuiet = 2; state.dust = false; state.dustV = 0; state.dry = undefined; vents = []; ventT = 0; eruptT = 0; eruptCd = 90 + rnd() * 90; syncMills([]); syncLights([]); if (balloon) { grid.remove(balloon.g); balloon = null; } syncBridges([]); syncSnowmen([]); syncPumpkins([]);
   critters.clear();
   if (w !== WM.W || d !== WM.D) world.resize(w, d);
   const villages = generate(world, preset, seedText);
@@ -790,13 +791,13 @@ function newWorld(preset, w = W, d = D, seedText = randomSeed()) {
   remesh(9999); water.update(world);   // fully drawn before the first frame
   autosave();
 }
-const snapshot = () => ({ v: 2, w: world.serialize(), c: critters.serialize(), tod: state.tod, tm: state.timeMode, preset: state.preset, rain: world.raining, storm: state.storm, snow: world.snowing, name: state.name, year: state.year, seasons: state.seasons, seed: state.seed, villages: critters.villages, day: state.day, yearN: state.yearN, chron: state.chron, hist: state.hist, comet: state.comet, mills: mills.map((m) => m.at), lights: lights.map((l) => l.at), bridges: bridges.map((b) => b.at), snowmen: snowmen.map((m) => m.at), pumpkins: pumpkins.map((p) => p.at), hay: state.hay || [], shrooms: state.shrooms || [], castles: state.castles || [], decor: state.decor || [], boats: boats.map((b) => [critters.villages.indexOf(b.v), +b.home[0].toFixed(1), +b.home[1].toFixed(1)]), away: state.away, ms: state.ms });
+const snapshot = () => ({ v: 2, w: world.serialize(), c: critters.serialize(), tod: state.tod, tm: state.timeMode, preset: state.preset, rain: world.raining, storm: state.storm, snow: world.snowing, name: state.name, year: state.year, seasons: state.seasons, seed: state.seed, villages: critters.villages, day: state.day, yearN: state.yearN, chron: state.chron, hist: state.hist, comet: state.comet, mills: mills.map((m) => m.at), lights: lights.map((l) => l.at), bridges: bridges.map((b) => b.at), snowmen: snowmen.map((m) => m.at), pumpkins: pumpkins.map((p) => p.at), hay: state.hay || [], shrooms: state.shrooms || [], castles: state.castles || [], petNames: state.petNames || {}, decor: state.decor || [], boats: boats.map((b) => [critters.villages.indexOf(b.v), +b.home[0].toFixed(1), +b.home[1].toFixed(1)]), away: state.away, ms: state.ms });
 function restore(s) {
   if (!s || s.v !== 2 || !s.w) return false;
   try {
     release(); resetScene(); critters.clear();
     world.deserialize(s.w); buildStage(); critters.deserialize(s.c); critters.villages = Array.isArray(s.villages) ? s.villages : []; const was = booted; booted = false; critters.update(0, input, 0); booted = was; remesh(9999); water.update(world); banners.sync(true);
-    state.tod = s.tod ?? 0.36; setTimeMode(s.tm in TIME_MODES ? s.tm : 'auto'); state.preset = s.preset || 'valley'; state.name = s.name || ''; state.year = s.year ?? 0.1; state.seed = s.seed || ''; state.day = s.day || 1; state.yearN = s.yearN || 1; state.chron = Array.isArray(s.chron) ? s.chron : []; state.hist = Array.isArray(s.hist) ? s.hist : []; syncMills(s.mills); syncLights(s.lights); syncBridges(s.bridges); syncSnowmen(s.snowmen); syncPumpkins(s.pumpkins); syncBoats(s.boats); state.hay = Array.isArray(s.hay) ? s.hay : []; syncHay(); state.shrooms = Array.isArray(s.shrooms) ? s.shrooms : []; syncShrooms(); state.castles = Array.isArray(s.castles) ? s.castles : []; syncCastles(); for (const a of [...swans, ...cygnets, ...hens, ...chicks, ...dogs, ...cats]) grid.remove(a.g); cygnets.length = 0; swans.length = hens.length = chicks.length = dogs.length = cats.length = 0; henCd = dogCd = catCd = 0; state.decor = Array.isArray(s.decor) ? s.decor : []; syncDecor(); state.away = s.away || {}; state.comet = s.comet || null; state.ms = Array.isArray(s.ms) ? s.ms : []; state.msQuiet = 2; setSeasons(s.seasons ?? true); setRain(!!s.rain || !!s.snow, !!s.storm, !!s.snow);
+    state.tod = s.tod ?? 0.36; setTimeMode(s.tm in TIME_MODES ? s.tm : 'auto'); state.preset = s.preset || 'valley'; state.name = s.name || ''; state.year = s.year ?? 0.1; state.seed = s.seed || ''; state.day = s.day || 1; state.yearN = s.yearN || 1; state.chron = Array.isArray(s.chron) ? s.chron : []; state.hist = Array.isArray(s.hist) ? s.hist : []; syncMills(s.mills); syncLights(s.lights); syncBridges(s.bridges); syncSnowmen(s.snowmen); syncPumpkins(s.pumpkins); syncBoats(s.boats); state.hay = Array.isArray(s.hay) ? s.hay : []; syncHay(); state.shrooms = Array.isArray(s.shrooms) ? s.shrooms : []; syncShrooms(); state.castles = Array.isArray(s.castles) ? s.castles : []; syncCastles(); state.petNames = s.petNames && typeof s.petNames === 'object' ? s.petNames : {}; for (const a of [...swans, ...cygnets, ...hens, ...chicks, ...dogs, ...cats]) grid.remove(a.g); cygnets.length = 0; swans.length = hens.length = chicks.length = dogs.length = cats.length = 0; henCd = dogCd = catCd = 0; state.decor = Array.isArray(s.decor) ? s.decor : []; syncDecor(); state.away = s.away || {}; state.comet = s.comet || null; state.ms = Array.isArray(s.ms) ? s.ms : []; state.msQuiet = 2; setSeasons(s.seasons ?? true); setRain(!!s.rain || !!s.snow, !!s.storm, !!s.snow);
     syncName();
     return true;
   } catch (e) { console.warn('could not load world', e); return false; }
@@ -2343,7 +2344,7 @@ function dogTick(dt) {
       if (critters.population(vi) < 5 || dogs.some((d) => d.v === v)) return;
       const folk = critters.list.filter((c) => c.kind === 'villager' && !c.dead && c.vid === vi && !c.young); if (!folk.length) return;
       const o = folk[(Math.random() * folk.length) | 0], g = makeDog(vi + (o.name?.length || 0)); grid.add(g);
-      const name = DOG_NAMES[[...(v.name || 'x')].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 99991, 7) % DOG_NAMES.length];   // the same village always names its dog the same
+      const name = state.petNames?.[v.name + ':dog'] || DOG_NAMES[[...(v.name || 'x')].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 99991, 7) % DOG_NAMES.length];   // the same village always names its dog the same
       dogs.push({ g, v, owner: o, name, x: o.x + 0.8, z: o.z, y: o.y, wag: 0, sit: 0 });
     });
   }
@@ -2413,7 +2414,7 @@ function catTick(dt) {
     critters.villages.forEach((v, vi) => {
       if (critters.population(vi) < 3 || cats.some((c) => c.v === v)) return;
       const x0 = v.x + 2.5, z0 = v.z + 1.5, y = world.groundY(x0 | 0, z0 | 0), g = makeCat(vi + 1); g.position.set(x0, y, z0); grid.add(g);
-      cats.push({ g, v, x: x0, z: z0, y, tx: x0, tz: z0, mode: 'nap', t: 4, name: CAT_NAMES[[...(v.name || 'x')].reduce((n, ch) => (n * 17 + ch.charCodeAt(0)) % 99991, 3) % CAT_NAMES.length], prey: null });
+      cats.push({ g, v, x: x0, z: z0, y, tx: x0, tz: z0, mode: 'nap', t: 4, name: state.petNames?.[v.name + ':cat'] || CAT_NAMES[[...(v.name || 'x')].reduce((n, ch) => (n * 17 + ch.charCodeAt(0)) % 99991, 3) % CAT_NAMES.length], prey: null });
     });
   }
   const t = performance.now() / 1000;
@@ -3309,10 +3310,15 @@ function villageCard(i) {
 }
 function b0(v) { const b = boats.find((o) => o.v === v); return b.mode === 'fish' ? ' out fishing' : b.mode === 'moored' ? ' moored' : ' on the water'; }
 // renaming a village: click its name on the card, type, press Enter
-$('cardName').addEventListener('focus', () => { const v = selected ? { name: selected.name || '' } : critters.villages[selectedVillage]; if (selected || (selectedVillage >= 0 && v)) { $('cardName').textContent = v.name; const r = document.createRange(); r.selectNodeContents($('cardName')); getSelection().removeAllRanges(); getSelection().addRange(r); } });
+$('cardName').addEventListener('focus', () => { if (!selected && selectedDog?.name) { $('cardName').textContent = selectedDog.name; const r = document.createRange(); r.selectNodeContents($('cardName')); getSelection().removeAllRanges(); getSelection().addRange(r); return; } const v = selected ? { name: selected.name || '' } : critters.villages[selectedVillage]; if (selected || (selectedVillage >= 0 && v)) { $('cardName').textContent = v.name; const r = document.createRange(); r.selectNodeContents($('cardName')); getSelection().removeAllRanges(); getSelection().addRange(r); } });
 $('cardName').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); $('cardName').blur(); } if (e.key === 'Escape') { $('cardName').textContent = ''; $('cardName').blur(); } });
 $('cardName').addEventListener('blur', () => {
   const name = $('cardName').textContent.replace(/\s+/g, ' ').trim().slice(0, 28);
+  if (!selected && selectedDog?.name) {   // a village dog or cat: a new name, remembered for that village
+    const a = selectedDog, kind = dogs.includes(a) ? 'dog' : 'cat';
+    if (name && name !== a.name) { chronicle(`${a.name} the ${kind} is now called ${name}`); a.name = name; state.petNames ||= {}; state.petNames[a.v.name + ':' + kind] = name; toast(`Named ${name}`); }
+    syncCard(); return;
+  }
   if (selected) {   // a creature: villagers keep a name, animals may be given one
     if (name && name !== selected.name) { const was = selected.name; selected.name = name; chronicle(was ? `${was} is now called ${name}` : `A ${selected.kind} was named ${name}`); toast(`Named ${name}`); }
     syncCard(); return;
@@ -3354,8 +3360,7 @@ function syncCard() {
     }
     if (selectedDog.prey !== undefined) {   // a cat
       const c = selectedDog; if (!cats.includes(c)) { selectedDog = null; inspect(null); return; }
-      const nm = $('cardName'); nm.contentEditable = 'false'; nm.title = '';
-      nm.textContent = `${c.name}, ${c.v.name}\u2019s cat`;
+      const nm = $('cardName'); nm.contentEditable = 'plaintext-only'; nm.title = 'Click to rename'; if (document.activeElement !== nm) nm.textContent = `${c.name}, ${c.v.name}\u2019s cat`;
       $('cardWhat').textContent = world.raining && !world.snowing ? 'Indoors, out of the rain' : c.mode === 'nap' ? (night > 0.6 ? 'Curled up for the night' : 'Napping in the sun') : c.mode === 'pounce' ? 'Stalking a butterfly\u2026' : 'Prowling about';
       return;
     }
@@ -3367,8 +3372,7 @@ function syncCard() {
       return;
     }
     const d = selectedDog, o = d.owner; if (!dogs.includes(d)) { selectedDog = null; inspect(null); return; }
-    const nm = $('cardName'); nm.contentEditable = 'false'; nm.title = '';
-    nm.textContent = `${d.name}, ${o?.name ? o.name + '\u2019s' : 'a village'} dog`;
+    const nm = $('cardName'); nm.contentEditable = 'plaintext-only'; nm.title = 'Click to rename'; if (document.activeElement !== nm) nm.textContent = `${d.name}, ${o?.name ? o.name + '\u2019s' : 'a village'} dog`;
     $('cardWhat').textContent = night > 0.7 && (!o || !o.walk) ? 'Curled up asleep' : d.chase ? 'Chasing the hens!' : d.play ? 'Playing with the children' : d.sit > 0.6 ? `Sitting by ${o?.name || 'its person'}, tail wagging` : `Trotting at ${o?.name || 'its person'}\u2019s heels`;
     $('cardWhat').textContent += ` · ${d.v.name}`;
     return;
@@ -3463,6 +3467,7 @@ function framedPhoto(src) {   // an instant-camera print: a square-ish crop in a
   savePhoto(out);
 }
 function savePhoto(out) {
+  state.photos = (state.photos || 0) + 1;
   out.toBlob(async (blob) => {
     if (!blob) { toast('Could not take a picture here'); return; }
     const filename = `${(state.name || 'brimful').replace(/[^\w -]+/g, '').trim() || 'brimful'} - ${dateLabel().replace(/[^\w ,-]+/g, '')}.png`;
