@@ -741,8 +741,9 @@ export class Critters {
     if (c.young && this.night < 0.4 && !this.world.raining && this.castles?.length && (c.sand || rnd() < 0.25)) {   // summer: off to the beach to work on a sandcastle
       if (c.sand && (c.sand.t -= 3) <= 0) c.sand = null;
       if (!c.sand) { const h = this.castles.find((h) => Math.hypot(h[0] + 0.5 - c.x, h[2] + 0.5 - c.z) < 22); if (h) { const a = rnd() * 6.283; c.sand = { x: h[0] + 0.5 + Math.sin(a) * 0.9, z: h[2] + 0.5 + Math.cos(a) * 0.9, face: a + Math.PI, t: 15 + rnd() * 15 }; } }
-      if (c.sand) { const d = Math.hypot(c.sand.x - c.x, c.sand.z - c.z); c.playing = 'sand'; if (d > 0.35) { c.walk = true; c.retarget = Math.max(0.25, d / 1.7 * 0.9); return Math.atan2(c.sand.x - c.x, c.sand.z - c.z); } c.walk = false; return c.sand.face; }
-    } else c.sand = null;
+      if (c.sand) { const d = Math.hypot(c.sand.x - c.x, c.sand.z - c.z); c.playing = 'sand'; if (d > 0.35) { c.walk = true; c.sitting = false; c.retarget = Math.max(0.25, d / 1.7 * 0.9); return Math.atan2(c.sand.x - c.x, c.sand.z - c.z); } c.walk = false; c.sitting = true; return c.sand.face; }
+      if (c.sitting && !c.bench) c.sitting = false;
+    } else { if (c.sand && c.sitting && !c.bench) c.sitting = false; c.sand = null; }
     if (c.young && this.night < 0.4 && !this.world.raining && rnd() < 0.35) {   // or run after a butterfly
       const fly = this.list.find((o) => o.kind === 'butterfly' && !o.dead && Math.hypot(o.x - c.x, o.z - c.z) < 8);
       if (fly) { c.walk = true; c.retarget = 0.6 + rnd() * 0.6; c.playing = 'fly'; return Math.atan2(fly.x - c.x, fly.z - c.z); }
