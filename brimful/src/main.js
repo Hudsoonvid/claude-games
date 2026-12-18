@@ -2361,7 +2361,7 @@ function festivals(dt) {
   if (typeof state.festival !== 'number') return;
   state.festival -= dt;
   if (state.festival <= 0) { state.festival = null; return; }
-  for (const v of critters.villages) if (rnd() < dt * 0.7) firework(v.x + (rnd() - 0.5) * 4, world.groundY(Math.round(v.x), Math.round(v.z)), v.z + (rnd() - 0.5) * 4);
+  for (const v of critters.villages) if (rnd() < dt * 0.7) { firework(v.x + (rnd() - 0.5) * 4, world.groundY(Math.round(v.x), Math.round(v.z)), v.z + (rnd() - 0.5) * 4); wowAt = { x: v.x, z: v.z, until: performance.now() + 3000 }; }
 }
 // ---- migration: songbirds leave in autumn, bees and butterflies sleep through winter; all return in spring
 const AWAY = { songbird: 2, bee: 3, butterfly: 3 };   // the season each one leaves in
