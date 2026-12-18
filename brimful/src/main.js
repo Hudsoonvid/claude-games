@@ -1125,7 +1125,7 @@ function chatBubbles() {   // a little speech bubble over anyone chatting, the t
   const night = critters.night || 0;
   storytellers.clear(); { const seen = new Set(); for (const c of critters.list) if (c.kind === 'villager' && c.circle && !c.dead && !c.young && !seen.has(c.vid)) { seen.add(c.vid); storytellers.add(c); } } for (const c of critters.list) c.storyteller = storytellers.has(c);
   for (const c of critters.list) {
-    const sleepy = !c.dead && !c.swim && !FLIERS[c.kind] && c.kind !== 'minnow' && c.kind !== 'koi' && (c.kind === 'villager' ? night > 0.75 && !c.walk && !c.chat && !c.circle : c.rest > 0 && night > 0.6 && c.kind !== 'owl');
+    const sleepy = !c.dead && !c.swim && !FLIERS[c.kind] && c.kind !== 'minnow' && c.kind !== 'koi' && (c.kind === 'villager' ? night > 0.75 && !c.walk && !c.chat && !c.circle && !c.stargazing : c.rest > 0 && night > 0.6 && c.kind !== 'owl');
     if (sleepy && !c.snooze) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: zTex, depthWrite: false, transparent: true })); sp.scale.set(0.6, 0.6, 1); c.mesh.add(sp); c.snooze = sp; }
     else if (!sleepy && c.snooze) { c.mesh.remove(c.snooze); c.snooze.material.dispose(); c.snooze = null; }
     if (c.snooze) { const ph = (performance.now() / 2200 + (c.name?.length || c.x)) % 1; c.snooze.position.set(0.15 + ph * 0.2, (c.kind === 'villager' ? headY || 1.2 : 0.9) + 0.3 + ph * 0.5, 0); c.snooze.material.opacity = Math.sin(ph * Math.PI); }

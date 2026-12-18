@@ -299,6 +299,7 @@ export function describe(c, world, night) {
     if (c.circle) return c.vid != null && describe.ctx?.bonfires?.[describe.ctx.villages?.[c.vid]?.name] ? 'Round the bonfire' : 'Gathered round the fire';
     if (c.atMarket) return 'At the market';
     if (c.playing) return c.playing === 'fly' ? 'Chasing a butterfly' : c.playing === 'sand' ? (c.sand?.snow ? 'Building a snow fort' : 'Building a sandcastle') : c.playing === 'leaves' ? 'Jumping in the leaves' : 'Playing tag';
+    if (c.stargazing) return 'Lying out under the stars';
     if (c.sitting) return c.bench?.key.startsWith('picnic') ? 'Having a picnic' : c.bench?.key.startsWith('swing') ? 'On the swing' : c.bench?.key.startsWith('fountain') ? 'Sitting by the fountain' : c.bench?.key.startsWith('garden') ? 'Tending the vegetables' : 'Resting on a bench';
     if (night > 0.7) return 'Home for the night';
     if (c.job) return 'Off to fell a tree';
@@ -804,6 +805,15 @@ export class Critters {
       }
     }
     c.circle = false;
+    if (this.night > 0.8 && !this.world.raining && !this.world.snowing && !c.young && (c.gaze || rnd() < 0.03)) {   // a clear night: lie out on the grass and look at the stars
+      if (c.gaze && (c.gaze.t -= 3) <= 0) { c.gaze = null; c.gazeCd = c.age + 120; }
+      if (!c.gaze && !(c.gazeCd > c.age)) for (let k = 0; k < 8; k++) {
+        const x = c.hx + (rnd() - 0.5) * 12, z = c.hz + (rnd() - 0.5) * 12, gx = Math.floor(x), gz = Math.floor(z), y = this.world.groundY(gx, gz);
+        if (!this.world.wet(gx, y, gz) && [3, 26].includes(this.world.get(gx, y - 1, gz)) && Math.hypot(x - c.hx, z - c.hz) > 3) { c.gaze = { x, z, t: 25 + rnd() * 25, face: rnd() * 6.28 }; break; }
+      }
+      if (c.gaze) { const d = Math.hypot(c.gaze.x - c.x, c.gaze.z - c.z); if (d > 0.35) { c.walk = true; c.sitting = false; c.retarget = Math.max(0.25, d / 1.7 * 0.9); return Math.atan2(c.gaze.x - c.x, c.gaze.z - c.z); } c.walk = false; c.sitting = true; c.stargazing = true; return c.gaze.face; }
+    } else if (c.gaze) { c.gaze = null; c.sitting = false; }
+    c.stargazing = false;
     if (this.night > 0.7) { // evenings are spent by the huts
       if (home > 3.5) { c.walk = true; return Math.atan2(c.hx - c.x, c.hz - c.z); }
       c.walk = rnd() < 0.15; return ang;
