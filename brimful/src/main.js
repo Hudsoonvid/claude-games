@@ -1100,8 +1100,8 @@ function scarves() {   // in winter everyone wraps up in a knitted scarf of thei
     } else if (!cold && c.scarf) { c.mesh.remove(c.scarf); c.scarf = null; }
   }
 }
-let zTex = null, wowAt = null;   // wowAt: where and until when a fireworks show is on
-const CHAT = ['…', '♥', '☺', '♪', '?', '!', '☀', '✿', '★', '☕'], chatTex = [];
+let zTex = null, wowAt = null; const storytellers = new Set();   // wowAt: where and until when a fireworks show is on
+const CHAT = ['…', '♥', '☺', '♪', '?', '!', '☀', '✿', '★', '☕', '☾'], chatTex = [];
 function chatBubbles() {   // a little speech bubble over anyone chatting, the topic changing as they talk
   if (!chatTex.length) for (const g of CHAT) {
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d');
@@ -1118,6 +1118,7 @@ function chatBubbles() {   // a little speech bubble over anyone chatting, the t
     zTex = new THREE.CanvasTexture(cv); zTex.colorSpace = THREE.SRGBColorSpace;
   }
   const night = critters.night || 0;
+  storytellers.clear(); { const seen = new Set(); for (const c of critters.list) if (c.kind === 'villager' && c.circle && !c.dead && !c.young && !seen.has(c.vid)) { seen.add(c.vid); storytellers.add(c); } } for (const c of critters.list) c.storyteller = storytellers.has(c);
   for (const c of critters.list) {
     const sleepy = !c.dead && !c.swim && !FLIERS[c.kind] && c.kind !== 'minnow' && c.kind !== 'koi' && (c.kind === 'villager' ? night > 0.75 && !c.walk && !c.chat && !c.circle : c.rest > 0 && night > 0.6 && c.kind !== 'owl');
     if (sleepy && !c.snooze) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: zTex, depthWrite: false, transparent: true })); sp.scale.set(0.6, 0.6, 1); c.mesh.add(sp); c.snooze = sp; }
@@ -1125,9 +1126,11 @@ function chatBubbles() {   // a little speech bubble over anyone chatting, the t
     if (c.snooze) { const ph = (performance.now() / 2200 + (c.name?.length || c.x)) % 1; c.snooze.position.set(0.15 + ph * 0.2, (c.kind === 'villager' ? headY || 1.2 : 0.9) + 0.3 + ph * 0.5, 0); c.snooze.material.opacity = Math.sin(ph * Math.PI); }
     if (c.kind !== 'villager') continue;
     const wow = wowAt && performance.now() < wowAt.until && !c.dead && Math.hypot(c.x - wowAt.x, c.z - wowAt.z) < (wowAt.r || 28) && Math.floor(performance.now() / 700 + (c.name?.length || 0)) % 3 !== 0;   // oohs and aahs at the fireworks
-    const talking = wow || (c.chat && !c.dead && Math.floor((c.chat.until - c.age) / 1.6) % 2 === (c.chat.first ? 1 : 0));   // they take turns
+    const story = !wow && !c.chat && c.circle && !c.dead && storytellers.has(c) && Math.floor(performance.now() / 1300) % 4 !== 3;   // by the evening fire one of them spins a tale
+    const talking = wow || story || (c.chat && !c.dead && Math.floor((c.chat.until - c.age) / 1.6) % 2 === (c.chat.first ? 1 : 0));   // they take turns
     if (talking && !c.bubble) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: chatTex[0], depthWrite: false })); sp.scale.set(0.85, 0.85, 1); sp.position.y = (headY || 1.2) + 0.6; c.mesh.add(sp); c.bubble = sp; }
-    if (talking && c.chat?.love && !wow) c.bubble.material.map = chatTex[1];
+    if (story) c.bubble.material.map = chatTex[[0, 10, 8][Math.floor(performance.now() / 2600) % 3]];
+    else if (talking && c.chat?.love && !wow) c.bubble.material.map = chatTex[1];
     else if (talking) c.bubble.material.map = wow ? chatTex[(Math.floor(performance.now() / 900) + (c.name?.length || 0)) % 2 ? 8 : 5] : chatTex[(Math.floor((c.chat.until - c.age) / 3.2) * 7 + (c.name?.length || 0)) % chatTex.length];
     else if (c.bubble) { c.mesh.remove(c.bubble); c.bubble.material.dispose(); c.bubble = null; }
   }
