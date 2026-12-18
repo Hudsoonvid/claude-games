@@ -4021,7 +4021,7 @@ function frame(now) {
 
   readInput(); keyCamera(dt); cine.update(dt);
   if (state.auroraT > 0) state.auroraT -= dt;
-  critters.tod = state.tod; critters.castles = state.castles || []; critters.puddles = puddleT > 0.25 ? puddleSpots : null; critters.benches = (state.decor || []).filter((d) => d[0] === 'bench' || d[0] === 'picnic' || d[0] === 'swing' || d[0] === 'fountain' || d[0] === 'garden').concat((state.picnics || []).map((p) => ['picnic', p[0], p[1], p[2], p[3]])); critters.festive = typeof state.festival === 'number'; critters.winter = world.winter = state.seasons && Math.floor(state.year * 4) === 3; if (!state.paused) critters.update(dt * Math.min(3, state.speed), input, night);
+  critters.tod = state.tod; critters.castles = state.castles || []; critters.puddles = puddleT > 0.25 ? puddleSpots : null; critters.benches = (state.decor || []).filter((d) => d[0] === 'bench' || d[0] === 'picnic' || d[0] === 'swing' || d[0] === 'fountain' || d[0] === 'garden').concat((state.picnics || []).map((p) => ['picnic', p[0], p[1], p[2], p[3]])).concat(critters.villages.filter((v) => v.shrine && !v.ruin).map((v) => ['shrine', v.shrine[0], v.shrine[1], v.shrine[2], Math.atan2(v.x - v.shrine[0], v.z - v.shrine[2])])); critters.festive = typeof state.festival === 'number'; critters.winter = world.winter = state.seasons && Math.floor(state.year * 4) === 3; if (!state.paused) critters.update(dt * Math.min(3, state.speed), input, night);
   fx.update(dt); skyFx.update(dt);
   remesh(gfx.level === 0 ? 3 : 6);
   water.update(world);

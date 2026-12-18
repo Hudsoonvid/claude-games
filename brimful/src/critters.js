@@ -300,7 +300,7 @@ export function describe(c, world, night) {
     if (c.atMarket) return 'At the market';
     if (c.playing) return c.playing === 'fly' ? 'Chasing a butterfly' : c.playing === 'sand' ? (c.sand?.snow ? 'Building a snow fort' : 'Building a sandcastle') : c.playing === 'leaves' ? 'Jumping in the leaves' : c.playing === 'puddle' ? 'Splashing in the puddles' : c.playing === 'angel' ? 'Making a snow angel' : 'Playing tag';
     if (c.stargazing) return 'Lying out under the stars';
-    if (c.sitting) return c.bench?.key.startsWith('picnic') ? 'Having a picnic' : c.bench?.key.startsWith('swing') ? 'On the swing' : c.bench?.key.startsWith('fountain') ? 'Sitting by the fountain' : c.bench?.key.startsWith('garden') ? 'Tending the vegetables' : 'Resting on a bench';
+    if (c.sitting) return c.bench?.key.startsWith('picnic') ? 'Having a picnic' : c.bench?.key.startsWith('swing') ? 'On the swing' : c.bench?.key.startsWith('fountain') ? 'Sitting by the fountain' : c.bench?.key.startsWith('garden') ? 'Tending the vegetables' : c.bench?.key.startsWith('shrine') ? 'Paying respects at the shrine' : 'Resting on a bench';
     if (night > 0.7) return 'Home for the night';
     if (c.job) return 'Off to fell a tree';
     if (c.food >= 3) return 'Looking for a place to build';
@@ -734,7 +734,7 @@ export class Critters {
     if (home > 16) return Math.atan2(c.hx - c.x, c.hz - c.z);
     if (this.benches?.length && this.night < 0.6 && !this.world.raining && !c.trip) {   // a bench nearby: sit a while
       if (c.bench && (c.bench.t -= 3) <= 0) c.bench = null;
-      if (!c.bench && rnd() < (c.young ? 0.3 : 0.08)) { const near = this.benches.filter((b) => (b[0] !== 'swing' || c.young) && (b[0] !== 'garden' || (!c.young && !this.winter)) && Math.hypot(b[1] + 0.5 - c.x, b[3] + 0.5 - c.z) < 14 && !this.list.some((o) => o !== c && o.bench && o.bench.key === b.join(','))); if (near.length) { const b = near[ri(near.length)]; const rim = b[0] === 'fountain', bed = b[0] === 'garden', ra = rim ? rnd() * 6.283 : bed ? b[4] + (rnd() < 0.5 ? 0 : Math.PI) : b[4]; c.bench = { key: b.join(','), x: b[1] + 0.5 + Math.sin(ra) * (rim ? 0.95 : bed ? 0.95 : 0.05), z: b[3] + 0.5 + Math.cos(ra) * (rim ? 0.95 : bed ? 0.95 : 0.05), face: rim ? ra : bed ? ra + Math.PI : b[4] + Math.PI, t: 20 + rnd() * 20 /* back to the backrest, or the water */ }; } }
+      if (!c.bench && rnd() < (c.young ? 0.3 : 0.08)) { const near = this.benches.filter((b) => (b[0] !== 'swing' || c.young) && (b[0] !== 'garden' || (!c.young && !this.winter)) && Math.hypot(b[1] + 0.5 - c.x, b[3] + 0.5 - c.z) < 14 && !this.list.some((o) => o !== c && o.bench && o.bench.key === b.join(','))); if (near.length) { const b = near[ri(near.length)]; const rim = b[0] === 'fountain', bed = b[0] === 'garden' || b[0] === 'shrine', ra = rim ? rnd() * 6.283 : b[0] === 'shrine' ? b[4] + (rnd() - 0.5) * 0.8 : bed ? b[4] + (rnd() < 0.5 ? 0 : Math.PI) : b[4]; c.bench = { key: b.join(','), x: b[1] + 0.5 + Math.sin(ra) * (rim ? 0.95 : bed ? 0.95 : 0.05), z: b[3] + 0.5 + Math.cos(ra) * (rim ? 0.95 : bed ? 0.95 : 0.05), face: rim ? ra : bed ? ra + Math.PI : b[4] + Math.PI, t: 20 + rnd() * 20 /* back to the backrest, or the water */ }; } }
       if (c.bench) {
         const d = Math.hypot(c.bench.x - c.x, c.bench.z - c.z);
         if (d > 0.35) { c.walk = true; c.sitting = false; c.retarget = Math.max(0.25, d / 1.7 * 0.9); return Math.atan2(c.bench.x - c.x, c.bench.z - c.z); }
