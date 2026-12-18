@@ -891,7 +891,7 @@ function sizeNote() {
 }
 sizeNote();
 $('bDaily').onclick = () => {   // today's world: the date picks the type and the seed, so everyone gets the same one
-  const day = new Date().toISOString().slice(0, 10), pool = WORLD_TYPES.filter((t) => !['flat', 'bare', 'random'].includes(t[0]));
+  const t = new Date(), day = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`, pool = WORLD_TYPES.filter((t) => !['flat', 'bare', 'random'].includes(t[0]));
   let h = 7; for (const ch of day) h = (h * 31 + ch.charCodeAt(0)) % 1000003;
   pickType = pool[h % pool.length][0]; $('wSeed').value = 'day-' + day;
   for (const q of $('types').querySelectorAll('.pick')) q.classList.toggle('on', q.dataset.t === pickType);
