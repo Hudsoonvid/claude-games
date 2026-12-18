@@ -297,6 +297,7 @@ export function describe(c, world, night) {
     if (c.circle && describe.ctx?.winter) return 'Singing carols by the fire';
     if (c.circle && c.storyteller) return 'Telling a story by the fire';
     if (c.circle) return c.vid != null && describe.ctx?.bonfires?.[describe.ctx.villages?.[c.vid]?.name] ? 'Round the bonfire' : 'Gathered round the fire';
+    if (c.angle?.on && !c.walk && Math.hypot(c.x - c.angle.x, c.z - c.angle.z) < 0.8) return c.angle.got ? 'Fishing from the bank (caught ' + c.angle.got + ')' : 'Fishing from the bank';
     if (c.atMarket) return 'At the market';
     if (c.playing) return c.playing === 'fly' ? 'Chasing a butterfly' : c.playing === 'sand' ? (c.sand?.snow ? 'Building a snow fort' : 'Building a sandcastle') : c.playing === 'leaves' ? 'Jumping in the leaves' : c.playing === 'puddle' ? 'Splashing in the puddles' : c.playing === 'angel' ? 'Making a snow angel' : c.playing === 'ducks' ? 'Feeding the ducks' : c.playing === 'skim' ? 'Skipping stones' : 'Playing tag';
     if (c.stargazing) return 'Lying out under the stars';
@@ -747,6 +748,20 @@ export class Critters {
       }
     }
     c.sitting = false;
+    if (!c.young && this.night < 0.35 && !this.world.raining && !this.winter && (c.angle || rnd() < 0.06)) {   /* a quiet hour fishing from the bank */
+      if (c.angle && (c.angle.t -= 3) <= 0) { c.angle = null; c.angleCd = c.age + 200; }
+      if (!c.angle && !(c.angleCd > c.age)) for (let k = 0; k < 40; k++) {
+        const x = c.x + (rnd() - 0.5) * 22, z = c.z + (rnd() - 0.5) * 22, gx = Math.floor(x), gz = Math.floor(z), y = this.world.groundY(gx, gz);
+        if (this.world.wet(gx, y, gz) || this.world.depthAt(x, z) > 0.05) continue;
+        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dz]) => this.world.depthAt(x + dx * 1.5, z + dz * 1.5) > 0.3 && this.world.depthAt(x + dx * 3, z + dz * 3) > 0.4);
+        if (dirs.length) { const [dx, dz] = dirs[ri(dirs.length)]; c.angle = { x, z, a: Math.atan2(dx, dz), t: 60 + rnd() * 60, got: 0 }; break; }
+      }
+      if (c.angle) {
+        const d = Math.hypot(c.angle.x - c.x, c.angle.z - c.z);
+        if (d > 0.35) { c.angle.on = false; c.walk = true; c.retarget = Math.max(0.25, d / 1.7 * 0.9); return Math.atan2(c.angle.x - c.x, c.angle.z - c.z); }
+        c.angle.on = true; c.walk = false; c.sitting = true; c.retarget = 3; return c.angle.a;
+      }
+    } else c.angle = null;
     if (c.young && this.night < 0.4 && !this.world.raining && !this.winter && (c.feed || rnd() < 0.2)) {   // down to the water's edge to feed the ducks
       if (c.feed && (c.feed.t -= 3) <= 0) { c.feed = null; c.feedCd = c.age + 90; }
       if (!c.feed && !(c.feedCd > c.age)) {

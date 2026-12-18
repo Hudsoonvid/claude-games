@@ -1399,6 +1399,39 @@ function skimTick() {
     });
   }
 }
+// ---- bank anglers: a villager sits at the water's edge with a rod; the float bobs, dips, and now and then a fish comes flipping out
+const anglers = new Map(), floatMat = new THREE.MeshLambertMaterial({ color: 0xe8402a }), floatGeo = new THREE.SphereGeometry(0.07, 6, 5), rodGeo = new THREE.CylinderGeometry(0.012, 0.022, 1.6, 4), catchGeo = new THREE.ConeGeometry(0.07, 0.3, 5), catchMat = new THREE.MeshLambertMaterial({ color: 0xa8b8c0, flatShading: true });
+const _rodTip = new THREE.Vector3(), atBank = (c) => c.angle?.on && !c.walk && Math.hypot(c.x - c.angle.x, c.z - c.angle.z) < 0.8;
+function anglerTick(dt) {
+  for (const [c, o] of anglers) if (c.dead || !atBank(c) || !critters.list.includes(c)) { grid.remove(o.rod, o.bob, o.line); o.line.geometry.dispose(); anglers.delete(c); }
+  for (const c of critters.list) {
+    if (c.kind !== 'villager' || !atBank(c) || anglers.has(c)) continue;
+    const rod = new THREE.Mesh(rodGeo, toolWood), bob = new THREE.Mesh(floatGeo, floatMat), line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), kiteLine);
+    grid.add(rod, bob, line); anglers.set(c, { rod, bob, line, bite: 4 + Math.random() * 10, dip: 0, t: Math.random() * 9 });
+  }
+  for (const [c, o] of anglers) {
+    const a = c.angle.a, sx = Math.sin(a), sz = Math.cos(a), bx = c.x + sx * 3, bz = c.z + sz * 3, surf = world.surfAt(bx, bz);
+    if (surf < 0) { c.angle.t = 0; continue; }
+    o.t += dt; o.bite -= dt;
+    if (o.bite <= 0 && !o.dip) { o.dip = 1.2; sound.blip(520, 0.06, 'sine', 0.01); }
+    let bobY = surf + 0.03 + Math.sin(o.t * 2.2) * 0.025;
+    if (o.dip) {
+      o.dip -= dt; bobY -= 0.1 * (Math.sin(o.t * 22) * 0.5 + 0.5);
+      if (o.dip <= 0) {
+        o.dip = 0; o.bite = 15 + Math.random() * 30;
+        if (Math.random() < 0.6) {   // landed one
+          c.angle.got = (c.angle.got || 0) + 1; c.meal = (c.meal || 0) + 1; fx.burst(bx, surf + 0.1, bz, 10, 0xe0f2ff, 2); world.ripple(bx, bz, 0.15); sound.blip(780, 0.08, 'triangle', 0.015);
+          const f = new THREE.Mesh(catchGeo, catchMat); grid.add(f); live.add(f); let k = 0;
+          transients.push((d2) => { k += d2 * 1.4; const u = Math.min(1, k); f.position.set(bx + (c.x - bx) * u, surf + Math.sin(u * Math.PI) * 1.8 + (c.y + 0.6 - surf) * u, bz + (c.z - bz) * u); f.rotation.set(k * 14, a, Math.PI / 2); if (u < 1) return false; grid.remove(f); live.delete(f); return true; });
+        } else world.ripple(bx, bz, 0.08);
+      }
+    }
+    o.bob.position.set(bx, bobY, bz);
+    o.rod.position.set(c.x + sx * 0.75, c.y + 0.95, c.z + sz * 0.75); o.rod.rotation.set(0, 0, 0); o.rod.rotateY(a); o.rod.rotateX(0.95 + (o.dip ? Math.sin(o.t * 22) * 0.06 : 0));
+    _rodTip.set(0, 0.8, 0).applyQuaternion(o.rod.quaternion).add(o.rod.position);
+    const pa = o.line.geometry.attributes.position; pa.setXYZ(0, _rodTip.x, _rodTip.y, _rodTip.z); pa.setXYZ(1, bx, bobY + 0.05, bz); pa.needsUpdate = true; o.line.geometry.computeBoundingSphere();
+  }
+}
 // ---- fishing boats: a lakeside village keeps a rowboat; by day a fisher rows out, casts a line, and rows home at dusk
 const boats = [];
 const hullMat = new THREE.MeshLambertMaterial({ color: 0x8a5a34, flatShading: true }), trimMat = new THREE.MeshLambertMaterial({ color: 0xd8c8a0, flatShading: true }),
@@ -4019,7 +4052,7 @@ function frame(now) {
     if (acc > TICK) acc = 0;
     checkMilestones(dt);
     if (!state.paused) { eruptions(dt * state.speed); sampleHistory(dt * state.speed); festivals(dt); turnMills(dt * state.speed); }
-    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); birdhouseTick(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); skimTick(); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); weddings(dt * state.speed); wishes(dt * state.speed); owlHoots(dt); nestPeeps(dt); carols(dt); cicadas(dt); woodpecker(dt); swanTick(dt * state.speed); henTick(dt * state.speed); dogTick(dt * state.speed); catTick(dt * state.speed); litterTick(dt * state.speed); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt); puddles(dt * state.speed);
+    turnLights(dt); updateMist(dt); lanterns(); shootingStars(dt); drawMap(dt); turnMap(); heartsFaceCamera(now / 1000); tickClocks(); twinkle(now / 1000); turnMaypoles(now / 1000); buzz(now / 1000); swaySwings(now / 1000); bonfireNight(dt, now / 1000); flapLaundry(now / 1000); birdhouseTick(now / 1000); if (hatTick % 2 === 0) chatBubbles(); if ((hatTick = (hatTick || 0) + 1) % 30 === 0) { wearHats(); tickClock(); } if (!state.paused) { balloonTick(dt); geeseTick(dt); whaleTick(dt * state.speed); boatTick(dt * state.speed); leavesTick(dt); leapTick(dt * state.speed); kiteTick(dt); skimTick(); anglerTick(dt * state.speed); snowballTick(dt * state.speed); skateSounds(dt); skyLanternTick(dt * state.speed); gullTick(dt); weddings(dt * state.speed); wishes(dt * state.speed); owlHoots(dt); nestPeeps(dt); carols(dt); cicadas(dt); woodpecker(dt); swanTick(dt * state.speed); henTick(dt * state.speed); dogTick(dt * state.speed); catTick(dt * state.speed); litterTick(dt * state.speed); batTick(dt); fallSpray(); fountainSpray(dt); dragonflyTick(dt); footprints(dt); } rainRings(dt); puddles(dt * state.speed);
     if (state.timeMode === 'auto') { const before = state.tod; state.tod = (state.tod + dt * state.speed / 300) % 1; if (state.tod < before) state.day++; }
     if (state.seasons) { // a year is six day-lengths: spring, summer, autumn, winter
       const season0 = Math.floor(state.year * 4);
@@ -4324,4 +4357,4 @@ loadModels().then(() => {
   requestAnimationFrame(frame);
 });
 
-window.__brimful = { litter, wishes, buildNests, setRain, puddleMesh, layPicnics, raiseStatue, cineSubject, buildSnowForts, buildCastles, rakeLeaves, weddings, swans, cygnets, swanTick, hens, dogs, chicks, cats, inspectDog, sproutShrooms, shroomMeshes, sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, syncSigns, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
+window.__brimful = { anglers, litter, wishes, buildNests, setRain, puddleMesh, layPicnics, raiseStatue, cineSubject, buildSnowForts, buildCastles, rakeLeaves, weddings, swans, cygnets, swanTick, hens, dogs, chicks, cats, inspectDog, sproutShrooms, shroomMeshes, sound, THREE, camera, scene, world, critters, state, cam: camGoal, gfx, perf, WM, setTool, setTab, newWorld, pick, possess, release, inspect, inspectVillage, setLevel, strike, meteor, quake, U, types: WORLD_TYPES.map((t) => t[0]), TABLET, music, musicPlaying, buildMill, mills, migrate, snowmen, snowmanTick, addSnowman, pumpkins, pumpkinTick, geese: () => { gooseCd = 0; }, launchBalloon: () => { balloonCd = 0; }, whale: () => { whaleCd = 0; }, erupt: () => { ventT = 0; eruptCd = 0; }, buildLight, lights, bridges, cine, syncClocks, syncStalls, syncStreetLamps, syncScarecrows, syncXmas, syncMaypoles, syncHives, syncDecor, addPumpkin, syncLaundry, syncSigns, boats, boatScan: () => { boatScan = 0; }, leap: () => { leapCd = 0; }, kites, kite: () => { kiteCd = 0; }, snowball: () => { snowCd = 0; }, skyLanterns: () => { skyCd = 0; }, gulls: () => { gullCd = 0; }, fallen, get frames() { return frames; } };
