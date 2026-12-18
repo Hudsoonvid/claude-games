@@ -2699,7 +2699,7 @@ function syncStatues() {
     const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.5, 5), statueStone); arm.position.set(0.22, 1.3, 0); arm.rotation.z = -0.5; g.add(arm);   // one hand raised in greeting
     const arm2 = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.45, 5), statueStone); arm2.position.set(-0.2, 0.95, 0); arm2.rotation.z = 0.15; g.add(arm2);
     for (const m of g.children) m.castShadow = true;
-    g.position.set(v.statue[0] + 0.5, v.statue[1], v.statue[2] + 0.5); g.rotation.y = Math.atan2(v.x - v.statue[0], v.z - v.statue[2]); grid.add(g); statues.set(k, g);
+    g.position.set(v.statue[0] + 0.5, v.statue[1], v.statue[2] + 0.5); g.rotation.y = Math.atan2(v.x - v.statue[0], v.z - v.statue[2]); g.scale.setScalar(1.4); grid.add(g); statues.set(k, g);
   }
 }
 function syncFestBunting() {   // from the turn of the season until the festival night is over, bunting hangs by each village fire
