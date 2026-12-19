@@ -54,6 +54,19 @@
   .card .row { display:flex; gap:8px; justify-content:center; margin-top:10px; }
   .recap { list-style:none; padding:0; margin:10px 0; text-align:left; }
   .recap li { font-size:14px; }
+  button.icon { padding:6px 10px; font-size:16px; }
+  .who { margin:-6px 0 10px; font-size:12px; color:var(--dim); min-height:1em; }
+  dialog { border:0; border-radius:16px; padding:20px; width:min(380px,92vw); background:var(--bg); color:var(--ink); box-shadow:0 20px 60px -20px #0008; }
+  dialog::backdrop { background:#0005; }
+  dialog h2 { margin:0 0 12px; font:italic 700 26px Georgia,serif; text-align:center; }
+  dialog h3 { font-size:13px; margin:14px 0 6px; color:var(--dim); text-transform:uppercase; letter-spacing:.5px; }
+  .nums { display:grid; grid-template-columns:repeat(4,1fr); text-align:center; gap:4px; }
+  .nums b { display:block; font:700 28px ui-monospace,Menlo,monospace; }
+  .nums span { font-size:11px; color:var(--dim); }
+  .bar { display:flex; align-items:center; gap:6px; margin:3px 0; font-size:13px; }
+  .bar i { background:var(--dim); color:#fff; font-style:normal; padding:1px 6px; border-radius:3px; min-width:20px; text-align:right; }
+  .bar i.me { background:var(--ok); }
+  dialog button { width:100%; margin-top:12px; }
   [hidden] { display:none !important; }
 </style>
 </head>
@@ -61,7 +74,25 @@
 <main>
   <header>
     <h1>smudge</h1><span class="rule"></span><time class="day" id="day"></time>
+    <button id="statsBtn" type="button" class="ghost icon" title="Stats" aria-label="Stats">📊</button>
   </header>
+  <p class="who" id="who"></p>
+
+  <!-- Stats, like Wordle's. Saved to your Google account when played through the Google Sites embed. -->
+  <dialog id="stats">
+    <h2>Stats</h2>
+    <div class="nums">
+      <div><b id="sPlayed">0</b><span>Played</span></div>
+      <div><b id="sWin">0</b><span>Win %</span></div>
+      <div><b id="sStreak">0</b><span>Streak</span></div>
+      <div><b id="sMax">0</b><span>Max streak</span></div>
+    </div>
+    <p class="lbl">Best score <b id="sBest">0</b> · Average <b id="sAvg">0</b></p>
+    <h3>Rounds won per game</h3>
+    <div id="sDist"></div>
+    <p class="lbl" id="sWhere"></p>
+    <button type="button" id="statsClose">Close</button>
+  </dialog>
 
   <!-- Shown before launch day unless the preview link is used. -->
   <section class="card" id="soon" hidden>
@@ -282,10 +313,7 @@ function finish() {
     li.children[1].textContent = r.pts + ' pts';
     $('recap').appendChild(li);
   });
-  if (game.seed === dayNo) {
-    const best = +localStorage.getItem('smudge-best-' + dayNo) || 0;
-    if (total > best) localStorage.setItem('smudge-best-' + dayNo, total);
-  }
+  recordGame(total, wins);
   $('share').textContent = 'Share';
 }
 
@@ -339,9 +367,70 @@ async function boot() {
     return;
   }
   $('day').textContent = dayNo >= 1 ? `day ${dayNo}` : 'preview';
+  await loadStats();
   $('game').hidden = false;
   newGame(dayNo);
 }
+
+// --- stats & login ---
+// Through the Google Sites embed (Apps Script), stats are saved to the player's
+// Google account on the server. Opened directly, they stay in this browser.
+const server = window.google && google.script && google.script.run;
+const call = (fn, ...args) => new Promise((ok, no) => server.withSuccessHandler(ok).withFailureHandler(no)[fn](...args));
+let STATS = { played: 0, won: 0, streak: 0, maxStreak: 0, lastDay: null, best: 0, total: 0, dist: [0, 0, 0, 0, 0, 0], last: null };
+
+async function loadStats() {
+  let saved = null;
+  if (server) {
+    try {
+      const res = await call('getStats');
+      $('who').textContent = res.email ? `Signed in as ${res.email} · stats save to your account` : 'Stats save in this browser';
+      saved = res.stats;
+    } catch { $('who').textContent = 'Could not reach your account, stats save in this browser'; }
+  }
+  if (!saved) saved = JSON.parse(localStorage.getItem('smudge-stats') || 'null');
+  if (saved) STATS = Object.assign(STATS, saved);
+}
+function saveStats() {
+  localStorage.setItem('smudge-stats', JSON.stringify(STATS));
+  if (server) call('saveStats', JSON.stringify(STATS)).catch(() => {});
+}
+function recordGame(total, wins) {
+  STATS.played++; STATS.total += total; STATS.best = Math.max(STATS.best, total);
+  STATS.dist[wins]++;
+  if (wins >= 3) STATS.won++;
+  // Streak: the day's game finished with 3+ rounds won, on back-to-back days.
+  if (game.seed === dayNo && STATS.lastDay !== dayNo) {
+    STATS.streak = wins >= 3 ? (STATS.lastDay === dayNo - 1 ? STATS.streak + 1 : 1) : 0;
+    STATS.maxStreak = Math.max(STATS.maxStreak, STATS.streak);
+    STATS.lastDay = dayNo;
+  }
+  STATS.last = wins;
+  saveStats();
+  setTimeout(showStats, 900);
+}
+function showStats() {
+  $('sPlayed').textContent = STATS.played;
+  $('sWin').textContent = STATS.played ? Math.round(STATS.won / STATS.played * 100) : 0;
+  $('sStreak').textContent = STATS.streak;
+  $('sMax').textContent = STATS.maxStreak;
+  $('sBest').textContent = STATS.best;
+  $('sAvg').textContent = STATS.played ? Math.round(STATS.total / STATS.played) : 0;
+  const top = Math.max(1, ...STATS.dist);
+  $('sDist').innerHTML = '';
+  STATS.dist.forEach((n, i) => {
+    const row = document.createElement('div'); row.className = 'bar';
+    const bar = document.createElement('i'); bar.textContent = n;
+    bar.style.width = (8 + n / top * 80) + '%';
+    if (i === STATS.last) bar.className = 'me';
+    row.append(i + '', bar); $('sDist').appendChild(row);
+  });
+  $('sWhere').textContent = server ? 'Saved to your Google account.' : 'Saved in this browser. Play through the school site to save to your account.';
+  $('stats').showModal();
+}
+$('statsBtn').addEventListener('click', showStats);
+$('statsClose').addEventListener('click', () => $('stats').close());
+
 boot();
 </script>
 </body>
