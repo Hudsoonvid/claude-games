@@ -134,7 +134,7 @@
 </main>
 
 <script>
-// Photos come live from Wikimedia Commons, only public domain or CC0 ones, credited under each photo.
+// Photos come live from Openverse / Wikimedia Commons, only public domain or CC0 ones, credited under each photo.
 // near: related words, 0..1. Closer words clear more of the photo.
 const POOL = [
   { a:'giraffe', alt:[], cat:'animal', near:{ zebra:.6, horse:.5, deer:.5, camel:.55, llama:.5, okapi:.8, antelope:.55, animal:.3, safari:.4, neck:.6 } },
@@ -169,26 +169,49 @@ const PREVIEW_HASH = '784ec245d8b86f86eacb311bfae4e4dcad81e1228cb50df50973208c55
 const $ = (id) => document.getElementById(id);
 const PHOTOS = {};   // answer -> { file, lic, by, src }
 
-// Ask Commons for photos of the subject and keep only public domain / CC0 ones.
+// Find a copyright-free photo of the subject. Tries Openverse first (CC0 / public domain only),
+// then Wikimedia Commons (public domain / CC0 only). Results are kept in this browser.
+let NET_FAILS = 0;
+async function openverse(P) {
+  const q = new URLSearchParams({ q: P.a, license: 'cc0,pdm', category: 'photograph', page_size: 20, mature: 'false' });
+  const d = await (await fetch('https://api.openverse.org/v1/images/?' + q)).json();
+  return (d.results || []).filter((x) => x.thumbnail && (x.width || 999) >= 400).slice(0, 6).map((x) => ({
+    file: x.thumbnail, lic: x.license === 'cc0' ? 'CC0' : 'Public domain',
+    by: (x.creator || '').slice(0, 60), src: x.foreign_landing_url || x.url, site: x.source || 'Openverse' }));
+}
+async function commons(P) {
+  const q = new URLSearchParams({ action:'query', format:'json', origin:'*', generator:'search',
+    gsrsearch: P.a + ' filetype:bitmap', gsrnamespace:6, gsrlimit:50, prop:'imageinfo',
+    iiprop:'url|extmetadata|size', iiurlwidth:640 });
+  const d = await (await fetch('https://commons.wikimedia.org/w/api.php?' + q)).json();
+  const pages = Object.values(d.query?.pages || {}).sort((a, b) => a.index - b.index), list = [];
+  for (const pg of pages) {
+    const ii = pg.imageinfo?.[0], m = ii?.extmetadata || {};
+    const lic = m.LicenseShortName?.value || '';
+    if (!ii || !/public domain|^pd|cc0/i.test(lic) || ii.width < 400) continue;
+    if (!/\.(jpe?g|png)$/i.test(ii.url)) continue;
+    const by = (m.Artist?.value || '').replace(/<[^>]+>/g, '').trim().slice(0, 60);
+    list.push({ file: ii.thumburl, lic, by, src: ii.descriptionurl, site: 'Wikimedia Commons' });
+    if (list.length >= 6) break;
+  }
+  return list;
+}
+// Your own smudge server (server/server.js) keeps photos on disk and fetches them
+// for players, so it works even on networks that block the photo sites.
+async function localServer(P) {
+  const res = await fetch('api/photos?q=' + encodeURIComponent(P.a));
+  if (!res.ok || !/json/.test(res.headers.get('content-type') || '')) return [];
+  return await res.json();
+}
 async function photoFor(P, r) {
   if (PHOTOS[P.a]) return PHOTOS[P.a];
-  const cacheKey = 'smudge-photos-' + P.a;
+  const cacheKey = 'smudge-photos2-' + P.a;
   let list = JSON.parse(localStorage.getItem(cacheKey) || 'null');
   if (!list) {
-    const q = new URLSearchParams({ action:'query', format:'json', origin:'*', generator:'search',
-      gsrsearch: P.a + ' filetype:bitmap', gsrnamespace:6, gsrlimit:40, prop:'imageinfo',
-      iiprop:'url|extmetadata|size', iiurlwidth:640 });
-    const d = await (await fetch('https://commons.wikimedia.org/w/api.php?' + q)).json();
-    const pages = Object.values(d.query?.pages || {}).sort((a, b) => a.index - b.index);
     list = [];
-    for (const pg of pages) {
-      const ii = pg.imageinfo?.[0], m = ii?.extmetadata || {};
-      const lic = m.LicenseShortName?.value || '';
-      if (!ii || !/public domain|^pd|cc0/i.test(lic)) continue;
-      if (ii.width < 700 || !/\.jpe?g$/i.test(ii.url)) continue;
-      const by = (m.Artist?.value || '').replace(/<[^>]+>/g, '').trim().slice(0, 60);
-      list.push({ file: ii.thumburl, lic, by, src: ii.descriptionurl });
-      if (list.length >= 6) break;
+    for (const source of location.protocol.startsWith('http') ? [localServer, openverse, commons] : [openverse, commons]) {
+      try { list = await source(P); } catch { NET_FAILS++; }
+      if (list.length) break;
     }
     if (list.length) localStorage.setItem(cacheKey, JSON.stringify(list));
   }
@@ -238,6 +261,7 @@ for (let i = 0; i < ROUNDS; i++) { const el = document.createElement('i'); $('ro
 async function newGame(seed) {
   const { r, list } = pick(seed);
   for (const k in PHOTOS) delete PHOTOS[k];
+  NET_FAILS = 0;
   game = { seed, rounds: [], results: [] };
   $('end').hidden = true; $('play').hidden = false;
   note('Loading photos…');
@@ -246,7 +270,9 @@ async function newGame(seed) {
     if (game.rounds.length >= ROUNDS) break;
     try { if (await photoFor(P, r)) game.rounds.push(P); } catch {}
   }
-  if (game.rounds.length < ROUNDS) return note('Could not load photos. Check your connection and refresh.', 'bad');
+  if (game.rounds.length < ROUNDS) return note(NET_FAILS
+    ? 'Could not reach the photo sites (Openverse and Wikimedia Commons). Your network might block them, try another network.'
+    : 'Not enough free photos found right now. Refresh to try again.', 'bad');
   startRound();
 }
 function startRound() {
@@ -285,7 +311,7 @@ function showCredit(P) {
   const c = PHOTOS[P.a];
   $('credit').innerHTML = '';
   const a = document.createElement('a'); a.href = c.src; a.target = '_blank'; a.rel = 'noopener';
-  a.textContent = `${c.by || 'Unknown'} · ${c.lic} · Wikimedia Commons`;
+  a.textContent = `${c.by || 'Unknown'} · ${c.lic} · ${c.site || 'Wikimedia Commons'}`;
   $('credit').append('Photo: ', a);
 }
 
