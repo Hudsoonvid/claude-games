@@ -196,13 +196,20 @@ async function commons(P) {
   }
   return list;
 }
+// Your own smudge server (server/server.js) keeps photos on disk and fetches them
+// for players, so it works even on networks that block the photo sites.
+async function localServer(P) {
+  const res = await fetch('api/photos?q=' + encodeURIComponent(P.a));
+  if (!res.ok || !/json/.test(res.headers.get('content-type') || '')) return [];
+  return await res.json();
+}
 async function photoFor(P, r) {
   if (PHOTOS[P.a]) return PHOTOS[P.a];
   const cacheKey = 'smudge-photos2-' + P.a;
   let list = JSON.parse(localStorage.getItem(cacheKey) || 'null');
   if (!list) {
     list = [];
-    for (const source of [openverse, commons]) {
+    for (const source of location.protocol.startsWith('http') ? [localServer, openverse, commons] : [openverse, commons]) {
       try { list = await source(P); } catch { NET_FAILS++; }
       if (list.length) break;
     }
