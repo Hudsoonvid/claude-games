@@ -38,6 +38,8 @@ jobs:
           mkdir -p _site/brimful
           cp brimful/brimful.html _site/brimful/index.html
           cp brimful/brimful-lite.html _site/brimful/lite.html
+          mkdir -p _site/smudge
+          cp smudge/index.html _site/smudge/index.html
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
