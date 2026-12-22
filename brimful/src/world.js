@@ -4,7 +4,7 @@
 // fine as the voxels, flowing over the terrain's height field with momentum and waves.
 import { BIO } from './biomes.js';
 const HOT_NAMES = ['Savanna', 'Jungle', 'Desert', 'Badlands', 'Mangrove', 'Tropical', 'Rainforest', 'Baobab plains', 'Coral coast', 'Dune sea', 'Cactus desert', 'Saguaro hills', 'Black sands', 'Paddies', 'Copper canyon', 'Salt flats', 'Scrubland', 'Olive grove', 'Bamboo', 'Highveld', 'Ember woods', 'Ashlands'];
-const HOT = BIO.map((b) => (HOT_NAMES.includes(b.name) ? 1 : 0));   // lands where water never freezes
+export const HOT = BIO.map((b) => (HOT_NAMES.includes(b.name) ? 1 : 0));   // lands where water never freezes
 export let W = 64, H = 40, D = 64, WD = W * D, N = WD * H, CX = 4, CZ = 4;
 export const RIM = 13;            // height of the planter wall; above it things spill out
 export const CH = 16;
@@ -721,8 +721,9 @@ export class World {
     if (x < 2 || z < 2 || x > W - 3 || z > D - 3 || y < 1 || y > H - 5) return false;
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       if (!OPAQUE[this.get(x + dx, y - 1, z + dz)] || this.wet(x + dx, y, z + dz)) return false;
-      for (let dy = 0; dy < 4; dy++) { const m = this.get(x + dx, y + dy, z + dz); if (m !== AIR && m !== TUFT && m !== SEED) return false; }
+      for (let dy = 0; dy < 4; dy++) { const m = this.get(x + dx, y + dy, z + dz); if (m !== AIR && m !== TUFT && m !== SEED && m !== SNOW) return false; }
     }
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) for (let dy = 0; dy < 4; dy++) if (this.get(x + dx, y + dy, z + dz) === SNOW) this.set(x + dx, y + dy, z + dz, AIR);   // sweep the snow off the plot
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       const wall = dx !== 0 || dz !== 0, door = dx === 0 && dz === 1;
       this.set(x + dx, y, z + dz, wall && !door ? PLANK : AIR);

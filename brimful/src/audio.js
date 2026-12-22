@@ -47,6 +47,45 @@ export class Sound {
     o.connect(g).connect(this.master); o.start(); o.stop(ctx.currentTime + dur + 0.02);
   }
 
+  cicada(vol = 0.02) {   // a dry, pulsing summer buzz that swells and fades
+    const ctx = this.ctx; if (!ctx || !this.noise) return;
+    const t = ctx.currentTime + 0.02, len = 2.5 + Math.random() * 2, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), am = ctx.createGain(), lfo = ctx.createOscillator();
+    s.buffer = this.noise; f.type = 'bandpass'; f.frequency.value = 4800 + Math.random() * 1200; f.Q.value = 6;
+    lfo.frequency.value = 38 + Math.random() * 12; lfo.connect(am.gain); am.gain.value = 0.5;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + len * 0.4); g.gain.linearRampToValueAtTime(0, t + len);
+    s.connect(f).connect(am).connect(g).connect(this.master); s.start(t); s.stop(t + len + 0.05); lfo.start(t); lfo.stop(t + len + 0.05);
+  }
+
+  hoot(f = 340, len = 0.4, vol = 0.04) {   // a soft, breathy owl note that falls a little
+    const ctx = this.ctx; if (!ctx) return;
+    const t = ctx.currentTime + 0.01, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(f * 1.04, t); o.frequency.linearRampToValueAtTime(f * 0.9, t + len);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.06); g.gain.linearRampToValueAtTime(0, t + len);
+    o.connect(g); g.connect(this.master); g.connect(this.delay); o.start(t); o.stop(t + len + 0.02);
+  }
+
+  meow(vol = 0.04) {   // a soft rising-then-falling mew
+    const ctx = this.ctx; if (!ctx) return;
+    const t = ctx.currentTime + 0.02, o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(520, t); o.frequency.linearRampToValueAtTime(820, t + 0.18); o.frequency.linearRampToValueAtTime(560, t + 0.5);
+    f.type = 'bandpass'; f.frequency.setValueAtTime(900, t); f.frequency.linearRampToValueAtTime(1800, t + 0.2); f.frequency.linearRampToValueAtTime(1000, t + 0.5); f.Q.value = 2.5;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.06); g.gain.setValueAtTime(vol, t + 0.35); g.gain.linearRampToValueAtTime(0, t + 0.52);
+    o.connect(f).connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.55);
+  }
+
+  crow(vol = 0.05) {   // a cockerel at first light: four rough syllables, the last one long
+    const ctx = this.ctx; if (!ctx) return;
+    const syl = [[620, 760, 0.12], [700, 820, 0.12], [760, 900, 0.16], [880, 640, 0.55]];
+    let t = ctx.currentTime + 0.05;
+    for (const [a, b, d] of syl) {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(a, t); o.frequency.linearRampToValueAtTime(b, t + d * 0.4); o.frequency.linearRampToValueAtTime(b * 0.92, t + d);
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 1.4;
+      const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.02); g.gain.setValueAtTime(vol, t + d * 0.8); g.gain.linearRampToValueAtTime(0, t + d);
+      o.connect(f).connect(g); g.connect(this.master); g.connect(this.delay); o.start(t); o.stop(t + d + 0.02);
+      t += d + 0.04;
+    }
+  }
+
   // running water: a second noise bed whose level follows how much water is flowing
   babble(level) {
     const ctx = this.ctx; if (!ctx) return;
