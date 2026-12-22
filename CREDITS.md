@@ -10,6 +10,7 @@ full licence text ships inside each game's folder.
 | Radius Raid | Jack Rugile | MIT (`games/radius-raid/LICENSE.md`) | https://github.com/jackrugile/radius-raid-js13k |
 | Astray | Rye Terrell | Public domain / Unlicense (`games/astray/License.md`) | https://github.com/wwwtyro/Astray |
 | Slingstone | this project | original | uses matter.js (MIT, `games/slingstone/vendor/matter-LICENSE.txt`) |
+| Last Bone | this project | original | uses the Titan One font (OFL, `games/last-bone/vendor/titan-one-OFL.txt`) |
 | Emberwake | this project | original | uses three.js (MIT) |
 
 ## Changes made to the bundled games
